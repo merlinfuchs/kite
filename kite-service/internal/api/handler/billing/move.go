@@ -55,7 +55,7 @@ func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.Subsc
 				},
 			}),
 		},
-		CustomData: corebilling.MoveCustomData(subscription, c.App.ID, target.priceID),
+		CustomData: corebilling.MoveCustomData(subscription),
 	}
 
 	successURL := fmt.Sprintf("%s/apps/%s/premium", h.config.AppPublicBaseURL, c.App.ID)
@@ -63,17 +63,14 @@ func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.Subsc
 }
 
 type moveTarget struct {
-	plan    *model.Plan
-	yearly  bool
-	priceID string
+	plan   *model.Plan
+	yearly bool
 }
 
-// moveTarget is the Paddle price an active Lemon Squeezy subscription of the
-// user moves to, the one of its plan and interval, nil if it can't move. It
-// can't for a while before it renews, so it doesn't renew on Lemon Squeezy
-// while the customer checks out. A subscription with a variant the plan no
-// longer has, from before a price change, stays on Lemon Squeezy, because the
-// price on Paddle would be different.
+// moveTarget is the plan and interval an active Lemon Squeezy subscription of
+// the user moves to Paddle with, nil if it can't move. It can't for a while
+// before it renews, so it doesn't renew on Lemon Squeezy while the customer
+// checks out, or without a price on Paddle, see corebilling.MovePrice.
 func (h *BillingHandler) moveTarget(subscription *model.Subscription, userID string) *moveTarget {
 	if h.config.CheckoutProvider != model.SubscriptionSourcePaddle || h.paddle == nil {
 		return nil
@@ -90,21 +87,9 @@ func (h *BillingHandler) moveTarget(subscription *model.Subscription, userID str
 	}
 
 	plan := h.planManager.PlanBySubscription(subscription)
-	if plan == nil {
-		return nil
-	}
-	var yearly bool
-	switch subscription.PriceID() {
-	case plan.PriceID(model.SubscriptionSourceLemonSqueezy, false):
-	case plan.PriceID(model.SubscriptionSourceLemonSqueezy, true):
-		yearly = true
-	default:
-		return nil
-	}
-
-	priceID := plan.PriceID(model.SubscriptionSourcePaddle, yearly)
+	priceID, yearly := corebilling.MovePrice(plan, subscription)
 	if priceID == "" {
 		return nil
 	}
-	return &moveTarget{plan: plan, yearly: yearly, priceID: priceID}
+	return &moveTarget{plan: plan, yearly: yearly}
 }

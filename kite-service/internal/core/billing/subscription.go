@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/NdoleStudio/lemonsqueezy-go"
@@ -29,6 +30,8 @@ type SubscriptionManager struct {
 	client *lemonsqueezy.Client
 	// paddle is nil without a Paddle API key.
 	paddle *paddle.SDK
+
+	moveMu sync.Mutex
 }
 
 // NewLemonSqueezyClient builds the client the subscription manager and the API

@@ -2,11 +2,13 @@ package billing
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -23,7 +25,6 @@ import (
 type moveSubscriptionStore struct {
 	store.SubscriptionStore
 	lemonSqueezy *model.Subscription
-	paddle       *model.Subscription
 }
 
 func (s *moveSubscriptionStore) SubscriptionByLemonSqueezyID(ctx context.Context, id string) (*model.Subscription, error) {
@@ -39,7 +40,6 @@ func (s *moveSubscriptionStore) UpsertLemonSqueezySubscription(ctx context.Conte
 }
 
 func (s *moveSubscriptionStore) UpsertPaddleSubscription(ctx context.Context, sub model.Subscription) (*model.Subscription, error) {
-	s.paddle = &sub
 	return &sub, nil
 }
 
@@ -57,11 +57,16 @@ type moveAPI struct {
 	requests []string
 	// paddle is the Paddle subscription, which PATCH requests change.
 	paddle map[string]any
-	// lemonSqueezyStatus is the status of the Lemon Squeezy subscription.
-	lemonSqueezyStatus string
+	// others are the other Paddle subscriptions of the customer.
+	others []map[string]any
+	// lemonSqueezyStatus and lemonSqueezyVariant are of the Lemon Squeezy
+	// subscription.
+	lemonSqueezyStatus  string
+	lemonSqueezyVariant int
 }
 
-var moveRenewsAt = time.Date(2027, 1, 15, 12, 0, 0, 0, time.UTC)
+// moveRenewsAt is when the Lemon Squeezy subscription renews.
+var moveRenewsAt = time.Now().UTC().AddDate(0, 1, 0).Truncate(time.Second)
 
 func newMoveAPI(t *testing.T) (*moveAPI, *httptest.Server) {
 	a := &moveAPI{
@@ -77,10 +82,10 @@ func newMoveAPI(t *testing.T) (*moveAPI, *httptest.Server) {
 				"user_id":                    "user-1",
 				"app_id":                     "app-1",
 				"moved_from_lemonsqueezy_id": "ls_1",
-				"move_price_id":              "pri_plus",
 			},
 		},
-		lemonSqueezyStatus: "active",
+		lemonSqueezyStatus:  "active",
+		lemonSqueezyVariant: 10,
 	}
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,6 +94,12 @@ func newMoveAPI(t *testing.T) (*moveAPI, *httptest.Server) {
 
 		switch r.Method + " " + r.URL.Path {
 		case "GET /subscriptions/sub_1":
+		case "GET /subscriptions":
+			assert.Equal(t, "ctm_1", r.URL.Query().Get("customer_id"))
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": append([]map[string]any{a.paddle}, a.others...)})
+			return
+		case "POST /subscriptions/sub_1/cancel":
+			a.paddle["status"] = "canceled"
 		case "PATCH /subscriptions/sub_1":
 			var patch map[string]any
 			require.NoError(t, json.Unmarshal(body, &patch))
@@ -107,7 +118,7 @@ func newMoveAPI(t *testing.T) (*moveAPI, *httptest.Server) {
 			attrs := map[string]any{
 				"status":     a.lemonSqueezyStatus,
 				"product_id": 1,
-				"variant_id": 10,
+				"variant_id": a.lemonSqueezyVariant,
 				"renews_at":  moveRenewsAt,
 				"created_at": "2026-10-15T12:00:00Z",
 				"updated_at": "2026-11-28T10:00:00Z",
@@ -168,12 +179,15 @@ func TestMoveFromLemonSqueezy(t *testing.T) {
 	sub, err := m.RefreshPaddle(context.Background(), "sub_1")
 	require.NoError(t, err)
 
-	require.Len(t, api.requests, 5)
-	assert.Equal(t, "GET /subscriptions/sub_1 ", api.requests[0])
-	assert.Equal(t, `PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_plus","quantity":1}],"proration_billing_mode":"do_not_bill"}`, api.requests[1])
-	assert.Equal(t, "GET /v1/subscriptions/ls_1 ", api.requests[2])
-	assert.Equal(t, "DELETE /v1/subscriptions/ls_1 ", api.requests[3])
-	assert.Equal(t, `PATCH /subscriptions/sub_1 {"next_billed_at":"2027-01-15T12:00:00Z","custom_data":{"app_id":"app-1","move_price_id":"pri_plus","moved":true,"moved_from_lemonsqueezy_id":"ls_1","user_id":"user-1"},"proration_billing_mode":"do_not_bill"}`, api.requests[4])
+	assert.Equal(t, []string{
+		"GET /subscriptions/sub_1 ",
+		"GET /subscriptions/sub_1 ",
+		"GET /subscriptions ",
+		"GET /v1/subscriptions/ls_1 ",
+		"DELETE /v1/subscriptions/ls_1 ",
+		`PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_plus","quantity":1}],"proration_billing_mode":"do_not_bill"}`,
+		`PATCH /subscriptions/sub_1 {"next_billed_at":"` + moveRenewsAt.Format(time.RFC3339) + `","custom_data":{"app_id":"app-1","moved":true,"moved_from_lemonsqueezy_id":"ls_1","user_id":"user-1"},"proration_billing_mode":"do_not_bill"}`,
+	}, api.requests)
 
 	// The first payment on Paddle is when Lemon Squeezy would have renewed,
 	// which serves out its paid period until then.
@@ -191,22 +205,54 @@ func TestMoveFromLemonSqueezy(t *testing.T) {
 }
 
 func TestMoveFromLemonSqueezyRetry(t *testing.T) {
-	// A webhook before failed after cancelling on Lemon Squeezy.
+	// A webhook before failed after switching the price.
 	m, _, api := newMoveManager(t, "user-1")
 	api.paddle["items"] = moveItems("pri_plus")
 	api.lemonSqueezyStatus = "cancelled"
 
 	_, err := m.RefreshPaddle(context.Background(), "sub_1")
 	require.NoError(t, err)
-	require.Len(t, api.requests, 3)
-	assert.Equal(t, "GET /v1/subscriptions/ls_1 ", api.requests[1])
-	assert.Contains(t, api.requests[2], `"next_billed_at":"2027-01-15T12:00:00Z"`)
+	require.Len(t, api.requests, 5)
+	assert.Equal(t, "GET /v1/subscriptions/ls_1 ", api.requests[3])
+	assert.Contains(t, api.requests[4], `"next_billed_at":"`+moveRenewsAt.Format(time.RFC3339)+`"`)
 }
 
-func TestMoveFromLemonSqueezyOfAnotherUser(t *testing.T) {
-	m, _, api := newMoveManager(t, "user-2")
+func TestMoveFromLemonSqueezyInvalid(t *testing.T) {
+	for name, tt := range map[string]struct {
+		owner  string
+		change func(api *moveAPI)
+		// cancels is whether the $0 subscription is cancelled.
+		cancels bool
+	}{
+		"of another user": {owner: "user-2", cancels: true},
+		"moved by another subscription": {change: func(api *moveAPI) {
+			api.others = []map[string]any{{
+				"id":          "sub_0",
+				"status":      "active",
+				"custom_data": map[string]any{"moved_from_lemonsqueezy_id": "ls_1"},
+			}}
+		}, cancels: true},
+		"switched to a variant without a price on Paddle": {change: func(api *moveAPI) {
+			api.lemonSqueezyVariant = 9
+		}, cancels: true},
+		"that's cancelled already": {change: func(api *moveAPI) {
+			api.paddle["status"] = "canceled"
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, subStore, api := newMoveManager(t, cmp.Or(tt.owner, "user-1"))
+			if tt.change != nil {
+				tt.change(api)
+			}
 
-	_, err := m.RefreshPaddle(context.Background(), "sub_1")
-	assert.ErrorIs(t, err, ErrInvalidMove)
-	assert.Len(t, api.requests, 1)
+			_, err := m.RefreshPaddle(context.Background(), "sub_1")
+			assert.ErrorIs(t, err, ErrInvalidMove)
+			assert.Equal(t, tt.cancels, slices.Contains(api.requests, `POST /subscriptions/sub_1/cancel {"effective_from":"immediately"}`))
+			assert.Equal(t, model.SubscriptionStatusActive, subStore.lemonSqueezy.Status)
+			for _, r := range api.requests {
+				assert.NotContains(t, r, "PATCH")
+				assert.NotContains(t, r, "DELETE")
+			}
+		})
+	}
 }

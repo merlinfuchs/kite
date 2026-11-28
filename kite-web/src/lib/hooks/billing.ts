@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import {
   CheckoutEventNames,
   initializePaddle,
@@ -73,10 +73,11 @@ function openLemonSqueezyCheckout(
 }
 
 let paddle: Promise<Paddle | undefined> | undefined;
-// The properties of the open checkout, for the events of Paddle.js, which
+// The open checkout, for the events of Paddle.js, which
 // are set up once for all checkouts.
-let paddleCheckoutProperties: Record<string, string> | undefined;
-let paddleCompletedEvent: AnalyticsEvent = "checkout_completed";
+let paddleCheckout:
+  | { completedEvent: AnalyticsEvent; properties: Record<string, string> }
+  | undefined;
 
 // loadPaddle loads Paddle.js the first time a checkout opens, so pages without
 // one don't load it.
@@ -87,9 +88,9 @@ function loadPaddle(token: string, sandbox: boolean) {
     eventCallback(event) {
       if (
         event.name === CheckoutEventNames.CHECKOUT_COMPLETED &&
-        paddleCheckoutProperties
+        paddleCheckout
       ) {
-        track(paddleCompletedEvent, paddleCheckoutProperties);
+        track(paddleCheckout.completedEvent, paddleCheckout.properties);
       }
     },
   }).catch((err) => {
@@ -112,8 +113,7 @@ async function openPaddleCheckout(
     );
     if (!instance) throw new Error("Paddle.js isn't available");
 
-    paddleCheckoutProperties = properties;
-    paddleCompletedEvent = completedEvent;
+    paddleCheckout = { completedEvent, properties };
     instance.Checkout.open({
       transactionId: checkout.paddle_transaction_id!,
       customer: checkout.customer_email
@@ -134,12 +134,8 @@ async function openPaddleCheckout(
 export function useSubscriptionMove(subscription: Subscription) {
   const appId = useAppId();
   const moveMutation = useAppSubscriptionMoveMutation(appId, subscription.id);
-  const properties = useMemo(
-    () => ({ plan: subscription.plan_id, interval: subscription.interval }),
-    [subscription.plan_id, subscription.interval]
-  );
 
-  return useCallback(() => {
+  const move = useCallback(() => {
     moveMutation.mutate(undefined, {
       onSuccess(res) {
         if (!res.success) {
@@ -149,11 +145,17 @@ export function useSubscriptionMove(subscription: Subscription) {
           return;
         }
 
+        const properties = {
+          plan: subscription.plan_id,
+          interval: subscription.interval,
+        };
         track("subscription_move_started", properties);
         openPaddleCheckout(res.data, properties, "subscription_moved");
       },
     });
-  }, [moveMutation, properties]);
+  }, [moveMutation, subscription.plan_id, subscription.interval]);
+
+  return { move, isPending: moveMutation.isPending };
 }
 
 // useSubscriptionPlanSwitch moves an existing subscription onto another plan.

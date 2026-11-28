@@ -309,7 +309,6 @@ func TestSubscriptionMove(t *testing.T) {
 			"user_id":                    "user-1",
 			"app_id":                     "app-1",
 			"moved_from_lemonsqueezy_id": "ls_1",
-			"move_price_id":              "pri_plus_yearly",
 		}, txn.CustomData)
 	})
 

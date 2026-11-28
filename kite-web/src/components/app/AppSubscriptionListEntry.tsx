@@ -23,7 +23,7 @@ export default function AppSubscriptionListEntry({
 }) {
   const updatePaymentMethod = useSubscriptionUpdatePaymentMethod(subscription);
   const openCustomerPortal = useSubscriptionCustomerPortal(subscription.id);
-  const move = useSubscriptionMove(subscription);
+  const { move, isPending: moving } = useSubscriptionMove(subscription);
 
   return (
     <Card>
@@ -61,7 +61,9 @@ export default function AppSubscriptionListEntry({
       {subscription.manageable && (
         <CardFooter className="gap-3 flex-wrap">
           {subscription.movable && (
-            <Button onClick={() => move()}>Move to Paddle</Button>
+            <Button onClick={() => move()} disabled={moving}>
+              Move to Paddle
+            </Button>
           )}
           <Button variant="outline" onClick={() => updatePaymentMethod()}>
             Update billing

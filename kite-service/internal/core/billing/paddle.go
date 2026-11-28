@@ -34,7 +34,8 @@ func NewPaddleClient(cfg config.BillingPaddleConfig) (*paddle.SDK, error) {
 
 // RefreshPaddle syncs the subscription as Paddle currently reports it. Its
 // user and app are in the custom data our checkout sets, which Paddle keeps on
-// the subscription.
+// the subscription. It first completes a pending move from Lemon Squeezy,
+// which changes the subscription in both.
 func (m *SubscriptionManager) RefreshPaddle(ctx context.Context, paddleID string) (*model.Subscription, error) {
 	res, err := m.getPaddleSubscription(ctx, paddleID)
 	if err != nil {
@@ -58,7 +59,7 @@ func (m *SubscriptionManager) RefreshPaddle(ctx context.Context, paddleID string
 	}
 
 	if movePending(res) {
-		if res, err = m.completeMove(ctx, res, userID, appID); err != nil {
+		if res, err = m.completeMove(ctx, paddleID, userID, appID); err != nil {
 			return nil, err
 		}
 	}
@@ -80,14 +81,7 @@ func (m *SubscriptionManager) changePaddlePlan(
 		return nil, ErrPaddleNotConfigured
 	}
 
-	// Replacing the items swaps the plan, also between monthly and yearly.
-	res, err := m.paddle.UpdateSubscription(ctx, &paddle.UpdateSubscriptionRequest{
-		SubscriptionID: subscription.PaddleSubscriptionID.String,
-		Items: paddle.NewPatchField([]paddle.UpdateSubscriptionItems{{
-			SubscriptionUpdateItemFromCatalog: &paddle.SubscriptionUpdateItemFromCatalog{PriceID: priceID, Quantity: 1},
-		}}),
-		ProrationBillingMode: paddle.NewPatchField(paddle.ProrationBillingModeProratedImmediately),
-	})
+	res, err := m.setPaddlePrice(ctx, subscription.PaddleSubscriptionID.String, priceID, paddle.ProrationBillingModeProratedImmediately)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update subscription in Paddle: %w", err)
 	}
@@ -99,6 +93,23 @@ func (m *SubscriptionManager) changePaddlePlan(
 		return nil, err
 	}
 	return m.Sync(ctx, sub, appID)
+}
+
+// setPaddlePrice replaces the items of the subscription with priceID, which
+// swaps the plan, also between monthly and yearly.
+func (m *SubscriptionManager) setPaddlePrice(
+	ctx context.Context,
+	paddleID string,
+	priceID string,
+	proration paddle.ProrationBillingMode,
+) (*paddle.Subscription, error) {
+	return m.paddle.UpdateSubscription(ctx, &paddle.UpdateSubscriptionRequest{
+		SubscriptionID: paddleID,
+		Items: paddle.NewPatchField([]paddle.UpdateSubscriptionItems{{
+			SubscriptionUpdateItemFromCatalog: &paddle.SubscriptionUpdateItemFromCatalog{PriceID: priceID, Quantity: 1},
+		}}),
+		ProrationBillingMode: paddle.NewPatchField(proration),
+	})
 }
 
 func (m *SubscriptionManager) getPaddleSubscription(ctx context.Context, paddleID string) (*paddle.Subscription, error) {
