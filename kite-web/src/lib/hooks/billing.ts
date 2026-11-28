@@ -6,12 +6,13 @@ import {
 } from "@paddle/paddle-js";
 import {
   useAppSubscriptionManageMutation,
+  useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
   useCheckoutCreateMutation,
 } from "../api/mutations";
 import { useAppId } from "./params";
 import { toast } from "sonner";
-import { track } from "../analytics";
+import { AnalyticsEvent, track } from "../analytics";
 import {
   BillingCheckoutResponse,
   BillingPlan,
@@ -72,9 +73,11 @@ function openLemonSqueezyCheckout(
 }
 
 let paddle: Promise<Paddle | undefined> | undefined;
-// The properties of the open checkout, for the events of Paddle.js, which
+// The open checkout, for the events of Paddle.js, which
 // are set up once for all checkouts.
-let paddleCheckoutProperties: Record<string, string> | undefined;
+let paddleCheckout:
+  | { completedEvent: AnalyticsEvent; properties: Record<string, string> }
+  | undefined;
 
 // loadPaddle loads Paddle.js the first time a checkout opens, so pages without
 // one don't load it.
@@ -85,9 +88,9 @@ function loadPaddle(token: string, sandbox: boolean) {
     eventCallback(event) {
       if (
         event.name === CheckoutEventNames.CHECKOUT_COMPLETED &&
-        paddleCheckoutProperties
+        paddleCheckout
       ) {
-        track("checkout_completed", paddleCheckoutProperties);
+        track(paddleCheckout.completedEvent, paddleCheckout.properties);
       }
     },
   }).catch((err) => {
@@ -100,7 +103,8 @@ function loadPaddle(token: string, sandbox: boolean) {
 
 async function openPaddleCheckout(
   checkout: BillingCheckoutResponse,
-  properties: Record<string, string>
+  properties: Record<string, string>,
+  completedEvent: AnalyticsEvent = "checkout_completed"
 ) {
   try {
     const instance = await loadPaddle(
@@ -109,7 +113,7 @@ async function openPaddleCheckout(
     );
     if (!instance) throw new Error("Paddle.js isn't available");
 
-    paddleCheckoutProperties = properties;
+    paddleCheckout = { completedEvent, properties };
     instance.Checkout.open({
       transactionId: checkout.paddle_transaction_id!,
       customer: checkout.customer_email
@@ -122,6 +126,36 @@ async function openPaddleCheckout(
       "The checkout couldn't open. Check that nothing blocks paddle.com and try again."
     );
   }
+}
+
+// useSubscriptionMove opens the checkout that moves a Lemon Squeezy
+// subscription to Paddle. It costs nothing, and the service keeps the plan and
+// the date of the next payment once it's done.
+export function useSubscriptionMove(subscription: Subscription) {
+  const appId = useAppId();
+  const moveMutation = useAppSubscriptionMoveMutation(appId, subscription.id);
+
+  const move = useCallback(() => {
+    moveMutation.mutate(undefined, {
+      onSuccess(res) {
+        if (!res.success) {
+          toast.error(
+            `Failed to move subscription: ${res.error.message} ${res.error.code}`
+          );
+          return;
+        }
+
+        const properties = {
+          plan: subscription.plan_id,
+          interval: subscription.interval,
+        };
+        track("subscription_move_started", properties);
+        openPaddleCheckout(res.data, properties, "subscription_moved");
+      },
+    });
+  }, [moveMutation, subscription.plan_id, subscription.interval]);
+
+  return { move, isPending: moveMutation.isPending };
 }
 
 // useSubscriptionPlanSwitch moves an existing subscription onto another plan.
