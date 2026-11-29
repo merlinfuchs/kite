@@ -102,6 +102,7 @@ func NewAPIServer(
 	itemVersionStore store.ItemVersionStore,
 	apiTokenStore store.APITokenStore,
 	oauthCodeStore store.OAuthCodeStore,
+	storageStatsStore store.StorageStatsStore,
 	notifier *notify.Notifier,
 ) *APIServer {
 	s := &APIServer{
@@ -142,6 +143,7 @@ func NewAPIServer(
 		itemVersionStore,
 		apiTokenStore,
 		oauthCodeStore,
+		storageStatsStore,
 		notifier,
 	)
 	return s

@@ -21,7 +21,8 @@ type Features struct {
 
 	MaxWebhookEventListeners int `json:"max_webhook_event_listeners"`
 
-	MaxAIPromptsPerMonth int `json:"max_ai_prompts_per_month"`
+	MaxAIPromptsPerMonth int   `json:"max_ai_prompts_per_month"`
+	MaxAssetStorage      int64 `json:"max_asset_storage"`
 }
 
 type FeaturesGetResponse = Features

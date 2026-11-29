@@ -119,15 +119,19 @@ func (h *AssetHandler) readUpload(c *handler.Context) (multipart.File, *multipar
 }
 
 func (h *AssetHandler) createAsset(c *handler.Context, name string, contentType string, content []byte) (*wire.AssetCreateResponse, error) {
-	if h.config.MaxAssetStoragePerApp != 0 {
+	maxStorage := h.config.MaxAssetStoragePerApp
+	if c.Features.MaxAssetStorage > 0 {
+		maxStorage = c.Features.MaxAssetStorage
+	}
+	if maxStorage != 0 {
 		used, err := h.assetStore.AssetStorageByApp(c.Context(), c.App.ID)
 		if err != nil {
 			return nil, fmt.Errorf("failed to get asset storage: %w", err)
 		}
-		if used+int64(len(content)) > h.config.MaxAssetStoragePerApp {
+		if used+int64(len(content)) > maxStorage {
 			return nil, handler.ErrBadRequest(
 				"resource_limit",
-				fmt.Sprintf("the app's files would take up more than the maximum storage of %d MB", h.config.MaxAssetStoragePerApp/1_000_000),
+				fmt.Sprintf("the app's files would take up more than the maximum storage of %d MB", maxStorage/1_000_000),
 			)
 		}
 	}
@@ -165,6 +169,17 @@ func (h *AssetHandler) HandleAssetGet(c *handler.Context) (*wire.AssetGetRespons
 	}
 
 	return wire.AssetToWire(asset, h.config.APIPublicBaseURL), nil
+}
+
+func (h *AssetHandler) HandleAssetDelete(c *handler.Context) (*wire.AssetDeleteResponse, error) {
+	if err := h.assetStore.DeleteAssetByApp(c.Context(), c.App.ID, c.Param("assetID")); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, handler.ErrNotFound("asset_not_found", "asset not found")
+		}
+		return nil, fmt.Errorf("failed to delete asset: %w", err)
+	}
+
+	return &wire.AssetDeleteResponse{}, nil
 }
 
 func (h *AssetHandler) HandleAssetDownload(c *handler.Context) error {

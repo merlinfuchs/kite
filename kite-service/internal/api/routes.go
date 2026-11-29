@@ -32,6 +32,7 @@ import (
 	pluginhandler "github.com/kitecloud/kite/kite-service/internal/api/handler/plugin"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/sharecode"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/stats"
+	storagehandler "github.com/kitecloud/kite/kite-service/internal/api/handler/storage"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/usage"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/user"
 	userbadge "github.com/kitecloud/kite/kite-service/internal/api/handler/user_badge"
@@ -85,6 +86,7 @@ func (s *APIServer) RegisterRoutes(
 	itemVersionStore store.ItemVersionStore,
 	apiTokenStore store.APITokenStore,
 	oauthCodeStore store.OAuthCodeStore,
+	storageStatsStore store.StorageStatsStore,
 	notifier *notify.Notifier,
 ) {
 	sessionManager := session.NewSessionManager(session.SessionManagerConfig{
@@ -600,11 +602,31 @@ func (s *APIServer) RegisterRoutes(
 	assetsGroup.AllowSharedApp().Post("/", handler.Typed(assetHandler.HandleAssetCreate))
 	assetsGroup.Post("/sounds", handler.Typed(assetHandler.HandleSoundCreate))
 	assetsGroup.Get("/{assetID}", handler.Typed(assetHandler.HandleAssetGet))
+	assetsGroup.Delete("/{assetID}", handler.Typed(assetHandler.HandleAssetDelete))
 	v1Group.Get(
 		"/assets/{assetID}",
 		assetHandler.HandleAssetDownload,
 		sessionManager.OptionalSession,
 	)
+
+	// Storage routes
+	storageHandler := storagehandler.NewStorageHandler(
+		storagehandler.Config{
+			APIPublicBaseURL:      s.config.APIPublicBaseURL,
+			MaxAssetSize:          int64(s.config.UserLimits.MaxAssetSize),
+			MaxAssetStoragePerApp: int64(s.config.UserLimits.MaxAssetStoragePerApp),
+		},
+		assetStore,
+		commandStore,
+		eventListenerStore,
+		messageStore,
+		variableStore,
+		storageStatsStore,
+	)
+
+	storageGroup := appGroup.Group("/storage")
+	storageGroup.AllowAPIToken().Get("/", handler.Typed(storageHandler.HandleStorageGet))
+	storageGroup.Post("/cleanup-unused-assets", handler.Typed(storageHandler.HandleStorageCleanupUnusedAssets))
 
 	// Setup checklist of new apps
 	setupHandler := appsetup.NewAppSetupHandler(appStateManager, appStore, usageStore)

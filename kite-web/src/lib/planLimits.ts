@@ -1,5 +1,5 @@
 import { BillingPlan } from "./types/wire.gen";
-import { formatInterval, formatNumber } from "./utils";
+import { formatBytes, formatInterval, formatNumber } from "./utils";
 
 // Every limit and feature of a plan, in the order the plan details show them.
 // A value of true or false is shown as a check or a dash.
@@ -104,6 +104,10 @@ const highlights: {
     shown: more((p) => p.feature_max_ai_prompts_per_month),
     text: (p) =>
       `${formatNumber(p.feature_max_ai_prompts_per_month)} Flow AI prompts`,
+  },
+  {
+    shown: more((p) => p.feature_max_asset_storage),
+    text: (p) => `${formatBytes(p.feature_max_asset_storage)} file storage`,
   },
   {
     shown: more((p) => p.feature_max_variables + p.feature_max_messages),

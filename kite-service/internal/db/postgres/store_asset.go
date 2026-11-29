@@ -91,6 +91,24 @@ func (s *AssetStore) Asset(ctx context.Context, id string) (*model.Asset, error)
 	return rowToAsset(row)
 }
 
+func (s *AssetStore) AssetsByApp(ctx context.Context, appID string) ([]*model.Asset, error) {
+	rows, err := s.pg.Q.GetAssetsByApp(ctx, appID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list assets: %w", err)
+	}
+
+	assets := make([]*model.Asset, 0, len(rows))
+	for _, row := range rows {
+		asset, err := rowToAsset(row)
+		if err != nil {
+			return nil, err
+		}
+		assets = append(assets, asset)
+	}
+
+	return assets, nil
+}
+
 func (s *AssetStore) AssetStorageByApp(ctx context.Context, appID string) (int64, error) {
 	return s.pg.Q.GetAssetStorageByApp(ctx, appID)
 }
@@ -116,16 +134,38 @@ func (s *AssetStore) AssetWithContent(ctx context.Context, id string) (*model.As
 func (s *AssetStore) DeleteAsset(ctx context.Context, id string) error {
 	asset, err := s.pg.Q.DeleteAsset(ctx, id)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return store.ErrNotFound
+		}
 		return fmt.Errorf("failed to delete asset: %w", err)
 	}
 
-	remainingCount, err := s.pg.Q.CountAssetsByContentHash(ctx, asset.ContentHash)
+	return s.cleanupDeletedAssetObject(ctx, asset.ContentHash)
+}
+
+func (s *AssetStore) DeleteAssetByApp(ctx context.Context, appID string, id string) error {
+	asset, err := s.pg.Q.DeleteAssetByApp(ctx, pgmodel.DeleteAssetByAppParams{
+		ID:    id,
+		AppID: appID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return store.ErrNotFound
+		}
+		return fmt.Errorf("failed to delete asset: %w", err)
+	}
+
+	return s.cleanupDeletedAssetObject(ctx, asset.ContentHash)
+}
+
+func (s *AssetStore) cleanupDeletedAssetObject(ctx context.Context, contentHash string) error {
+	remainingCount, err := s.pg.Q.CountAssetsByContentHash(ctx, contentHash)
 	if err != nil {
 		return fmt.Errorf("failed to count assets by content hash: %w", err)
 	}
 
 	if remainingCount == 0 {
-		return s.deleteObject(ctx, asset.ContentHash)
+		return s.deleteObject(ctx, contentHash)
 	}
 
 	return nil
@@ -133,7 +173,7 @@ func (s *AssetStore) DeleteAsset(ctx context.Context, id string) error {
 
 func (s *AssetStore) deleteObject(ctx context.Context, contentHash string) error {
 	err := s.objectStore.DeleteObject(ctx, assetBucketName, contentHash)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	if err != nil && !errors.Is(err, store.ErrNotFound) && !errors.Is(err, store.ErrObjectStoreDisabled) {
 		return fmt.Errorf("failed to delete asset object: %w", err)
 	}
 	return nil

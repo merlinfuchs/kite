@@ -22,6 +22,7 @@ import {
   AppUpdateRequest,
   AppUpdateResponse,
   AssetCreateResponse,
+  AssetDeleteResponse,
   AuthLogoutResponse,
   BillingCheckoutRequest,
   BillingCheckoutResponse,
@@ -154,6 +155,7 @@ import {
   CommandsUpdateFolderResponse,
   EventListenersUpdateFolderResponse,
   MessagesUpdateFolderResponse,
+  StorageCleanupUnusedAssetsResponse,
 } from "../types/wire.gen";
 import client, { apiRequest } from "./client";
 import { APIResponse } from "./response";
@@ -1700,6 +1702,131 @@ export function useAssetCreateMutation(appId: string, kind?: "sounds") {
       client.invalidateQueries({
         queryKey: ["apps", appId, "assets"],
       });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "storage"],
+      });
+    },
+  });
+}
+
+export function useAssetDeleteMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (assetId: string) =>
+      apiRequest<AssetDeleteResponse>(`/v1/apps/${appId}/assets/${assetId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "assets"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "storage"],
+      });
+    },
+  });
+}
+
+export function useStorageCleanupUnusedAssetsMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<StorageCleanupUnusedAssetsResponse>(
+        `/v1/apps/${appId}/storage/cleanup-unused-assets`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "assets"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "storage"],
+      });
+    },
+  });
+}
+
+const storageDeletePaths: Record<
+  string,
+  { endpoint: string; queryKey: string }
+> = {
+  asset: { endpoint: "assets", queryKey: "assets" },
+  command: { endpoint: "commands", queryKey: "commands" },
+  event_listener: {
+    endpoint: "event-listeners",
+    queryKey: "event-listeners",
+  },
+  message: { endpoint: "messages", queryKey: "messages" },
+  variable: { endpoint: "variables", queryKey: "variables" },
+};
+
+export function useStorageItemsDeleteMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (
+      items: { type: string; id: string; name?: string }[]
+    ) => {
+      const results = await Promise.all(
+        items.map(async (item) => {
+          const target = storageDeletePaths[item.type];
+          if (!target) {
+            return { item, ok: false, error: "Unsupported item category" };
+          }
+          const res = await apiRequest<unknown>(
+            `/v1/apps/${appId}/${target.endpoint}/${item.id}`,
+            { method: "DELETE" }
+          );
+          return {
+            item,
+            ok: res.success,
+            error: res.success ? undefined : res.error.message,
+          };
+        })
+      );
+
+      return {
+        deleted: results.filter((r) => r.ok).length,
+        failed: results
+          .filter((r) => !r.ok)
+          .map((r) => r.item.name || r.item.id),
+      };
+    },
+    onSuccess: (_res, items) => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "storage"],
+      });
+
+      const types = new Set(items.map((item) => item.type));
+      for (const type of types) {
+        const key = storageDeletePaths[type]?.queryKey;
+        if (key) {
+          client.invalidateQueries({ queryKey: ["apps", appId, key] });
+        }
+      }
+
+      if (
+        types.has("command") ||
+        types.has("event_listener") ||
+        types.has("message") ||
+        types.has("variable")
+      ) {
+        client.invalidateQueries({
+          queryKey: ["apps", appId, "bundle-installs"],
+        });
+      }
+      if (types.has("command") || types.has("event_listener")) {
+        client.invalidateQueries({
+          queryKey: ["apps", appId, "entities"],
+        });
+      }
+      if (types.has("command")) {
+        client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+      }
     },
   });
 }
