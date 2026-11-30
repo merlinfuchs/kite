@@ -100,6 +100,18 @@ type Subscription struct {
 
 type SubscriptionMoveResponse = BillingCheckoutResponse
 
+// SubscriptionMoveLinkRequest opens the move checkout from the token of a
+// link sent to the owner, without logging in.
+type SubscriptionMoveLinkRequest struct {
+	Token string `json:"token"`
+}
+
+func (req SubscriptionMoveLinkRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.Token, validation.Required, validation.Length(1, 500)),
+	)
+}
+
 type SubscriptionListResponse = []*Subscription
 
 // SubscriptionToWire converts the subscription to plan, which is nil if its

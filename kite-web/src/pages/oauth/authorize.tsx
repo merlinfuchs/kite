@@ -1,4 +1,5 @@
 import BaseLayout from "@/components/common/BaseLayout";
+import PageMessage from "@/components/common/PageMessage";
 import LoadingButton from "@/components/common/LoadingButton";
 import AccountPageLayout from "@/components/app/AccountPageLayout";
 import AppCreateDialog from "@/components/app/AppCreateDialog";
@@ -22,7 +23,7 @@ import { App, OAuthAuthorizeGetResponse } from "@/lib/types/wire.gen";
 import { BadgeCheckIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
@@ -46,10 +47,10 @@ export default function OAuthAuthorizePage() {
         {!res || (!res.success && res.error.code === "unauthorized") ? (
           <Skeleton className="h-96" />
         ) : !res.success ? (
-          <Message title="This connection link doesn't work">
+          <PageMessage title="This connection link doesn't work">
             {res.error.message}. Go back to the app you came from and try
             connecting again.
-          </Message>
+          </PageMessage>
         ) : (
           <ConsentForm request={res.data} query={query ?? ""} />
         )}
@@ -61,15 +62,6 @@ export default function OAuthAuthorizePage() {
 function queryString(path: string) {
   const i = path.indexOf("?");
   return i === -1 ? "" : path.slice(i + 1);
-}
-
-function Message({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div>
-      <h1 className="text-lg font-semibold md:text-2xl mb-1">{title}</h1>
-      <p className="text-muted-foreground text-sm">{children}</p>
-    </div>
-  );
 }
 
 interface FormFields extends AccessFields {
@@ -144,9 +136,9 @@ function ConsentForm({
 
   if (redirecting) {
     return (
-      <Message title={`Taking you back to ${client.name}`}>
+      <PageMessage title={`Taking you back to ${client.name}`}>
         You can close this page if it doesn&apos;t happen on its own.
-      </Message>
+      </PageMessage>
     );
   }
 

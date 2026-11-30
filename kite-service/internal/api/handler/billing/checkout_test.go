@@ -94,6 +94,7 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	group.Put("/subscriptions/{subscriptionID}/plan", withApp(handler.TypedWithBody(h.HandleSubscriptionPlanUpdate)))
 	group.Post("/subscriptions/{subscriptionID}/move", withApp(handler.Typed(h.HandleSubscriptionMove)))
 	group.Get("/subscriptions", withApp(handler.Typed(h.HandleAppSubscriptionList)))
+	group.Post("/billing/move-link", handler.TypedWithBody(h.HandleSubscriptionMoveLink))
 	s.Handler = mux
 	return s
 }
@@ -347,6 +348,77 @@ func TestSubscriptionMove(t *testing.T) {
 			code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/subscriptions/sub-1/move", "")
 			assert.Equal(t, http.StatusBadRequest, code)
 			assert.Equal(t, "unmovable_subscription", resp.Error.Code)
+			assert.Empty(t, server.requests)
+		})
+	}
+}
+
+func TestSubscriptionMoveLink(t *testing.T) {
+	signer := corebilling.NewMoveLinkSigner("secret")
+	cfg := BillingHandlerConfig{
+		CheckoutProvider: model.SubscriptionSourcePaddle,
+		Paddle:           config.BillingPaddleConfig{ClientToken: "test_token"},
+		MoveLinks:        signer,
+	}
+	sub := &model.Subscription{
+		ID:                         "sub-1",
+		UserID:                     "user-2",
+		Source:                     model.SubscriptionSourceLemonSqueezy,
+		Status:                     model.SubscriptionStatusActive,
+		RenewsAt:                   null.TimeFrom(time.Now().Add(48 * time.Hour)),
+		LemonsqueezySubscriptionID: null.StringFrom("ls_1"),
+		LemonsqueezyProductID:      null.StringFrom("1"),
+		LemonsqueezyVariantID:      null.StringFrom("10"),
+	}
+	link := corebilling.MoveLink{SubscriptionID: "sub-1", AppID: "app-2", ExpiresAt: time.Now().Add(time.Hour)}
+	body := func(token string) string {
+		b, _ := json.Marshal(wire.SubscriptionMoveLinkRequest{Token: token})
+		return string(b)
+	}
+
+	t.Run("opens the checkout for the payer and the app of the link", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		server.subStore.byApp = []*model.Subscription{sub}
+		server.response = `{"id": "txn_1"}`
+
+		code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/billing/move-link", body(signer.Sign(link)))
+		require.Equal(t, http.StatusOK, code, resp.Error)
+		assert.Equal(t, "txn_1", resp.Data.PaddleTransactionID)
+		assert.Equal(t, "https://kite.onl/billing/move?moved=true", resp.Data.SuccessURL)
+		assert.Empty(t, resp.Data.CustomerEmail)
+
+		require.Len(t, server.requests, 1)
+		var txn struct {
+			CustomData map[string]any `json:"custom_data"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(strings.TrimPrefix(server.requests[0], "POST /transactions ")), &txn))
+		assert.Equal(t, map[string]any{
+			"user_id":                    "user-2",
+			"app_id":                     "app-2",
+			"moved_from_lemonsqueezy_id": "ls_1",
+		}, txn.CustomData)
+	})
+
+	expired := link
+	expired.ExpiresAt = time.Now().Add(-time.Minute)
+	otherSub := link
+	otherSub.SubscriptionID = "sub-2"
+	for name, tt := range map[string]struct {
+		token  string
+		status int
+		code   string
+	}{
+		"that expired":                           {signer.Sign(expired), http.StatusBadRequest, "invalid_link"},
+		"signed with another key":                {corebilling.NewMoveLinkSigner("other").Sign(link), http.StatusBadRequest, "invalid_link"},
+		"of a subscription the app doesn't have": {signer.Sign(otherSub), http.StatusNotFound, "unknown_subscription"},
+	} {
+		t.Run("rejects a link "+name, func(t *testing.T) {
+			server := newTestBillingServer(t, cfg)
+			server.subStore.byApp = []*model.Subscription{sub}
+
+			code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/billing/move-link", body(tt.token))
+			assert.Equal(t, tt.status, code)
+			assert.Equal(t, tt.code, resp.Error.Code)
 			assert.Empty(t, server.requests)
 		})
 	}

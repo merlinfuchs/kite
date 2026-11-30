@@ -52,6 +52,51 @@ func MovePrice(plan *model.Plan, subscription *model.Subscription) (priceID stri
 	return plan.PriceID(model.SubscriptionSourcePaddle, yearly), yearly
 }
 
+// MoveTarget is the plan and interval a Lemon Squeezy subscription moves to
+// Paddle with.
+type MoveTarget struct {
+	Plan   *model.Plan
+	Yearly bool
+}
+
+// Amount is what the subscription costs on Paddle each interval.
+func (t *MoveTarget) Amount() float32 {
+	if t.Yearly {
+		return t.Plan.YearlyPrice
+	}
+	return t.Plan.Price
+}
+
+// Interval is "month" or "year".
+func (t *MoveTarget) Interval() string {
+	if t.Yearly {
+		return "year"
+	}
+	return "month"
+}
+
+// Movable is what an active Lemon Squeezy subscription to plan moves to Paddle
+// with, nil if it can't move now. It can't for a while before it renews, so it
+// doesn't renew on Lemon Squeezy while the customer checks out, or without a
+// price on Paddle, see MovePrice.
+func Movable(plan *model.Plan, subscription *model.Subscription, now time.Time) *MoveTarget {
+	if subscription.Source != model.SubscriptionSourceLemonSqueezy ||
+		subscription.Status != model.SubscriptionStatusActive {
+		return nil
+	}
+
+	paidUntil := subscription.PaidUntil()
+	if !paidUntil.Valid || paidUntil.Time.Before(now.Add(MoveLead)) {
+		return nil
+	}
+
+	priceID, yearly := MovePrice(plan, subscription)
+	if priceID == "" {
+		return nil
+	}
+	return &MoveTarget{Plan: plan, Yearly: yearly}
+}
+
 func movePending(sub *paddle.Subscription) bool {
 	from, _ := sub.CustomData[moveFromKey].(string)
 	moved, _ := sub.CustomData[movedKey].(bool)

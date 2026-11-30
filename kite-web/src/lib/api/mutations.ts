@@ -80,6 +80,7 @@ import {
   SubscriptionManageResponse,
   SubscriptionPlanUpdateRequest,
   SubscriptionPlanUpdateResponse,
+  SubscriptionMoveLinkRequest,
   SubscriptionMoveResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
@@ -1829,6 +1830,21 @@ export function useAppSubscriptionMoveMutation(
           method: "POST",
         }
       ),
+  });
+}
+
+// useSubscriptionMoveLinkMutation opens the move checkout from a link sent to
+// the owner, without logging in.
+export function useSubscriptionMoveLinkMutation() {
+  return useMutation({
+    mutationFn: (req: SubscriptionMoveLinkRequest) =>
+      apiRequest<SubscriptionMoveResponse>(`/v1/billing/move-link`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
   });
 }
 

@@ -307,11 +307,13 @@ func (s *APIServer) RegisterRoutes(
 		Sale:                      s.config.Billing.Sale,
 		Paddle:                    s.config.Billing.Paddle,
 		CheckoutProvider:          model.SubscriptionSource(s.config.Billing.CheckoutProvider),
+		MoveLinks:                 s.config.Billing.MoveLinks,
 	}, userStore, subscriptionStore, planManager, subscriptionManager, lemonSqueezyClient, s.config.Billing.PaddleClient)
 
 	v1Group.Post("/billing/webhook", handler.Typed(billingHandler.HandleWebhook))
 	v1Group.Get("/billing/plans", handler.Typed(billingHandler.HandleBillingPlanList))
 	v1Group.Get("/billing/sale", handler.Typed(billingHandler.HandleBillingSaleGet))
+	v1Group.Post("/billing/move-link", handler.TypedWithBody(billingHandler.HandleSubscriptionMoveLink))
 
 	userBillingGroup := v1Group.Group("/billing", sessionManager.RequireSession)
 	userBillingGroup.Post("/subscriptions/{subscriptionID}/manage", handler.Typed(billingHandler.HandleSubscriptionManage))

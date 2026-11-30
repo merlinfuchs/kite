@@ -269,6 +269,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			Paddle:                    cfg.Billing.Paddle,
 			PaddleClient:              paddleClient,
 			CheckoutProvider:          cfg.Billing.CheckoutProvider,
+			MoveLinks:                 billing.NewMoveLinkSigner(cfg.Encryption.TokenEncryptionKey),
 			Plans:                     cfg.Billing.Plans,
 			Sale:                      cfg.Billing.Sale,
 		},

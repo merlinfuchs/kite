@@ -124,6 +124,30 @@ func (q *Queries) GetEntitlements(ctx context.Context, appID string) ([]Entitlem
 	return items, nil
 }
 
+const getSubscriptionAppIDs = `-- name: GetSubscriptionAppIDs :many
+SELECT app_id FROM entitlements WHERE subscription_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) GetSubscriptionAppIDs(ctx context.Context, subscriptionID pgtype.Text) ([]string, error) {
+	rows, err := q.db.Query(ctx, getSubscriptionAppIDs, subscriptionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var app_id string
+		if err := rows.Scan(&app_id); err != nil {
+			return nil, err
+		}
+		items = append(items, app_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSubscriptionEntitlement = `-- name: UpdateSubscriptionEntitlement :exec
 UPDATE entitlements SET
     plan_id = $2,

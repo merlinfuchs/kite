@@ -77,10 +77,18 @@ export const appPageParams: Record<string, string> = {
   variables: "[variableId]",
 };
 
+// Pages whose query is a secret, like the token of a link to move a
+// subscription, which works without logging in.
+const secretQueryPages = ["/billing/move"];
+
 // With IDs every app would have its own pages in OpenPanel. The app is in the
 // groups of each event instead. Pages outside of apps, like templates, keep
 // them.
 export function withoutIds(url: string, origin: string) {
+  if (url.startsWith(origin)) {
+    const path = url.slice(origin.length).split(/[?#]/)[0];
+    if (secretQueryPages.includes(path)) return origin + path;
+  }
   if (!url.startsWith(`${origin}/apps/`)) return url;
 
   // Without the query and hash, which can have IDs too.
