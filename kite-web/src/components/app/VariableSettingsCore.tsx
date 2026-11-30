@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "../ui/input";
 import { useForm } from "react-hook-form";
 import {
@@ -26,10 +27,18 @@ import { toast } from "sonner";
 import { setValidationErrors } from "@/lib/form";
 import ConfirmDialog from "../common/ConfirmDialog";
 import { Switch } from "../ui/switch";
+import {
+  defaultVariableMaxAgeSeconds,
+  formatVariableMaxAge,
+  VariableMaxAgeSelect,
+} from "./VariableCreateDialog";
+import { AlertTriangleIcon } from "lucide-react";
 
 interface FormFields {
   name: string;
   scoped: boolean;
+  has_auto_delete: boolean;
+  max_age_seconds: number;
 }
 
 export default function VariableSettingsCore() {
@@ -39,14 +48,25 @@ export default function VariableSettingsCore() {
     defaultValues: {
       name: "",
       scoped: false,
+      has_auto_delete: false,
+      max_age_seconds: defaultVariableMaxAgeSeconds,
     },
   });
+
+  const hasAutoDelete = form.watch("has_auto_delete");
+  const maxAgeSeconds = form.watch("max_age_seconds");
+  const maxAgeLabel = formatVariableMaxAge(maxAgeSeconds);
 
   useEffect(() => {
     if (variable) {
       form.reset({
         name: variable.name,
         scoped: variable.scoped,
+        has_auto_delete: (variable.max_age_seconds ?? 0) > 0,
+        max_age_seconds:
+          (variable.max_age_seconds ?? 0) > 0
+            ? variable.max_age_seconds
+            : defaultVariableMaxAgeSeconds,
       });
     }
   }, [variable, form]);
@@ -60,6 +80,7 @@ export default function VariableSettingsCore() {
       {
         name: data.name,
         scoped: data.scoped,
+        max_age_seconds: data.has_auto_delete ? data.max_age_seconds : 0,
       },
       {
         onSuccess(res) {
@@ -126,15 +147,77 @@ export default function VariableSettingsCore() {
                 </FormItem>
               )}
             />
+            <div className="rounded-lg border px-4 py-3 space-y-3">
+              <FormField
+                control={form.control}
+                name="has_auto_delete"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between space-y-0">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-sm">
+                        Auto-delete stored value
+                      </FormLabel>
+                      <FormDescription>
+                        Automatically delete each stored value after it
+                        hasn&apos;t been updated for a set duration.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-readonly
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {hasAutoDelete && (
+                <div className="space-y-3 border-t pt-3">
+                  <Alert variant="destructive">
+                    <AlertTriangleIcon className="h-4 w-4" />
+                    <AlertTitle>Destructive setting</AlertTitle>
+                    <AlertDescription>
+                      Stored values will be permanently deleted {maxAgeLabel}{" "}
+                      after their last update. This action can and will cause
+                      irreversible data loss.
+                    </AlertDescription>
+                  </Alert>
+                  <FormField
+                    control={form.control}
+                    name="max_age_seconds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Delete after</FormLabel>
+                        <VariableMaxAgeSelect
+                          key={`${variable?.id}-${variable?.max_age_seconds}`}
+                          value={field.value || defaultVariableMaxAgeSeconds}
+                          onChange={field.onChange}
+                        />
+                        <FormDescription>
+                          Delete each stored value after it hasn&apos;t been
+                          updated for this long (1 minute to 365 days).
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+            </div>
           </CardContent>
 
           <CardFooter className="border-t px-6 py-4">
             <ConfirmDialog
               title="Are you sure that you want to update the variable settings?"
-              description="Changing if the variable is scoped or not will delete all associated data and cannot be undone."
+              description={
+                hasAutoDelete
+                  ? `Auto-deleting stored values is a destructive action. Any stored value not updated for ${maxAgeLabel} (including existing values already older than ${maxAgeLabel}) can and will be permanently deleted and cannot be undone.`
+                  : "Changing if the variable is scoped or not will delete all associated data and cannot be undone."
+              }
               onConfirm={saveSettings}
             >
-              <Button>Save settings</Button>
+              <Button type="button">Save settings</Button>
             </ConfirmDialog>
           </CardFooter>
         </form>

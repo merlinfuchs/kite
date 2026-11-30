@@ -15,6 +15,7 @@ import ConfirmDialog from "../common/ConfirmDialog";
 import { useVariableDeleteMutation } from "@/lib/api/mutations";
 import { useAppId } from "@/lib/hooks/params";
 import { toast } from "sonner";
+import { formatVariableMaxAge } from "./VariableCreateDialog";
 
 export default function VariableListEntry({
   variable,
@@ -22,6 +23,7 @@ export default function VariableListEntry({
   variable: Variable;
 }) {
   const router = useRouter();
+  const maxAgeLabel = formatVariableMaxAge(variable.max_age_seconds);
 
   const deleteMutation = useVariableDeleteMutation(useAppId(), variable.id);
 
@@ -60,6 +62,8 @@ export default function VariableListEntry({
           {variable.scoped
             ? "multiple values scoped by a specific key."
             : "one value."}
+          {maxAgeLabel &&
+            ` Values are deleted after ${maxAgeLabel} without an update.`}
         </CardDescription>
       </CardHeader>
       <CardFooter className="flex space-x-3">

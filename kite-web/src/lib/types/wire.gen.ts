@@ -2062,10 +2062,23 @@ export interface UserBanDeleteResponse {
 //////////
 // source: variable.go
 
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MinVariableMaxAgeSeconds = 60; // 1 minute
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MaxVariableMaxAgeSeconds = 365 * 86400; // 365 days
 export interface Variable {
   id: string;
   name: string;
   scoped: boolean;
+  max_age_seconds: number /* int */;
   app_id: string;
   bundle_install_id: null | string;
   total_values: null | number;
@@ -2077,6 +2090,7 @@ export type VariableListResponse = (Variable | undefined)[];
 export interface VariableCreateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableCreateResponse = Variable;
 export interface VariablesImportRequest {
@@ -2086,6 +2100,7 @@ export type VariablesImportResponse = (Variable | undefined)[];
 export interface VariableUpdateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableUpdateResponse = Variable;
 export type VariableDeleteResponse = Empty;
