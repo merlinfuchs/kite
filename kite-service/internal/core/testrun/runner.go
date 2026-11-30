@@ -283,16 +283,17 @@ type testSession struct {
 	templateCache map[string]*model.Message
 	// Members and servers read from Discord, nil members for users that
 	// aren't members.
-	members      map[testMemberKey]*discord.Member
-	guilds       map[discord.GuildID]*testGuild
-	respondedTo  map[discord.InteractionID]bool
-	originals    map[discord.InteractionID]discord.MessageID
-	current      *discord.InteractionEvent
-	modal        *api.InteractionResponseData
-	root         *flow.CompiledFlowNode
-	resumePoints map[string]testResumePoint
-	timers       []testResumePoint
-	variables    map[testVariableKey]testVariableValue
+	members       map[testMemberKey]*discord.Member
+	guilds        map[discord.GuildID]*testGuild
+	respondedTo   map[discord.InteractionID]bool
+	originals     map[discord.InteractionID]discord.MessageID
+	current       *discord.InteractionEvent
+	modal         *api.InteractionResponseData
+	root          *flow.CompiledFlowNode
+	resumePoints  map[string]testResumePoint
+	timers        []testResumePoint
+	variables     map[testVariableKey]testVariableValue
+	defaultValues map[string]null.String
 }
 
 type testMemberKey struct {

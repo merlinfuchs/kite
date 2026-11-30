@@ -279,7 +279,7 @@ func (q *Queries) GetInstalledMessagesByApp(ctx context.Context, appID string) (
 }
 
 const getInstalledVariablesByApp = `-- name: GetInstalledVariablesByApp :many
-SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at FROM variables WHERE app_id = $1 AND bundle_install_id IS NOT NULL
+SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at, default_value FROM variables WHERE app_id = $1 AND bundle_install_id IS NOT NULL
 `
 
 func (q *Queries) GetInstalledVariablesByApp(ctx context.Context, appID string) ([]Variable, error) {
@@ -299,6 +299,7 @@ func (q *Queries) GetInstalledVariablesByApp(ctx context.Context, appID string) 
 			&i.BundleInstallID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DefaultValue,
 		); err != nil {
 			return nil, err
 		}

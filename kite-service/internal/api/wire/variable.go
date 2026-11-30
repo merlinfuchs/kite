@@ -23,6 +23,7 @@ type Variable struct {
 	ID              string      `json:"id"`
 	Name            string      `json:"name"`
 	Scoped          bool        `json:"scoped"`
+	DefaultValue    null.String `json:"default_value"`
 	AppID           string      `json:"app_id"`
 	BundleInstallID null.String `json:"bundle_install_id"`
 	TotalValues     null.Int    `json:"total_values"`
@@ -35,8 +36,9 @@ type VariableGetResponse = Variable
 type VariableListResponse = []*Variable
 
 type VariableCreateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name         string      `json:"name"`
+	Scoped       bool        `json:"scoped"`
+	DefaultValue null.String `json:"default_value,omitempty"`
 }
 
 func (req VariableCreateRequest) Validate() error {
@@ -47,6 +49,10 @@ func (req VariableCreateRequest) Validate() error {
 			validation.Length(1, 100),
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
+		),
+		validation.Field(
+			&req.DefaultValue,
+			validation.Length(0, MaxVariableValueLength),
 		),
 	)
 }
@@ -66,8 +72,9 @@ func (req VariablesImportRequest) Validate() error {
 type VariablesImportResponse = []*Variable
 
 type VariableUpdateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name         string      `json:"name"`
+	Scoped       bool        `json:"scoped"`
+	DefaultValue null.String `json:"default_value,omitempty"`
 }
 
 func (req VariableUpdateRequest) Validate() error {
@@ -78,6 +85,10 @@ func (req VariableUpdateRequest) Validate() error {
 			validation.Length(1, 100),
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
+		),
+		validation.Field(
+			&req.DefaultValue,
+			validation.Length(0, MaxVariableValueLength),
 		),
 	)
 }
@@ -95,6 +106,7 @@ func VariableToWire(variable *model.Variable) *Variable {
 		ID:              variable.ID,
 		Name:            variable.Name,
 		Scoped:          variable.Scoped,
+		DefaultValue:    variable.DefaultValue,
 		AppID:           variable.AppID,
 		BundleInstallID: variable.BundleInstallID,
 		CreatedAt:       variable.CreatedAt,

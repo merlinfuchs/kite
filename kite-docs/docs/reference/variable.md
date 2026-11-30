@@ -14,6 +14,8 @@ Blocks that use a scoped variable need a scope. They fail when it's empty, like 
 
 Each value can be up to 64 KB, about 60,000 characters of text. A block that would make a value larger fails, and the value stays as it was. For text that grows on every run, like a chat history for an AI block, keep only the latest part, like the last 20 messages.
 
+You can toggle on an optional **Default value** when creating a variable or in its settings. When a variable has no stored value for a scope, getting it returns the default value instead of nothing, and relative changes like increment or append start from it.
+
 ![Example Variable](./img/example-variable.webp)
 
 ## Viewing and editing values

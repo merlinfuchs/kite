@@ -2066,6 +2066,7 @@ export interface Variable {
   id: string;
   name: string;
   scoped: boolean;
+  default_value: null | string;
   app_id: string;
   bundle_install_id: null | string;
   total_values: null | number;
@@ -2077,6 +2078,7 @@ export type VariableListResponse = (Variable | undefined)[];
 export interface VariableCreateRequest {
   name: string;
   scoped: boolean;
+  default_value?: null | string;
 }
 export type VariableCreateResponse = Variable;
 export interface VariablesImportRequest {
@@ -2086,6 +2088,7 @@ export type VariablesImportResponse = (Variable | undefined)[];
 export interface VariableUpdateRequest {
   name: string;
   scoped: boolean;
+  default_value?: null | string;
 }
 export type VariableUpdateResponse = Variable;
 export type VariableDeleteResponse = Empty;

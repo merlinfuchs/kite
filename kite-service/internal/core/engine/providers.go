@@ -877,10 +877,10 @@ type VariableProvider struct {
 	variableStore      store.VariableStore
 	variableValueStore store.VariableValueStore
 
-	// Whether each variable of the app is scoped, loaded the first time it's
-	// needed. The provider lives for one flow run.
-	mu     sync.Mutex
-	scoped map[string]bool
+	// The app's variables, loaded the first time one is needed. The provider
+	// lives for one flow run.
+	mu        sync.Mutex
+	variables map[string]*model.Variable
 }
 
 func NewVariableProvider(appID string, variableStore store.VariableStore, variableValueStore store.VariableValueStore) *VariableProvider {
@@ -891,23 +891,32 @@ func NewVariableProvider(appID string, variableStore store.VariableStore, variab
 	}
 }
 
-func (p *VariableProvider) VariableScoped(ctx context.Context, id string) (bool, error) {
+func (p *VariableProvider) variable(ctx context.Context, id string) (*model.Variable, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.scoped == nil {
+	if p.variables == nil {
 		variables, err := p.variableStore.VariablesByAppWithoutTotals(ctx, p.appID)
 		if err != nil {
-			return false, fmt.Errorf("failed to get variables: %w", err)
+			return nil, fmt.Errorf("failed to get variables: %w", err)
 		}
 
-		p.scoped = make(map[string]bool, len(variables))
+		p.variables = make(map[string]*model.Variable, len(variables))
 		for _, v := range variables {
-			p.scoped[v.ID] = v.Scoped
+			p.variables[v.ID] = v
 		}
 	}
 
-	return p.scoped[id], nil
+	return p.variables[id], nil
+}
+
+func (p *VariableProvider) VariableScoped(ctx context.Context, id string) (bool, error) {
+	v, err := p.variable(ctx, id)
+	if err != nil || v == nil {
+		return false, err
+	}
+
+	return v.Scoped, nil
 }
 
 func (p *VariableProvider) UpdateVariable(ctx context.Context, id string, scope null.String, operation provider.VariableOperation, value thing.Thing) (thing.Thing, error) {
@@ -931,6 +940,11 @@ func (p *VariableProvider) Variable(ctx context.Context, id string, scope null.S
 	row, err := p.variableValueStore.VariableValue(ctx, p.appID, id, scope)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
+			if v, err := p.variable(ctx, id); err != nil {
+				return thing.Null, err
+			} else if v != nil && v.DefaultValue.Valid {
+				return thing.NewString(v.DefaultValue.String), nil
+			}
 			return thing.Null, provider.ErrNotFound
 		}
 		return thing.Null, fmt.Errorf("failed to get variable value: %w", err)

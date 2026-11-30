@@ -48,9 +48,10 @@ type Bundle struct {
 
 // Variable is a stored variable the blocks of the bundle use by its ID.
 type Variable struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	ID           string      `json:"id"`
+	Name         string      `json:"name"`
+	Scoped       bool        `json:"scoped"`
+	DefaultValue null.String `json:"default_value"`
 }
 
 // Parameter is a parameter the flows of the bundle use as {{params.<key>}}.

@@ -60,6 +60,8 @@ export default function VariableListEntry({
           {variable.scoped
             ? "multiple values scoped by a specific key."
             : "one value."}
+          {variable.default_value != null &&
+            ` Uses default value "${variable.default_value}".`}
         </CardDescription>
       </CardHeader>
       <CardFooter className="flex space-x-3">
