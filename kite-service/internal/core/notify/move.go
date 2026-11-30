@@ -30,10 +30,11 @@ type SubscriptionMoveNotice struct {
 func (n SubscriptionMoveNotice) message() api.SendMessageData {
 	return api.SendMessageData{
 		Content: fmt.Sprintf(
-			"The bot **%s** is on Kite %s, which you pay for through Lemon Squeezy. Lemon Squeezy shuts down on March 31, 2027, so please move your subscription to Paddle by December 31. "+
-				"It costs nothing today and you keep your plan. Your next payment of $%.2f a %s stays on %s, and we cancel the Lemon Squeezy subscription for you."+
-				"\n-# You get this because you pay for this bot's plan on Kite. The button opens %s, no login needed.",
-			escape(n.App.Name), n.Target.Plan.Title, n.Target.Amount(), n.Target.Interval(), n.NextPaymentAt.Format("January 2, 2006"), n.host(),
+			"**Please move the Kite %s subscription for %s by December 31.**\n"+
+				"Moving costs nothing, and you keep your plan. Your next payment of $%.2f a %s stays on %s.\n"+
+				"-# Lemon Squeezy, which bills you now, shuts down on March 31, 2027. The button moves your subscription to Paddle, and we cancel the Lemon Squeezy one for you.\n"+
+				"-# You get this because you pay for this bot's plan on Kite. The button opens %s, no login needed.",
+			n.Target.Plan.Title, escape(n.App.Name), n.Target.Amount(), n.Target.Interval(), n.NextPaymentAt.Format("January 2, 2006"), n.host(),
 		),
 		Components: discord.Components(&discord.ActionRowComponent{
 			&discord.ButtonComponent{

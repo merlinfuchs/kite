@@ -19,7 +19,7 @@ func TestSubscriptionMoveMessage(t *testing.T) {
 		URL:           "https://kite.onl/billing/move?token=abc",
 	}.message()
 
-	assert.Contains(t, msg.Content, `The bot **My\_Bot** is on Kite Premium`)
+	assert.Contains(t, msg.Content, `**Please move the Kite Premium subscription for My\_Bot by December 31.**`)
 	assert.Contains(t, msg.Content, "The button opens kite.onl, no login needed.")
 	assert.Contains(t, msg.Content, "$59.99 a year stays on February 3, 2027")
 
