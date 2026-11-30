@@ -107,7 +107,7 @@ func (h *BillingHandler) paddleCheckout(
 		req.DiscountID = ptr(h.config.Sale.PaddleDiscountID)
 	}
 
-	return h.openPaddleTransaction(c, user, req, successURL)
+	return h.openPaddleTransaction(c, user, c.App.ID, req, successURL)
 }
 
 // openPaddleTransaction creates the transaction of req for Paddle.js to open
@@ -116,6 +116,7 @@ func (h *BillingHandler) paddleCheckout(
 func (h *BillingHandler) openPaddleTransaction(
 	c *handler.Context,
 	user *model.User,
+	appID string,
 	req *paddle.CreateTransactionRequest,
 	successURL string,
 ) (*wire.BillingCheckoutResponse, error) {
@@ -126,8 +127,8 @@ func (h *BillingHandler) openPaddleTransaction(
 	if req.CustomData == nil {
 		req.CustomData = paddle.CustomData{}
 	}
-	req.CustomData["user_id"] = c.Session.UserID
-	req.CustomData["app_id"] = c.App.ID
+	req.CustomData["user_id"] = user.ID
+	req.CustomData["app_id"] = appID
 
 	txn, err := h.paddle.CreateTransaction(c.Context(), req)
 	if err != nil {

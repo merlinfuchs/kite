@@ -9,6 +9,7 @@ import {
   useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
   useCheckoutCreateMutation,
+  useSubscriptionMoveLinkMutation,
 } from "../api/mutations";
 import { useAppId } from "./params";
 import { toast } from "sonner";
@@ -128,6 +129,14 @@ async function openPaddleCheckout(
   }
 }
 
+function startMoveCheckout(
+  checkout: BillingCheckoutResponse,
+  properties: Record<string, string>
+) {
+  track("subscription_move_started", properties);
+  openPaddleCheckout(checkout, properties, "subscription_moved");
+}
+
 // useSubscriptionMove opens the checkout that moves a Lemon Squeezy
 // subscription to Paddle. It costs nothing, and the service keeps the plan and
 // the date of the next payment once it's done.
@@ -145,17 +154,40 @@ export function useSubscriptionMove(subscription: Subscription) {
           return;
         }
 
-        const properties = {
+        startMoveCheckout(res.data, {
           plan: subscription.plan_id,
           interval: subscription.interval,
-        };
-        track("subscription_move_started", properties);
-        openPaddleCheckout(res.data, properties, "subscription_moved");
+        });
       },
     });
   }, [moveMutation, subscription.plan_id, subscription.interval]);
 
   return { move, isPending: moveMutation.isPending };
+}
+
+// useSubscriptionMoveLink opens the same checkout as useSubscriptionMove from
+// the token of a link sent to the owner, without logging in. It returns the
+// error of a link that doesn't work anymore, to show on the page.
+export function useSubscriptionMoveLink(token: string) {
+  const moveMutation = useSubscriptionMoveLinkMutation();
+  const res = moveMutation.data;
+
+  const move = useCallback(() => {
+    moveMutation.mutate(
+      { token },
+      {
+        onSuccess(res) {
+          if (res.success) startMoveCheckout(res.data, { source: "link" });
+        },
+      }
+    );
+  }, [moveMutation, token]);
+
+  return {
+    move,
+    isPending: moveMutation.isPending,
+    error: res && !res.success ? res.error : undefined,
+  };
 }
 
 // useSubscriptionPlanSwitch moves an existing subscription onto another plan.

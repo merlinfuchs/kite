@@ -38,6 +38,12 @@ describe("withoutIds", () => {
     expect(dynamicDirs).toEqual(params.sort());
   });
 
+  it("drops the query of pages where it's a secret", () => {
+    expect(withoutIds(`${origin}/billing/move?token=abc`, origin)).toBe(
+      `${origin}/billing/move`
+    );
+  });
+
   it("keeps other pages", () => {
     for (const url of [
       `${origin}/apps`,

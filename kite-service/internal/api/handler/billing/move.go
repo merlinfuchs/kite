@@ -17,24 +17,65 @@ import (
 // subscription would renew, and cancels that one. See
 // corebilling.SubscriptionManager.completeMove.
 func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.SubscriptionMoveResponse, error) {
-	subscription, err := h.appSubscription(c)
+	subscription, err := h.appSubscription(c.Context(), c.App.ID, c.Param("subscriptionID"))
+	if err != nil {
+		return nil, err
+	}
+	if subscription.UserID != c.Session.UserID {
+		return nil, errUnmovable
+	}
+
+	successURL := fmt.Sprintf("%s/apps/%s/premium", h.config.AppPublicBaseURL, c.App.ID)
+	return h.startMove(c, c.App.ID, subscription, successURL)
+}
+
+// HandleSubscriptionMoveLink opens the same checkout from a link in a DM to
+// whoever pays for the subscription, without logging in. See
+// corebilling.MoveLink.
+func (h *BillingHandler) HandleSubscriptionMoveLink(c *handler.Context, req wire.SubscriptionMoveLinkRequest) (*wire.SubscriptionMoveResponse, error) {
+	link, err := h.config.MoveLinks.Verify(req.Token, h.now())
+	if err != nil {
+		return nil, handler.ErrBadRequest("invalid_link", "This link has expired")
+	}
+	if _, _, _, ok, _ := h.moveLinkLimit.Take(c.Context(), link.SubscriptionID); !ok {
+		return nil, handler.ErrRateLimit("This link opened too many checkouts, please try again in an hour")
+	}
+
+	// The subscription can have moved to another app since the link was
+	// sent, and the Paddle one goes on the app in the link.
+	subscription, err := h.appSubscription(c.Context(), link.AppID, link.SubscriptionID)
 	if err != nil {
 		return nil, err
 	}
 
-	target := h.moveTarget(subscription, c.Session.UserID)
+	successURL := fmt.Sprintf("%s/billing/move?moved=true", h.config.AppPublicBaseURL)
+	res, err := h.startMove(c, link.AppID, subscription, successURL)
+	if res != nil {
+		// Anyone with the link can open it, so it doesn't fill in the
+		// payer's email. They type it at checkout.
+		res.CustomerEmail = ""
+	}
+	return res, err
+}
+
+var errUnmovable = handler.ErrBadRequest("unmovable_subscription", "This subscription can't be moved")
+
+// startMove opens the checkout that moves the subscription of the app, for
+// whoever pays for it.
+func (h *BillingHandler) startMove(
+	c *handler.Context,
+	appID string,
+	subscription *model.Subscription,
+	successURL string,
+) (*wire.SubscriptionMoveResponse, error) {
+	target := h.moveTarget(subscription)
 	if target == nil {
-		return nil, handler.ErrBadRequest("unmovable_subscription", "This subscription can't be moved")
+		return nil, errUnmovable
 	}
 
-	user, err := h.userStore.User(c.Context(), c.Session.UserID)
+	user, err := h.userStore.User(c.Context(), subscription.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)
-	}
-
-	interval, amount := "month", target.plan.Price
-	if target.yearly {
-		interval, amount = "year", target.plan.YearlyPrice
 	}
 
 	req := &paddle.CreateTransactionRequest{
@@ -47,10 +88,10 @@ func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.Subsc
 					// it costs $0.
 					Name: ptr(fmt.Sprintf(
 						"$0 today, then $%.2f a %s from %s",
-						amount, interval, subscription.PaidUntil().Time.Format("January 2, 2006"),
+						target.Amount(), target.Interval(), subscription.PaidUntil().Time.Format("January 2, 2006"),
 					)),
-					ProductID:    target.plan.PaddleProductID,
-					BillingCycle: &paddle.Duration{Interval: paddle.Interval(interval), Frequency: 1},
+					ProductID:    target.Plan.PaddleProductID,
+					BillingCycle: &paddle.Duration{Interval: paddle.Interval(target.Interval()), Frequency: 1},
 					UnitPrice:    paddle.Money{Amount: "0", CurrencyCode: paddle.CurrencyCodeUSD},
 				},
 			}),
@@ -58,38 +99,14 @@ func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.Subsc
 		CustomData: corebilling.MoveCustomData(subscription),
 	}
 
-	successURL := fmt.Sprintf("%s/apps/%s/premium", h.config.AppPublicBaseURL, c.App.ID)
-	return h.openPaddleTransaction(c, user, req, successURL)
+	return h.openPaddleTransaction(c, user, appID, req, successURL)
 }
 
-type moveTarget struct {
-	plan   *model.Plan
-	yearly bool
-}
-
-// moveTarget is the plan and interval an active Lemon Squeezy subscription of
-// the user moves to Paddle with, nil if it can't move. It can't for a while
-// before it renews, so it doesn't renew on Lemon Squeezy while the customer
-// checks out, or without a price on Paddle, see corebilling.MovePrice.
-func (h *BillingHandler) moveTarget(subscription *model.Subscription, userID string) *moveTarget {
+// moveTarget is what a Lemon Squeezy subscription moves to Paddle with, nil
+// if it can't move, see corebilling.Movable.
+func (h *BillingHandler) moveTarget(subscription *model.Subscription) *corebilling.MoveTarget {
 	if h.config.CheckoutProvider != model.SubscriptionSourcePaddle || h.paddle == nil {
 		return nil
 	}
-	if subscription.Source != model.SubscriptionSourceLemonSqueezy ||
-		subscription.UserID != userID ||
-		subscription.Status != model.SubscriptionStatusActive {
-		return nil
-	}
-
-	paidUntil := subscription.PaidUntil()
-	if !paidUntil.Valid || paidUntil.Time.Before(h.now().Add(corebilling.MoveLead)) {
-		return nil
-	}
-
-	plan := h.planManager.PlanBySubscription(subscription)
-	priceID, yearly := corebilling.MovePrice(plan, subscription)
-	if priceID == "" {
-		return nil
-	}
-	return &moveTarget{plan: plan, yearly: yearly}
+	return corebilling.Movable(h.planManager.PlanBySubscription(subscription), subscription, h.now())
 }

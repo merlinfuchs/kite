@@ -24,6 +24,10 @@ func (c *Client) Entitlements(ctx context.Context, appID string) ([]*model.Entit
 	return entitlements, nil
 }
 
+func (c *Client) SubscriptionAppIDs(ctx context.Context, subscriptionID string) ([]string, error) {
+	return c.Q.GetSubscriptionAppIDs(ctx, pgtype.Text{String: subscriptionID, Valid: true})
+}
+
 func (c *Client) ActiveEntitlementsForApps(ctx context.Context, appIDs []string, now time.Time) (map[string][]*model.Entitlement, error) {
 	rows, err := c.Q.GetActiveEntitlementsForApps(ctx, pgmodel.GetActiveEntitlementsForAppsParams{
 		AppIds: appIDs,

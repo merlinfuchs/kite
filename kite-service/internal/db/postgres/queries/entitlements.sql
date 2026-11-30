@@ -11,6 +11,9 @@ SELECT * FROM entitlements
 WHERE app_id = ANY(@app_ids::text[]) AND (ends_at IS NULL OR ends_at > @ends_at)
 ORDER BY created_at DESC;
 
+-- name: GetSubscriptionAppIDs :many
+SELECT app_id FROM entitlements WHERE subscription_id = $1 ORDER BY created_at DESC;
+
 -- name: UpsertSubscriptionEntitlement :one
 INSERT INTO entitlements (
     id,

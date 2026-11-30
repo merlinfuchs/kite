@@ -474,6 +474,13 @@ export interface Subscription {
   movable: boolean;
 }
 export type SubscriptionMoveResponse = BillingCheckoutResponse;
+/**
+ * SubscriptionMoveLinkRequest opens the move checkout from the token of a
+ * link sent to the owner, without logging in.
+ */
+export interface SubscriptionMoveLinkRequest {
+  token: string;
+}
 export type SubscriptionListResponse = (Subscription | undefined)[];
 export interface BillingPlan {
   id: string;
