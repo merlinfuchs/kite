@@ -9,9 +9,11 @@ import (
 )
 
 type Variable struct {
-	ID              string
-	Name            string
-	Scoped          bool
+	ID     string
+	Name   string
+	Scoped bool
+	// DefaultValue is the value used when no stored value exists for a scope.
+	DefaultValue    null.String
 	AppID           string
 	BundleInstallID null.String
 	CreatedAt       time.Time

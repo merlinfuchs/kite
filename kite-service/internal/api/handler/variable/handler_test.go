@@ -144,3 +144,33 @@ func TestVariableNameTaken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, code)
 	assert.Equal(t, "duplicate_name", errorCode(res))
 }
+
+type captureVariableStore struct {
+	store.VariableStore
+	saved *model.Variable
+}
+
+func (s *captureVariableStore) CreateVariable(ctx context.Context, variable *model.Variable) (*model.Variable, error) {
+	s.saved = variable
+	return variable, nil
+}
+
+func (s *captureVariableStore) UpdateVariable(ctx context.Context, variable *model.Variable) (*model.Variable, error) {
+	s.saved = variable
+	return variable, nil
+}
+
+func TestVariableDefaultValue(t *testing.T) {
+	s := &captureVariableStore{}
+	h := NewVariableHandler(s, &memoryValueStore{})
+	variable := &model.Variable{ID: "var"}
+
+	code, res := request(t, nil, http.MethodPost, "/variables", `{"name":"xp","scoped":true,"default_value":"0"}`, handler.TypedWithBody(h.HandleVariableCreate))
+	require.Equal(t, http.StatusOK, code, res)
+	assert.True(t, s.saved.DefaultValue.Valid)
+	assert.Equal(t, "0", s.saved.DefaultValue.String)
+
+	code, res = request(t, variable, http.MethodPatch, "/variables/var", `{"name":"xp","scoped":false,"default_value":null}`, handler.TypedWithBody(h.HandleVariableUpdate))
+	require.Equal(t, http.StatusOK, code, res)
+	assert.False(t, s.saved.DefaultValue.Valid)
+}

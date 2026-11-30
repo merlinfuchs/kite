@@ -28,19 +28,21 @@ INSERT INTO variables (
     id,
     name,
     scoped,
+    default_value,
     app_id,
     bundle_install_id,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, $8
 ) RETURNING *;
 
 -- name: UpdateVariable :one
 UPDATE variables SET
     name = $2,
     scoped = $3,
-    updated_at = $4
+    default_value = $4,
+    updated_at = $5
 WHERE id = $1 RETURNING *;
 
 -- name: DeleteVariable :one
@@ -63,6 +65,10 @@ WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
   AND variables.app_id = $3
 FOR UPDATE OF variable_values;
+
+-- name: GetVariableDefaultValue :one
+SELECT default_value FROM variables
+WHERE id = $1 AND app_id = $2;
 
 -- name: GetVariableValues :many
 SELECT variable_values.* FROM variable_values

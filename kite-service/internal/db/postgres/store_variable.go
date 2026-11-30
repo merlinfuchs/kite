@@ -101,7 +101,11 @@ func (c *Client) createVariableWithTx(ctx context.Context, tx pgx.Tx, variable *
 		ID:     variable.ID,
 		Name:   variable.Name,
 		Scoped: variable.Scoped,
-		AppID:  variable.AppID,
+		DefaultValue: pgtype.Text{
+			String: variable.DefaultValue.String,
+			Valid:  variable.DefaultValue.Valid,
+		},
+		AppID: variable.AppID,
 		BundleInstallID: pgtype.Text{
 			String: variable.BundleInstallID.String,
 			Valid:  variable.BundleInstallID.Valid,
@@ -127,6 +131,10 @@ func (c *Client) UpdateVariable(ctx context.Context, variable *model.Variable) (
 		ID:     variable.ID,
 		Name:   variable.Name,
 		Scoped: variable.Scoped,
+		DefaultValue: pgtype.Text{
+			String: variable.DefaultValue.String,
+			Valid:  variable.DefaultValue.Valid,
+		},
 		UpdatedAt: pgtype.Timestamp{
 			Time:  variable.UpdatedAt.UTC(),
 			Valid: true,
@@ -169,6 +177,7 @@ func rowToVariable(row pgmodel.Variable) *model.Variable {
 		ID:              row.ID,
 		Name:            row.Name,
 		Scoped:          row.Scoped,
+		DefaultValue:    null.NewString(row.DefaultValue.String, row.DefaultValue.Valid),
 		AppID:           row.AppID,
 		BundleInstallID: null.NewString(row.BundleInstallID.String, row.BundleInstallID.Valid),
 		CreatedAt:       row.CreatedAt.Time,
@@ -295,12 +304,26 @@ func (c *Client) UpdateVariableValue(ctx context.Context, appID string, operatio
 
 	currentValue, err := c.variableValueWithTx(ctx, tx, appID, value.VariableID, value.Scope)
 	if errors.Is(err, store.ErrNotFound) {
+		defVal, err := c.Q.WithTx(tx).GetVariableDefaultValue(ctx, pgmodel.GetVariableDefaultValueParams{
+			ID:    value.VariableID,
+			AppID: appID,
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, store.ErrNotFound
+		} else if err != nil {
+			return nil, fmt.Errorf("failed to get variable default value: %w", err)
+		}
+
 		// There's no row to lock yet, so the first value is inserted. If
 		// another run inserted one in the meantime, the insert waits for it
 		// and locks it instead, and this change is made to it. Otherwise each
 		// would store its first value and only the last change would count.
 		first := value
-		first.Data = operation.Apply(thing.Null, false, value.Data)
+		if defVal.Valid {
+			first.Data = operation.Apply(thing.NewString(defVal.String), true, value.Data)
+		} else {
+			first.Data = operation.Apply(thing.Null, false, value.Data)
+		}
 		data, err := encodeVariableValue(first.Data)
 		if err != nil {
 			return nil, err
