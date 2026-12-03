@@ -136,11 +136,39 @@ export const templateCategories = [
     value: "games",
     label: "Fun & Games",
     title: "Discord Fun and Game Bot Templates",
-    description:
-      "Games, fun commands and random activities for your members, and panels for ER:LC servers.",
+    description: "Games, fun commands and random activities for your members.",
     icon: "text-pink-600 dark:text-pink-400",
     tile: "bg-pink-500/10",
     banner: "from-pink-500/25 via-pink-500/5",
+  },
+  {
+    value: "server-management",
+    label: "Server Management",
+    title: "Discord Server Management Bot Templates",
+    description:
+      "Roles, channels, logs and automations to set up and run your server.",
+    icon: "text-red-600 dark:text-red-400",
+    tile: "bg-red-500/10",
+    banner: "from-red-500/25 via-red-500/5",
+  },
+  {
+    value: "voice",
+    label: "Voice",
+    title: "Discord Voice Channel Bot Templates",
+    description: "Temporary voice channels, voice controls and text to speech.",
+    icon: "text-fuchsia-600 dark:text-fuchsia-400",
+    tile: "bg-fuchsia-500/10",
+    banner: "from-fuchsia-500/25 via-fuchsia-500/5",
+  },
+  {
+    value: "integrations",
+    label: "Integrations",
+    title: "Discord Integration and API Bot Templates",
+    description:
+      "Connect your server to Roblox, ER:LC, YouTube and other APIs.",
+    icon: "text-lime-600 dark:text-lime-400",
+    tile: "bg-lime-500/10",
+    banner: "from-lime-500/25 via-lime-500/5",
   },
   {
     value: "other",

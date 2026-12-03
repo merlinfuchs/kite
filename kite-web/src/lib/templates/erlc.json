@@ -27,7 +27,7 @@
     "per_thousand_members": 100
   },
   "icon": "siren",
-  "category": "games",
+  "category": "integrations",
   "setup": [
     "Enable ER:LC under Integrations and add your server key.",
     "Authorize Kite for your server once, so /announce can run commands."
