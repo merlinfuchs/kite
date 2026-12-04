@@ -242,8 +242,8 @@ func TestPaddlePlanSwitch(t *testing.T) {
 	assert.Equal(t, "plus", resp.Data.PlanID)
 	assert.Equal(t, wire.BillingIntervalYearly, resp.Data.Interval)
 
-	require.Len(t, server.requests, 1)
-	assert.Equal(t, `PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_plus_yearly","quantity":1}],"proration_billing_mode":"prorated_immediately"}`, server.requests[0])
+	require.Len(t, server.requests, 2)
+	assert.Equal(t, `PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_plus_yearly","quantity":1}],"proration_billing_mode":"prorated_immediately"}`, server.requests[1])
 
 	t.Run("rejects the plan it's on", func(t *testing.T) {
 		server.requests = nil
@@ -253,6 +253,26 @@ func TestPaddlePlanSwitch(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, code)
 		assert.Equal(t, "plan_unchanged", resp.Error.Code)
 		assert.Empty(t, server.requests)
+	})
+
+	t.Run("rejects a subscription moved from Lemon Squeezy before its first payment", func(t *testing.T) {
+		server.requests = nil
+		server.subStore.byApp[0].PaddlePriceID = null.StringFrom("pri_plus")
+		server.response = `{
+			"id": "sub_1",
+			"status": "active",
+			"customer_id": "ctm_1",
+			"started_at": "2026-11-01T00:00:00Z",
+			"current_billing_period": {"starts_at": "2026-11-01T00:00:00Z", "ends_at": "2027-11-02T00:00:00Z"},
+			"items": [{"price": {"id": "pri_plus", "product_id": "pro_plus"}, "product": {"name": "Plus"}}],
+			"custom_data": {"user_id": "user-1", "app_id": "app-1", "moved_from_lemonsqueezy_id": "ls_1", "moved": true}
+		}`
+
+		code, resp := request[wire.Subscription](t, server, http.MethodPut, "/v1/subscriptions/sub-1/plan", `{"plan_id": "plus", "interval": "yearly"}`)
+		assert.Equal(t, http.StatusBadRequest, code)
+		assert.Equal(t, "moved_subscription", resp.Error.Code)
+		assert.Contains(t, resp.Error.Message, "November 2, 2027")
+		assert.Equal(t, []string{"GET /subscriptions/sub_1 "}, server.requests)
 	})
 }
 
