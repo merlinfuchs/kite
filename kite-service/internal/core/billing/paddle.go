@@ -77,8 +77,12 @@ func (m *SubscriptionManager) changePaddlePlan(
 	priceID string,
 	appID string,
 ) (*model.Subscription, error) {
-	if m.paddle == nil {
-		return nil, ErrPaddleNotConfigured
+	current, err := m.getPaddleSubscription(ctx, subscription.PaddleSubscriptionID.String)
+	if err != nil {
+		return nil, err
+	}
+	if until, ok := movedPeriodEnd(current); ok {
+		return nil, &MovedPeriodError{Until: until}
 	}
 
 	res, err := m.setPaddlePrice(ctx, subscription.PaddleSubscriptionID.String, priceID, paddle.ProrationBillingModeProratedImmediately)

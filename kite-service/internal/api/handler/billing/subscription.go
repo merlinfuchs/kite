@@ -2,12 +2,14 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/PaddleHQ/paddle-go-sdk/v6"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler"
 	"github.com/kitecloud/kite/kite-service/internal/api/wire"
+	corebilling "github.com/kitecloud/kite/kite-service/internal/core/billing"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 )
 
@@ -88,6 +90,13 @@ func (h *BillingHandler) HandleSubscriptionPlanUpdate(c *handler.Context, req wi
 	}
 
 	updated, err := h.subscriptionManager.ChangePlan(c.Context(), subscription, priceID, c.App.ID)
+	var movedErr *corebilling.MovedPeriodError
+	if errors.As(err, &movedErr) {
+		return nil, handler.ErrBadRequest("moved_subscription", fmt.Sprintf(
+			"You can switch plans after your next payment on %s. To switch sooner, contact us at contact@kite.onl.",
+			movedErr.Until.Format("January 2, 2006"),
+		))
+	}
 	if err != nil {
 		// Unexpected errors are returned to the client verbatim, so keep the
 		// provider's name out of a message the user will read.

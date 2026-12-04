@@ -256,3 +256,39 @@ func TestMoveFromLemonSqueezyInvalid(t *testing.T) {
 		})
 	}
 }
+
+func TestChangePlanAfterMove(t *testing.T) {
+	m, _, api := newMoveManager(t, "user-1")
+	api.paddle["items"] = moveItems("pri_plus")
+	api.paddle["custom_data"].(map[string]any)["moved"] = true
+	api.paddle["started_at"] = "2026-11-28T10:00:00.123Z"
+	api.paddle["current_billing_period"] = map[string]any{
+		"starts_at": "2026-11-28T10:00:00.123Z",
+		"ends_at":   "2026-12-28T10:00:00Z",
+	}
+	subscription := &model.Subscription{
+		UserID:               "user-1",
+		Source:               model.SubscriptionSourcePaddle,
+		PaddleSubscriptionID: null.StringFrom("sub_1"),
+	}
+
+	// Paddle billed nothing for the period Lemon Squeezy was paid for, so it
+	// would charge the new plan in full.
+	_, err := m.ChangePlan(context.Background(), subscription, "pri_premium", "app-1")
+	var movedErr *MovedPeriodError
+	require.ErrorAs(t, err, &movedErr)
+	assert.Equal(t, time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC), movedErr.Until)
+	assert.Equal(t, []string{"GET /subscriptions/sub_1 "}, api.requests)
+
+	t.Run("after its first payment on Paddle", func(t *testing.T) {
+		api.requests = nil
+		api.paddle["current_billing_period"] = map[string]any{
+			"starts_at": "2026-12-28T10:00:00Z",
+			"ends_at":   "2027-01-28T10:00:00Z",
+		}
+
+		_, err := m.ChangePlan(context.Background(), subscription, "pri_premium", "app-1")
+		assert.NotErrorAs(t, err, &movedErr)
+		assert.Contains(t, api.requests, `PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_premium","quantity":1}],"proration_billing_mode":"prorated_immediately"}`)
+	})
+}

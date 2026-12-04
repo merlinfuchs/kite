@@ -97,6 +97,37 @@ func Movable(plan *model.Plan, subscription *model.Subscription, now time.Time) 
 	return &MoveTarget{Plan: plan, Yearly: yearly}
 }
 
+// MovedPeriodError is returned for a plan change of a subscription moved from
+// Lemon Squeezy before its first payment on Paddle. Paddle billed $0 for the
+// period Lemon Squeezy was paid for, so it would credit nothing for the old
+// plan and charge the new one in full.
+type MovedPeriodError struct {
+	// Until is when the paid period ends.
+	Until time.Time
+}
+
+func (e *MovedPeriodError) Error() string {
+	return fmt.Sprintf("subscription moved from Lemon Squeezy can't change plan until %s", e.Until.Format(time.RFC3339))
+}
+
+// movedPeriodEnd is the end of the period Lemon Squeezy was paid for, if sub
+// moved from Lemon Squeezy and is still in it. That's its first period on
+// Paddle.
+func movedPeriodEnd(sub *paddle.Subscription) (time.Time, bool) {
+	from, _ := sub.CustomData[moveFromKey].(string)
+	if from == "" || sub.StartedAt == nil || sub.CurrentBillingPeriod == nil {
+		return time.Time{}, false
+	}
+
+	startedAt, err1 := parsePaddleTime(*sub.StartedAt)
+	periodStart, err2 := parsePaddleTime(sub.CurrentBillingPeriod.StartsAt)
+	periodEnd, err3 := parsePaddleTime(sub.CurrentBillingPeriod.EndsAt)
+	if err := errors.Join(err1, err2, err3); err != nil || !periodStart.Equal(startedAt) {
+		return time.Time{}, false
+	}
+	return periodEnd, true
+}
+
 func movePending(sub *paddle.Subscription) bool {
 	from, _ := sub.CustomData[moveFromKey].(string)
 	moved, _ := sub.CustomData[movedKey].(bool)
