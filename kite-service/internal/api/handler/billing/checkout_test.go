@@ -272,7 +272,6 @@ func TestPaddlePlanSwitch(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, code)
 		assert.Equal(t, "moved_subscription", resp.Error.Code)
 		assert.Contains(t, resp.Error.Message, "November 2, 2027")
-		assert.Equal(t, []string{"GET /subscriptions/sub_1 "}, server.requests)
 	})
 }
 

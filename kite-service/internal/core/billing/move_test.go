@@ -277,7 +277,7 @@ func TestChangePlanAfterMove(t *testing.T) {
 	_, err := m.ChangePlan(context.Background(), subscription, "pri_premium", "app-1")
 	var movedErr *MovedPeriodError
 	require.ErrorAs(t, err, &movedErr)
-	assert.Equal(t, time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC), movedErr.Until.UTC())
+	assert.Equal(t, time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC), movedErr.Until)
 	assert.Equal(t, []string{"GET /subscriptions/sub_1 "}, api.requests)
 
 	t.Run("after its first payment on Paddle", func(t *testing.T) {

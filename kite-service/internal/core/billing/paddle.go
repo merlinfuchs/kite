@@ -77,10 +77,6 @@ func (m *SubscriptionManager) changePaddlePlan(
 	priceID string,
 	appID string,
 ) (*model.Subscription, error) {
-	if m.paddle == nil {
-		return nil, ErrPaddleNotConfigured
-	}
-
 	current, err := m.getPaddleSubscription(ctx, subscription.PaddleSubscriptionID.String)
 	if err != nil {
 		return nil, err

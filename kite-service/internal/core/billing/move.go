@@ -119,16 +119,10 @@ func movedPeriodEnd(sub *paddle.Subscription) (time.Time, bool) {
 		return time.Time{}, false
 	}
 
-	startedAt, err := time.Parse(time.RFC3339, *sub.StartedAt)
-	if err != nil {
-		return time.Time{}, false
-	}
-	periodStart, err := time.Parse(time.RFC3339, sub.CurrentBillingPeriod.StartsAt)
-	if err != nil || !periodStart.Equal(startedAt) {
-		return time.Time{}, false
-	}
-	periodEnd, err := time.Parse(time.RFC3339, sub.CurrentBillingPeriod.EndsAt)
-	if err != nil {
+	startedAt, err1 := parsePaddleTime(*sub.StartedAt)
+	periodStart, err2 := parsePaddleTime(sub.CurrentBillingPeriod.StartsAt)
+	periodEnd, err3 := parsePaddleTime(sub.CurrentBillingPeriod.EndsAt)
+	if err := errors.Join(err1, err2, err3); err != nil || !periodStart.Equal(startedAt) {
 		return time.Time{}, false
 	}
 	return periodEnd, true
