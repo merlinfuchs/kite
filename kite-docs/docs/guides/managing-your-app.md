@@ -22,6 +22,10 @@ You can find these on the `Settings` page of your app.
 - **Collaborators**: Lets other people manage your app. Add them by their Discord username or user ID. If they haven't logged in to Kite yet, add them by username and they're added when they first log in, within 7 days. Collaborators can change everything except the collaborators, and they can't delete the app. They can leave the app at the bottom of the settings page. The free plan includes 2 collaborators besides you, and [paid plans](../reference/premium.md) include more.
 - **Delete app**: Deletes the app and everything in it from Kite. This can't be undone. Only the owner can delete an app.
 
+## Storage
+
+The `Storage` page shows how much space your app uses across uploaded files, message templates, commands, event listeners, and stored variables. You can filter by items that aren't used anywhere or haven't been used in 30 days, and delete files or items you no longer need.
+
 ## Servers
 
 The `Servers` page lists every server your bot is in. Click on the `...` next to a server and on `Leave server` to make your bot leave it.

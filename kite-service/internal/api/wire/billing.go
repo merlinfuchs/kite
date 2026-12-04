@@ -195,7 +195,8 @@ type BillingPlan struct {
 
 	FeatureMaxWebhookEventListeners int `json:"feature_max_webhook_event_listeners"`
 
-	FeatureMaxAIPromptsPerMonth int `json:"feature_max_ai_prompts_per_month"`
+	FeatureMaxAIPromptsPerMonth int   `json:"feature_max_ai_prompts_per_month"`
+	FeatureMaxAssetStorage      int64 `json:"feature_max_asset_storage"`
 }
 
 type BillingPlanListResponse = []*BillingPlan

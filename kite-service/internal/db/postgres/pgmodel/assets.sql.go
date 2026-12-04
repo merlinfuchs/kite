@@ -108,6 +108,34 @@ func (q *Queries) DeleteAsset(ctx context.Context, id string) (Asset, error) {
 	return i, err
 }
 
+const deleteAssetByApp = `-- name: DeleteAssetByApp :one
+DELETE FROM assets WHERE id = $1 AND app_id = $2 RETURNING id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at
+`
+
+type DeleteAssetByAppParams struct {
+	ID    string
+	AppID string
+}
+
+func (q *Queries) DeleteAssetByApp(ctx context.Context, arg DeleteAssetByAppParams) (Asset, error) {
+	row := q.db.QueryRow(ctx, deleteAssetByApp, arg.ID, arg.AppID)
+	var i Asset
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.ContentHash,
+		&i.ContentType,
+		&i.ContentSize,
+		&i.AppID,
+		&i.BundleInstallID,
+		&i.CreatorUserID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const getAsset = `-- name: GetAsset :one
 SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at FROM assets WHERE id = $1
 `
@@ -168,6 +196,42 @@ func (q *Queries) GetAssetStorageByApp(ctx context.Context, appID string) (int64
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const getAssetsByApp = `-- name: GetAssetsByApp :many
+SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at FROM assets WHERE app_id = $1 ORDER BY content_size DESC, created_at DESC
+`
+
+func (q *Queries) GetAssetsByApp(ctx context.Context, appID string) ([]Asset, error) {
+	rows, err := q.db.Query(ctx, getAssetsByApp, appID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Asset
+	for rows.Next() {
+		var i Asset
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ContentHash,
+			&i.ContentType,
+			&i.ContentSize,
+			&i.AppID,
+			&i.BundleInstallID,
+			&i.CreatorUserID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getExpiredAssets = `-- name: GetExpiredAssets :many

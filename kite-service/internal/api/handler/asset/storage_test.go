@@ -18,8 +18,11 @@ type fakeAssetStore struct {
 	// Methods the tests don't use panic.
 	store.AssetStore
 
-	used    int64
-	created bool
+	used         int64
+	created      bool
+	deletedAppID string
+	deletedID    string
+	deleteErr    error
 }
 
 func (f *fakeAssetStore) AssetStorageByApp(ctx context.Context, appID string) (int64, error) {
@@ -31,9 +34,15 @@ func (f *fakeAssetStore) CreateAsset(ctx context.Context, asset *model.Asset) (*
 	return asset, nil
 }
 
-// upload sends a 100 byte file to the handler and returns the status and the
-// error code.
-func upload(t *testing.T, h *AssetHandler) (int, string) {
+func (f *fakeAssetStore) DeleteAssetByApp(ctx context.Context, appID string, id string) error {
+	f.deletedAppID = appID
+	f.deletedID = id
+	return f.deleteErr
+}
+
+// uploadWithFeatures sends a 100 byte file to the handler with the given plan
+// features and returns the status and the error code.
+func uploadWithFeatures(t *testing.T, h *AssetHandler, features model.Features) (int, string) {
 	t.Helper()
 
 	var body bytes.Buffer
@@ -51,6 +60,7 @@ func upload(t *testing.T, h *AssetHandler) (int, string) {
 	handler.APIHandler(func(c *handler.Context) error {
 		c.App = &model.App{ID: "app"}
 		c.Session = &model.Session{UserID: "user"}
+		c.Features = features
 		return handler.Typed(h.HandleAssetCreate)(c)
 	}).ServeHTTP(rec, req)
 
@@ -61,6 +71,11 @@ func upload(t *testing.T, h *AssetHandler) (int, string) {
 	}
 	_ = json.Unmarshal(rec.Body.Bytes(), &res)
 	return rec.Code, res.Error.Code
+}
+
+func upload(t *testing.T, h *AssetHandler) (int, string) {
+	t.Helper()
+	return uploadWithFeatures(t, h, model.Features{})
 }
 
 func TestAssetStorageLimit(t *testing.T) {
@@ -74,6 +89,11 @@ func TestAssetStorageLimit(t *testing.T) {
 		t.Error("an asset was created over the limit")
 	}
 
+	planOverride := &fakeAssetStore{used: 950}
+	if status, _ := uploadWithFeatures(t, NewAssetHandler(planOverride, config), model.Features{MaxAssetStorage: 2000}); status != http.StatusOK || !planOverride.created {
+		t.Errorf("plan override limit: got %d, created %v, want 200 and created", status, planOverride.created)
+	}
+
 	room := &fakeAssetStore{used: 900}
 	if status, _ := upload(t, NewAssetHandler(room, config)); status != http.StatusOK || !room.created {
 		t.Errorf("up to the limit: got %d, created %v, want 200 and created", status, room.created)
@@ -82,5 +102,39 @@ func TestAssetStorageLimit(t *testing.T) {
 	unlimited := &fakeAssetStore{used: 1 << 40}
 	if status, _ := upload(t, NewAssetHandler(unlimited, AssetHandlerConfig{})); status != http.StatusOK || !unlimited.created {
 		t.Errorf("no limit: got %d, created %v, want 200 and created", status, unlimited.created)
+	}
+}
+
+func TestHandleAssetDelete(t *testing.T) {
+	storeMock := &fakeAssetStore{}
+	h := NewAssetHandler(storeMock, AssetHandlerConfig{})
+
+	req := httptest.NewRequest(http.MethodDelete, "/asset-1", nil)
+	req.SetPathValue("assetID", "asset-1")
+	rec := httptest.NewRecorder()
+	handler.APIHandler(func(c *handler.Context) error {
+		c.App = &model.App{ID: "app-1"}
+		return handler.Typed(h.HandleAssetDelete)(c)
+	}).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	if storeMock.deletedAppID != "app-1" || storeMock.deletedID != "asset-1" {
+		t.Errorf("DeleteAssetByApp called with (%q, %q), want (app-1, asset-1)", storeMock.deletedAppID, storeMock.deletedID)
+	}
+
+	missing := &fakeAssetStore{deleteErr: store.ErrNotFound}
+	hm := NewAssetHandler(missing, AssetHandlerConfig{})
+	req2 := httptest.NewRequest(http.MethodDelete, "/missing", nil)
+	req2.SetPathValue("assetID", "missing")
+	rec2 := httptest.NewRecorder()
+	handler.APIHandler(func(c *handler.Context) error {
+		c.App = &model.App{ID: "app-1"}
+		return handler.Typed(hm.HandleAssetDelete)(c)
+	}).ServeHTTP(rec2, req2)
+
+	if rec2.Code != http.StatusNotFound {
+		t.Errorf("missing delete status = %d, want 404", rec2.Code)
 	}
 }

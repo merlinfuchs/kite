@@ -18,8 +18,14 @@ INSERT INTO assets (
 -- name: GetAsset :one
 SELECT * FROM assets WHERE id = $1;
 
+-- name: GetAssetsByApp :many
+SELECT * FROM assets WHERE app_id = $1 ORDER BY content_size DESC, created_at DESC;
+
 -- name: DeleteAsset :one
 DELETE FROM assets WHERE id = $1 RETURNING *;
+
+-- name: DeleteAssetByApp :one
+DELETE FROM assets WHERE id = $1 AND app_id = $2 RETURNING *;
 
 -- name: GetExpiredAssets :many
 SELECT * FROM assets WHERE expires_at < $1;

@@ -389,6 +389,7 @@ export interface Asset {
 }
 export type AssetCreateResponse = Asset;
 export type AssetGetResponse = Asset;
+export type AssetDeleteResponse = Empty;
 
 //////////
 // source: auth.go
@@ -516,6 +517,7 @@ export interface BillingPlan {
   feature_min_schedule_interval_seconds: number /* int */;
   feature_max_webhook_event_listeners: number /* int */;
   feature_max_ai_prompts_per_month: number /* int */;
+  feature_max_asset_storage: number /* int64 */;
 }
 export type BillingPlanListResponse = (BillingPlan | undefined)[];
 /**
@@ -1276,6 +1278,7 @@ export interface Features {
   min_schedule_interval_seconds: number /* int */;
   max_webhook_event_listeners: number /* int */;
   max_ai_prompts_per_month: number /* int */;
+  max_asset_storage: number /* int64 */;
 }
 export type FeaturesGetResponse = Features;
 
@@ -1939,6 +1942,74 @@ export interface StatsGetResponse {
    * Flow executions in the last 30 days.
    */
   executions_last_month: number /* int */;
+}
+
+//////////
+// source: storage.go
+
+/**
+ * StorageReference is a command, event listener, or message template that uses
+ * a storage item.
+ */
+export interface StorageReference {
+  type: string;
+  id: string;
+  name: string;
+  sub_type?: string;
+}
+/**
+ * StorageCategorySummary is the count, plan limit, and total bytes of one item
+ * type on the Storage page.
+ */
+export interface StorageCategorySummary {
+  type: string;
+  count: number /* int */;
+  max_count: number /* int */;
+  total_bytes: number /* int64 */;
+}
+/**
+ * StorageItem is one asset, command, event listener, message template, or
+ * stored variable in the app's storage inventory.
+ */
+export interface StorageItem {
+  id: string;
+  type: string;
+  name: string;
+  description: null | string;
+  size_bytes: number /* int64 */;
+  content_type: null | string;
+  url: null | string;
+  asset_kind: null | string;
+  sub_type: null | string;
+  item_count: number /* int64 */;
+  enabled: null | boolean;
+  shared_hash: boolean;
+  created_at: string /* RFC3339 */;
+  updated_at: string /* RFC3339 */;
+  last_used_at: null | string /* RFC3339 */;
+  used_by: StorageReference[];
+  /**
+   * Status is one of "unused", "disabled", "inactive", or "active".
+   */
+  status: string;
+}
+export interface StorageOverviewGetResponse {
+  used_bytes: number /* int64 */;
+  asset_bytes: number /* int64 */;
+  data_bytes: number /* int64 */;
+  max_storage_bytes: number /* int64 */;
+  max_asset_size_bytes: number /* int64 */;
+  inactive_after_days: number /* int */;
+  unused_count: number /* int */;
+  inactive_count: number /* int */;
+  unused_asset_count: number /* int */;
+  unused_asset_bytes: number /* int64 */;
+  categories: StorageCategorySummary[];
+  items: StorageItem[];
+}
+export interface StorageCleanupUnusedAssetsResponse {
+  deleted_count: number /* int */;
+  freed_bytes: number /* int64 */;
 }
 
 //////////
