@@ -30,6 +30,13 @@ type AppCollaboratorInvite struct {
 	ExpiresAt       time.Time `json:"expires_at"`
 }
 
+// invitableCollaboratorRoles are the roles collaborators can have, the app
+// has one owner.
+var invitableCollaboratorRoles = []any{
+	string(model.AppCollaboratorRoleAdmin),
+	string(model.AppCollaboratorRoleDeveloper),
+}
+
 type AppCollaboratorCreateRequest struct {
 	// DiscordUser is the user's Discord ID or username.
 	DiscordUser string `json:"discord_user"`
@@ -48,7 +55,7 @@ func (req AppCollaboratorCreateRequest) Validate() error {
 				return errors.New("must be a Discord username or user ID")
 			}),
 		),
-		validation.Field(&req.Role, validation.Required, validation.In(string(model.AppCollaboratorRoleAdmin))),
+		validation.Field(&req.Role, validation.Required, validation.In(invitableCollaboratorRoles...)),
 	)
 }
 
@@ -58,6 +65,18 @@ type AppCollaboratorCreateResponse struct {
 	Collaborator *AppCollaborator       `json:"collaborator"`
 	Invite       *AppCollaboratorInvite `json:"invite"`
 }
+
+type AppCollaboratorUpdateRequest struct {
+	Role string `json:"role"`
+}
+
+func (req AppCollaboratorUpdateRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.Role, validation.Required, validation.In(invitableCollaboratorRoles...)),
+	)
+}
+
+type AppCollaboratorUpdateResponse = AppCollaborator
 
 type AppCollaboratorDeleteResponse = Empty
 
@@ -72,7 +91,7 @@ func CollaboratorToWire(collaborator *model.AppCollaborator) *AppCollaborator {
 
 	var user User
 	if collaborator.User != nil {
-		user = *UserToWire(collaborator.User, true)
+		user = *UserToWire(collaborator.User, false)
 	} else {
 		user.ID = collaborator.UserID
 	}

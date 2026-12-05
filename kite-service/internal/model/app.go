@@ -345,13 +345,40 @@ type AppCollaboratorRole string
 const (
 	AppCollaboratorRoleOwner AppCollaboratorRole = "owner"
 	AppCollaboratorRoleAdmin AppCollaboratorRole = "admin"
+	// Developers can edit everything of the app but its settings, like its
+	// token, appearance, billing and collaborators.
+	AppCollaboratorRoleDeveloper AppCollaboratorRole = "developer"
 )
 
 func (r AppCollaboratorRole) CanDeleteApp() bool {
 	return r == AppCollaboratorRoleOwner
 }
 
-func (r AppCollaboratorRole) CanManageCollaborators() bool {
+// CanManageSettings is whether the role can change the app's settings.
+func (r AppCollaboratorRole) CanManageSettings() bool {
+	return r == AppCollaboratorRoleOwner || r == AppCollaboratorRoleAdmin
+}
+
+// CanInviteRole is whether the role can add collaborators with the given
+// role. Only the owner picks admins, admins can only add developers.
+func (r AppCollaboratorRole) CanInviteRole(role AppCollaboratorRole) bool {
+	switch r {
+	case AppCollaboratorRoleOwner:
+		return role == AppCollaboratorRoleAdmin || role == AppCollaboratorRoleDeveloper
+	case AppCollaboratorRoleAdmin:
+		return role == AppCollaboratorRoleDeveloper
+	}
+	return false
+}
+
+// CanRemoveRole is whether the role can remove other collaborators with the
+// given role. Admins can't remove other admins. Leaving the app is separate.
+func (r AppCollaboratorRole) CanRemoveRole(role AppCollaboratorRole) bool {
+	return r.CanInviteRole(role)
+}
+
+// CanChangeRoles is whether the role can change the role of collaborators.
+func (r AppCollaboratorRole) CanChangeRoles() bool {
 	return r == AppCollaboratorRoleOwner
 }
 

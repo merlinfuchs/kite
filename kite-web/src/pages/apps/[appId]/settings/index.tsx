@@ -9,7 +9,10 @@ import AppSettingsPresence from "@/components/app/AppSettingsPresence";
 import KiteBotSwitchCard from "@/components/app/KiteBotSwitchCard";
 import { Separator } from "@/components/ui/separator";
 import env from "@/lib/env/client";
-import { useApp, useSharedBot } from "@/lib/hooks/api";
+import { useApp, useAppRole, useSharedBot } from "@/lib/hooks/api";
+import { canManageSettings } from "@/lib/collaborators";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { LockIcon } from "lucide-react";
 
 const breadcrumbs = [
   {
@@ -23,6 +26,10 @@ export default function AppSettingsPage() {
   const sharedBot = useSharedBot();
   // Which settings there are is only known once the app is loaded.
   const loaded = !!useApp();
+  // Developers can't change the settings, but see who else works on the app
+  // and can leave it.
+  const role = useAppRole();
+  const isDeveloper = role !== undefined && !canManageSettings(role);
 
   return (
     <AppLayout title="App settings" breadcrumbs={breadcrumbs}>
@@ -53,12 +60,28 @@ export default function AppSettingsPage() {
       </div>
       <Separator className="my-8" />
       <div className="grid grid-cols-1 gap-6">
-        <AppSettingsControls />
+        {isDeveloper ? (
+          <Alert>
+            <LockIcon className="h-4 w-4" />
+            <AlertTitle>You&apos;re a developer of this app</AlertTitle>
+            <AlertDescription>
+              Developers can edit commands, event listeners, message templates,
+              and everything else. Only admins and the owner can change the
+              app&apos;s settings.
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <AppSettingsControls />
+        )}
         {loaded && !sharedBot && (
           <>
-            <AppSettingsAppearance />
-            <AppSettingsPresence />
-            <AppSettingsCredentials />
+            {!isDeveloper && (
+              <>
+                <AppSettingsAppearance />
+                <AppSettingsPresence />
+                <AppSettingsCredentials />
+              </>
+            )}
             <AppSettingsCollaborators />
           </>
         )}

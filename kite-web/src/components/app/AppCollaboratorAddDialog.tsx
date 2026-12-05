@@ -19,15 +19,19 @@ import {
   FormMessage,
 } from "../ui/form";
 import { useForm } from "react-hook-form";
+import { useAppCollaboratorCreateMutation } from "@/lib/api/mutations";
 import {
-  useAppCollaboratorCreateMutation,
-  useAppCreateMutation,
-} from "@/lib/api/mutations";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
+import { useAppRole } from "@/lib/hooks/api";
+import { collaboratorRoles, invitableRoles } from "@/lib/collaborators";
 import { toast } from "sonner";
 import { setValidationErrors } from "@/lib/form";
 import LoadingButton from "../common/LoadingButton";
-import { CircleHelpIcon } from "lucide-react";
-import env from "@/lib/env/client";
 import { useAppId } from "@/lib/hooks/params";
 import { track } from "@/lib/analytics";
 
@@ -45,11 +49,12 @@ export default function AppCollaboratorAddDialog({
 
   const appId = useAppId();
   const createMutation = useAppCollaboratorCreateMutation(appId);
+  const roles = invitableRoles(useAppRole());
 
   const form = useForm<FormFields>({
     defaultValues: {
       discord_user: "",
-      role: "admin",
+      role: "developer",
     },
   });
 
@@ -95,7 +100,7 @@ export default function AppCollaboratorAddDialog({
         <DialogHeader>
           <DialogTitle>Add collaborator</DialogTitle>
           <DialogDescription>
-            Add a new collaborator to your app to allow them to manage it.
+            Add someone to help build your app and pick what they can change.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -112,6 +117,37 @@ export default function AppCollaboratorAddDialog({
                   <FormDescription>
                     If they haven&apos;t logged in to Kite yet, they&apos;re
                     added when they first log in.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="role"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Role</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a role" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {roles.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {collaboratorRoles[role].label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    {
+                      collaboratorRoles[
+                        field.value as keyof typeof collaboratorRoles
+                      ]?.description
+                    }
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
