@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +26,7 @@ func (h *AppHandler) HandleAppCollaboratorsList(c *handler.Context) (*wire.AppCo
 
 	res := make(wire.AppCollaboratorListResponse, len(collaborators)+1)
 	res[0] = &wire.AppCollaborator{
-		User:      *wire.UserToWire(ownerUser, true),
+		User:      *wire.UserToWire(ownerUser, false),
 		Role:      string(model.AppCollaboratorRoleOwner),
 		CreatedAt: c.App.CreatedAt,
 		UpdatedAt: c.App.CreatedAt,
@@ -43,13 +44,37 @@ func (h *AppHandler) HandleAppCollaboratorsList(c *handler.Context) (*wire.AppCo
 const collaboratorInviteTTL = 7 * 24 * time.Hour
 
 func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.AppCollaboratorCreateRequest) (*wire.AppCollaboratorCreateResponse, error) {
-	if !c.UserAppRole.CanManageCollaborators() {
-		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to add collaborators to this app")
+	role := model.AppCollaboratorRole(req.Role)
+	if !c.UserAppRole.CanInviteRole(role) {
+		return nil, handler.ErrForbidden("missing_permissions", "Only the owner of the app can add admins")
 	}
 
 	now := time.Now().UTC()
 
-	if c.Features.MaxCollaborators != 0 {
+	isUserID := wire.DiscordUserIDRegex.MatchString(req.DiscordUser)
+	discordUsername := strings.ToLower(strings.TrimPrefix(req.DiscordUser, "@"))
+
+	// Adding a username again replaces its pending invite, so admins can't
+	// turn the owner's invite of an admin into one of a developer.
+	var existing *model.AppCollaboratorInvite
+	if !isUserID {
+		invites, err := h.appStore.CollaboratorInvitesByApp(c.Context(), c.App.ID, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, invite := range invites {
+			if invite.DiscordUsername == discordUsername {
+				existing = invite
+				break
+			}
+		}
+	}
+	if existing != nil && !c.UserAppRole.CanRemoveRole(existing.Role) {
+		return nil, handler.ErrForbidden("missing_permissions", "Only the owner of the app can change invites of admins")
+	}
+
+	// One that replaces a pending invite already has a seat.
+	if c.Features.MaxCollaborators != 0 && existing == nil {
 		count, err := h.appStore.CountCollaboratorsAndInvitesByApp(c.Context(), c.App.ID, now)
 		if err != nil {
 			return nil, fmt.Errorf("failed to count collaborators: %w", err)
@@ -60,9 +85,6 @@ func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.Ap
 			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("maximum number of collaborators (%d) reached", c.Features.MaxCollaborators))
 		}
 	}
-
-	isUserID := wire.DiscordUserIDRegex.MatchString(req.DiscordUser)
-	discordUsername := strings.ToLower(strings.TrimPrefix(req.DiscordUser, "@"))
 
 	var user *model.User
 	var err error
@@ -82,7 +104,7 @@ func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.Ap
 		invite, err := h.appStore.UpsertCollaboratorInvite(c.Context(), &model.AppCollaboratorInvite{
 			AppID:           c.App.ID,
 			DiscordUsername: discordUsername,
-			Role:            model.AppCollaboratorRole(req.Role),
+			Role:            role,
 			CreatedAt:       now,
 			ExpiresAt:       now.Add(collaboratorInviteTTL),
 		})
@@ -109,7 +131,7 @@ func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.Ap
 	collaborator, err := h.appStore.CreateCollaborator(c.Context(), &model.AppCollaborator{
 		AppID:     c.App.ID,
 		UserID:    user.ID,
-		Role:      model.AppCollaboratorRole(req.Role),
+		Role:      role,
 		CreatedAt: now,
 		UpdatedAt: now,
 	})
@@ -123,15 +145,55 @@ func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.Ap
 	}, nil
 }
 
+// HandleAppCollaboratorUpdate changes the role of a collaborator.
+func (h *AppHandler) HandleAppCollaboratorUpdate(c *handler.Context, req wire.AppCollaboratorUpdateRequest) (*wire.AppCollaboratorUpdateResponse, error) {
+	if !c.UserAppRole.CanChangeRoles() {
+		return nil, handler.ErrForbidden("missing_permissions", "Only the owner of the app can change the roles of collaborators")
+	}
+
+	collaborator, err := h.appStore.Collaborator(c.Context(), c.App.ID, c.Param("userID"))
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, handler.ErrNotFound("unknown_collaborator", "Collaborator not found")
+		}
+		return nil, err
+	}
+
+	user := collaborator.User
+	collaborator.Role = model.AppCollaboratorRole(req.Role)
+	collaborator.UpdatedAt = time.Now().UTC()
+
+	updated, err := h.appStore.UpdateCollaborator(c.Context(), collaborator)
+	if err != nil {
+		return nil, err
+	}
+	updated.User = user
+
+	return wire.CollaboratorToWire(updated), nil
+}
+
 func (h *AppHandler) HandleAppCollaboratorDelete(c *handler.Context) (*wire.AppCollaboratorDeleteResponse, error) {
 	userID := c.Param("userID")
 
-	// Collaborators can always remove themselves to leave the app
-	if !c.UserAppRole.CanManageCollaborators() && userID != c.Session.UserID {
-		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to delete collaborators from this app")
+	collaborator, err := h.appStore.Collaborator(c.Context(), c.App.ID, userID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, handler.ErrNotFound("unknown_collaborator", "Collaborator not found")
+		}
+		return nil, err
 	}
 
-	err := h.appStore.DeleteCollaborator(c.Context(), c.App.ID, userID)
+	// Collaborators can always remove themselves to leave the app. Admins
+	// can only remove developers, not themselves or other admins from the
+	// list of collaborators.
+	if userID != c.Session.UserID && !c.UserAppRole.CanRemoveRole(collaborator.Role) {
+		if c.UserAppRole == model.AppCollaboratorRoleAdmin {
+			return nil, handler.ErrForbidden("missing_permissions", "Admins can't remove other admins, only the owner of the app can")
+		}
+		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to remove collaborators from this app")
+	}
+
+	err = h.appStore.DeleteCollaborator(c.Context(), c.App.ID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -154,11 +216,23 @@ func (h *AppHandler) HandleAppCollaboratorInviteList(c *handler.Context) (*wire.
 }
 
 func (h *AppHandler) HandleAppCollaboratorInviteDelete(c *handler.Context) (*wire.AppCollaboratorInviteDeleteResponse, error) {
-	if !c.UserAppRole.CanManageCollaborators() {
-		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to delete collaborators from this app")
+	discordUsername := c.Param("discordUsername")
+
+	invites, err := h.appStore.CollaboratorInvitesByApp(c.Context(), c.App.ID, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	idx := slices.IndexFunc(invites, func(invite *model.AppCollaboratorInvite) bool {
+		return invite.DiscordUsername == discordUsername
+	})
+	if idx == -1 {
+		return nil, handler.ErrNotFound("unknown_invite", "Invite not found")
+	}
+	if !c.UserAppRole.CanRemoveRole(invites[idx].Role) {
+		return nil, handler.ErrForbidden("missing_permissions", "Only the owner of the app can revoke invites of admins")
 	}
 
-	err := h.appStore.DeleteCollaboratorInvite(c.Context(), c.App.ID, c.Param("discordUsername"))
+	err = h.appStore.DeleteCollaboratorInvite(c.Context(), c.App.ID, discordUsername)
 	if err != nil {
 		return nil, err
 	}

@@ -125,6 +125,11 @@ export interface App {
    * the app used 80% or all of its credits for the month.
    */
   credit_notices_enabled: boolean;
+  /**
+   * UserRole is the role of the current user in the app, only set when
+   * getting a single app.
+   */
+  user_role?: string;
 }
 export interface CommandsDeployError {
   message: string;
@@ -1117,6 +1122,10 @@ export interface AppCollaboratorCreateResponse {
   collaborator?: AppCollaborator;
   invite?: AppCollaboratorInvite;
 }
+export interface AppCollaboratorUpdateRequest {
+  role: string;
+}
+export type AppCollaboratorUpdateResponse = AppCollaborator;
 export type AppCollaboratorDeleteResponse = Empty;
 export type AppCollaboratorInviteListResponse = (AppCollaboratorInvite | undefined)[];
 export type AppCollaboratorInviteDeleteResponse = Empty;

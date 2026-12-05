@@ -129,6 +129,12 @@ export function useSharedBot() {
   return useApp()?.bot_type === "shared";
 }
 
+// useAppRole returns the role of the current user in the app: owner, admin or
+// developer.
+export function useAppRole() {
+  return useApp()?.user_role;
+}
+
 export function useAppEntities(
   callback?: (res: APIResponse<AppEntityListResponse>) => void
 ) {

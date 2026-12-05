@@ -8,6 +8,8 @@ import {
   AppCollaboratorCreateResponse,
   AppCollaboratorDeleteResponse,
   AppCollaboratorInviteDeleteResponse,
+  AppCollaboratorUpdateRequest,
+  AppCollaboratorUpdateResponse,
   AppCreateRequest,
   AppCreateResponse,
   AppSwitchToCustomRequest,
@@ -1769,6 +1771,35 @@ export function useAppCollaboratorInviteDeleteMutation(appId: string) {
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId, "collaborators", "invites"],
+      });
+    },
+  });
+}
+
+export function useAppCollaboratorUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      userId,
+      req,
+    }: {
+      userId: string;
+      req: AppCollaboratorUpdateRequest;
+    }) =>
+      apiRequest<AppCollaboratorUpdateResponse>(
+        `/v1/apps/${appId}/collaborators/${userId}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(req),
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "collaborators"],
       });
     },
   });
