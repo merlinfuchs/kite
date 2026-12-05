@@ -1,6 +1,7 @@
 import { useRouter } from "next/router";
 import { useEffect } from "react";
 import {
+  useUserInvitesQuery,
   useAppCollaboratorInvitesQuery,
   useAppCollaboratorsQuery,
   useAppEmojisQuery,
@@ -46,6 +47,7 @@ import {
 } from "../api/queries";
 import { APIResponse } from "../api/response";
 import {
+  UserCollaboratorInviteListResponse,
   AppCollaboratorInviteListResponse,
   AppCollaboratorListResponse,
   AppEmojiListResponse,
@@ -409,6 +411,13 @@ export function useAppCollaborators(
   const router = useRouter();
 
   const query = useAppCollaboratorsQuery(router.query.appId as string);
+  return useResponseData(query, callback);
+}
+
+export function useUserInvites(
+  callback?: (res: APIResponse<UserCollaboratorInviteListResponse>) => void
+) {
+  const query = useUserInvitesQuery();
   return useResponseData(query, callback);
 }
 

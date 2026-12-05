@@ -1098,6 +1098,10 @@ export interface AppCollaborator {
 export type AppCollaboratorListResponse = (AppCollaborator | undefined)[];
 export interface AppCollaboratorInvite {
   discord_username: string;
+  /**
+   * UserID is set when the invited user already uses Kite.
+   */
+  user_id: null | string;
   role: string;
   created_at: string /* RFC3339 */;
   expires_at: string /* RFC3339 */;
@@ -1110,16 +1114,38 @@ export interface AppCollaboratorCreateRequest {
   role: string;
 }
 /**
- * AppCollaboratorCreateResponse has the invite instead of the collaborator when
- * the user hasn't logged in to Kite yet.
+ * AppCollaboratorCreateResponse is the invite, the user becomes a
+ * collaborator once they accept it.
  */
 export interface AppCollaboratorCreateResponse {
-  collaborator?: AppCollaborator;
   invite?: AppCollaboratorInvite;
 }
 export type AppCollaboratorDeleteResponse = Empty;
 export type AppCollaboratorInviteListResponse = (AppCollaboratorInvite | undefined)[];
 export type AppCollaboratorInviteDeleteResponse = Empty;
+/**
+ * UserCollaboratorInvite is an invite of the current user to another app.
+ */
+export interface UserCollaboratorInvite {
+  app: UserCollaboratorInviteApp;
+  role: string;
+  invited_by?: User;
+  created_at: string /* RFC3339 */;
+  expires_at: string /* RFC3339 */;
+}
+/**
+ * UserCollaboratorInviteApp is what the invited user sees of the app before
+ * they accept.
+ */
+export interface UserCollaboratorInviteApp {
+  id: string;
+  name: string;
+  description: null | string;
+  discord_id: string;
+}
+export type UserCollaboratorInviteListResponse = (UserCollaboratorInvite | undefined)[];
+export type UserCollaboratorInviteAcceptResponse = AppCollaborator;
+export type UserCollaboratorInviteDeclineResponse = Empty;
 
 //////////
 // source: command.go

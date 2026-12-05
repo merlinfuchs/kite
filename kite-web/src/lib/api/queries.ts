@@ -2,6 +2,7 @@ import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "./client";
 import { APIResponse } from "./response";
 import {
+  UserCollaboratorInviteListResponse,
   AppCollaboratorInviteListResponse,
   OAuthAuthorizeGetResponse,
   AppCollaboratorListResponse,
@@ -713,6 +714,17 @@ export function useAppCollaboratorInvitesQuery(appId: string) {
         `/v1/apps/${appId}/collaborators/invites`
       ),
     enabled: !!appId,
+  });
+}
+
+// The invites of the current user to other apps. Polled so the account menu
+// shows new ones without a reload.
+export function useUserInvitesQuery() {
+  return useQuery({
+    queryKey: ["users", "@me", "invites"],
+    queryFn: () =>
+      apiRequest<UserCollaboratorInviteListResponse>(`/v1/users/@me/invites`),
+    refetchInterval: 1000 * 60,
   });
 }
 
