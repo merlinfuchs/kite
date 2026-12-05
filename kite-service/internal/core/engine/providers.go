@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -659,42 +660,34 @@ func NewAIProvider(appID string, client *openai.Client, searchClient *openai.Cli
 
 // openRouterWebSearch is the web search tool of OpenRouter's API. Parallel's
 // fast search costs $0.001, a tenth of OpenAI's, and reads less of each page.
-// max_uses also bills a single search when the model asks for more, which
-// OpenAI's max_tool_calls doesn't.
-var openRouterWebSearch = []map[string]any{{
-	"type": "openrouter:web_search",
-	"parameters": map[string]any{
+// max_uses bills at most that many searches when the model asks for more,
+// which OpenAI's max_tool_calls doesn't.
+func openRouterWebSearch(maxSearches int) []map[string]any {
+	params := map[string]any{
 		"engine":         "parallel",
 		"mode":           "fast",
 		"max_results":    5,
-		"max_uses":       1,
 		"max_characters": 1500,
-	},
-}}
+	}
+	if maxSearches > 0 {
+		params["max_uses"] = maxSearches
+	}
+	return []map[string]any{{"type": "openrouter:web_search", "parameters": params}}
+}
 
 func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateResponseOpts) (provider.AIResponse, error) {
 	client := p.client
 	model := opts.Model
 	var reqOpts []openaioption.RequestOption
 	tools := []responses.ToolUnionParam{}
-	for _, tool := range opts.Tools {
-		switch tool {
-		case provider.AIToolTypeWebSearch:
-			// Without the date, searches for the latest news find old news.
-			opts.SystemPrompt = strings.TrimSpace(
-				"Today is " + time.Now().UTC().Format("Monday, January 2, 2006") + ".\n\n" + opts.SystemPrompt,
-			)
-
-			if p.searchClient == nil {
-				tools = append(tools, responses.ToolParamOfWebSearch(responses.WebSearchToolTypeWebSearch))
-				break
-			}
+	if slices.Contains(opts.Tools, provider.AIToolTypeWebSearch) {
+		if p.searchClient != nil {
 			client = p.searchClient
 			// The tiers are OpenAI's models.
 			model = "openai/" + opts.Model
-			reqOpts = append(reqOpts, openaioption.WithJSONSet("tools", openRouterWebSearch))
-			// max_uses limits the searches.
-			opts.MaxToolCalls = 0
+			reqOpts = append(reqOpts, openaioption.WithJSONSet("tools", openRouterWebSearch(opts.MaxToolCalls)))
+		} else {
+			tools = append(tools, responses.ToolParamOfWebSearch(responses.WebSearchToolTypeWebSearch))
 		}
 	}
 
@@ -733,7 +726,8 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 	if opts.ReasoningEffort != "" {
 		params.Reasoning = shared.ReasoningParam{Effort: shared.ReasoningEffort(opts.ReasoningEffort)}
 	}
-	if opts.MaxToolCalls > 0 {
+	// OpenRouter's search limits itself with max_uses.
+	if opts.MaxToolCalls > 0 && client == p.client {
 		params.MaxToolCalls = openai.Int(int64(opts.MaxToolCalls))
 	}
 	if opts.JSONSchema != nil {

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
@@ -177,6 +178,10 @@ func (a aiAsk) run(ctx *FlowContext, chargeOutput func(credits int) error) (stri
 	if a.webSearch {
 		opts.Tools = []provider.AIToolType{provider.AIToolTypeWebSearch}
 		opts.MaxToolCalls = aiMaxWebSearches
+		// Without the date, searches for the latest news find old news.
+		opts.SystemPrompt = strings.TrimSpace(
+			"Today is " + time.Now().UTC().Format("Monday, January 2, 2006") + ".\n\n" + a.systemPrompt,
+		)
 	}
 
 	response, err := ctx.AI.CreateResponse(ctx, opts)
