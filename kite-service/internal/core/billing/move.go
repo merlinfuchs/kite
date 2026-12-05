@@ -214,7 +214,7 @@ func (m *SubscriptionManager) completeMove(
 	}
 
 	if len(sub.Items) == 0 || sub.Items[0].Price.ID != priceID {
-		sub, err = m.setPaddlePrice(ctx, sub.ID, priceID, paddle.ProrationBillingModeDoNotBill)
+		sub, err = m.setPaddleItems(ctx, sub.ID, paddleItems{planPriceID: priceID}, paddle.ProrationBillingModeDoNotBill)
 		if err != nil {
 			return nil, fmt.Errorf("failed to switch moved subscription to its price in Paddle: %w", err)
 		}

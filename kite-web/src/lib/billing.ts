@@ -43,7 +43,18 @@ export function saleLastDay(sale: BillingSale) {
   });
 }
 
-function formatPrice(price: number) {
+// formatMoney formats an amount in the smallest unit of the currency, like
+// cents, as Paddle reports it.
+export function formatMoney(amount: string, currency: string) {
+  const format = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+  });
+  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+  return format.format(Number(amount) / 10 ** digits);
+}
+
+export function formatPrice(price: number) {
   const rounded = Math.round(price * 100) / 100;
   return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(2);
 }

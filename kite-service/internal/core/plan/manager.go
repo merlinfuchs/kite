@@ -14,6 +14,8 @@ type PlanManagerConfig struct {
 	DiscordBotToken      string
 	DiscordGuildID       string
 	DiscordCreatorRoleID string
+
+	CreditAddon model.CreditAddon
 }
 
 type PlanManager struct {
@@ -46,6 +48,17 @@ func NewPlanManager(
 
 func (m *PlanManager) Plans() []model.Plan {
 	return m.plans
+}
+
+// CreditAddon is the extra credits sold on top of plans.
+func (m *PlanManager) CreditAddon() model.CreditAddon {
+	return m.config.CreditAddon
+}
+
+// CreditAddonFromConfig converts the configured credit add-on into a model,
+// shared like PlansFromConfig.
+func CreditAddonFromConfig(configured config.BillingCreditAddonConfig) model.CreditAddon {
+	return model.CreditAddon(configured)
 }
 
 // PlansFromConfig converts the configured plans into models. It is shared so
@@ -143,7 +156,7 @@ func (m *PlanManager) AppFeaturesForApps(ctx context.Context, appIDs []string) (
 }
 
 // featuresFromEntitlements merges the default plan with every plan the given
-// entitlements grant.
+// entitlements grant, plus the extra credits they add.
 func (m *PlanManager) featuresFromEntitlements(entitlements []*model.Entitlement) model.Features {
 	var features model.Features
 	for _, plan := range m.plans {
@@ -158,6 +171,12 @@ func (m *PlanManager) featuresFromEntitlements(entitlements []*model.Entitlement
 				break
 			}
 		}
+	}
+
+	// Added after merging, which takes the largest of each limit and would
+	// drop them next to a plan with more credits.
+	for _, entitlement := range entitlements {
+		features.UsageCreditsPerMonth += entitlement.ExtraCredits
 	}
 
 	return features

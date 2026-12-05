@@ -71,9 +71,10 @@ INSERT INTO subscriptions (
     paddle_subscription_id,
     paddle_customer_id,
     paddle_product_id,
-    paddle_price_id
+    paddle_price_id,
+    credit_addon_quantity
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 ON CONFLICT (paddle_subscription_id) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     status = EXCLUDED.status,
@@ -84,7 +85,8 @@ ON CONFLICT (paddle_subscription_id) DO UPDATE SET
     updated_at = EXCLUDED.updated_at,
     paddle_customer_id = EXCLUDED.paddle_customer_id,
     paddle_product_id = EXCLUDED.paddle_product_id,
-    paddle_price_id = EXCLUDED.paddle_price_id
+    paddle_price_id = EXCLUDED.paddle_price_id,
+    credit_addon_quantity = EXCLUDED.credit_addon_quantity
 -- Webhooks can arrive out of order, an older state must not overwrite a newer one
 WHERE subscriptions.updated_at <= EXCLUDED.updated_at
 RETURNING *;

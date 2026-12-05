@@ -40,6 +40,14 @@ To change your payment method, cancel, or see your invoices, click `Update billi
 
 You can get a full refund of the first payment of a subscription within 14 days of it, once per app. Write to contact@kite.onl. Renewals and changes to another plan aren't refunded. See the [refund policy](https://kite.onl/refund) for the details.
 
+## Extra credits {#extra-credits}
+
+If your app needs more than the 1,000,000 credits of Kite Ultimate, you can add more on the `Plans` page. They come 1,000,000 at a time, for $5 a month each, or $50 a year each on a yearly plan. You can add up to 10,000,000 extra credits a month.
+
+Choose how many under `Extra credits` and click `Add extra credits`. Before you confirm, you see what you pay now for the rest of the billing period. The credits apply right away and renew with your plan. To go back to fewer, click `Change extra credits`. You get the difference as credit toward your next payments, and your app has fewer credits right away.
+
+Extra credits need a subscription billed by Paddle, so move a Lemon Squeezy subscription first. If you switch to a plan without extra credits, yours end with your current plan.
+
 ## When a plan ends {#when-premium-ends}
 
 Your app goes back to the limits of the free plan. Nothing gets deleted, but you can't create more variables or message templates than the free plan allows, or enable more commands or event listeners than it allows. The rotating status and the `Set status`, `Play audio`, `Edit server profile`, and `Send message as` blocks stop working, and schedules run at most every 5 minutes. Server profiles and animated avatars and banners you already set stay, but you can't change them. If your app is in more servers than the free plan allows, it's stopped.

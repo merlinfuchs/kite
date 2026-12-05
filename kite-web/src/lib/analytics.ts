@@ -62,6 +62,7 @@ export type AnalyticsEvent =
   | "checkout_started"
   | "checkout_completed"
   | "plan_switched"
+  | "credit_addon_changed"
   // Moving a Lemon Squeezy subscription to Paddle.
   | "subscription_move_started"
   | "subscription_moved";

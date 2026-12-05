@@ -130,6 +130,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		DiscordBotToken:      cfg.Discord.BotToken,
 		DiscordGuildID:       cfg.Discord.GuildID,
 		DiscordCreatorRoleID: cfg.Discord.CreatorRoleID,
+		CreditAddon:          plan.CreditAddonFromConfig(cfg.Billing.CreditAddon),
 	})
 
 	httpClient := engineHTTPClient(cfg)

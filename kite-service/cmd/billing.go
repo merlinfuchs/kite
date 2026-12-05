@@ -76,7 +76,9 @@ func billingReconcileCMD(c *cli.Context) error {
 		return fmt.Errorf("failed to create postgres client: %w", err)
 	}
 
-	planManager := plan.NewPlanManager(pg, pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{})
+	planManager := plan.NewPlanManager(pg, pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{
+		CreditAddon: plan.CreditAddonFromConfig(cfg.Billing.CreditAddon),
+	})
 
 	paddleClient, err := billing.NewPaddleClient(cfg.Billing.Paddle)
 	if err != nil {
@@ -123,7 +125,9 @@ func billingMoveDMsCMD(c *cli.Context) error {
 		return fmt.Errorf("failed to create token crypt: %w", err)
 	}
 	signer := billing.NewMoveLinkSigner(cfg.Encryption.TokenEncryptionKey)
-	planManager := plan.NewPlanManager(pg, pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{})
+	planManager := plan.NewPlanManager(pg, pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{
+		CreditAddon: plan.CreditAddonFromConfig(cfg.Billing.CreditAddon),
+	})
 
 	ctx := context.Background()
 	now := time.Now()

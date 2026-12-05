@@ -109,6 +109,7 @@ func (m *SubscriptionManager) Sync(ctx context.Context, sub model.Subscription, 
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
 		EndsAt:         entitlementEndsAt(subscription.RenewsAt, subscription.EndsAt),
+		ExtraCredits:   m.extraCredits(subscription, plan),
 	}
 
 	if appID != "" {

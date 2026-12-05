@@ -64,6 +64,7 @@ Paid plans (monthly, yearly), read from https://api.kite.onl/v1/billing/plans on
 - Plus: $2.99, $29.99. 50 commands, 15 event listeners, 50 variables, 50 message templates. 30,000 credits. 250 servers. 5 collaborators. 10 Flow AI prompts. Rotating status, animated profile, and voice audio.
 - Premium: $5.99, $59.99. 100 commands, 25 event listeners, 100 variables, 100 message templates. 100,000 credits. 1,000 servers. 10 collaborators. 25 Flow AI prompts. 10 scheduled tasks every minute at most, and 10 webhooks. Adds profile per server, Send message as, and priority support. Marked popular.
 - Ultimate: $14.99, $149.99. 100 commands, 50 event listeners, 200 variables, 200 message templates. 1,000,000 credits. 2,500 servers. 25 collaborators. 100 Flow AI prompts. 15 scheduled tasks and 15 webhooks.
+- Extra credits: Kite Ultimate can add 1,000,000 credits a month at a time, for $5 a month or $50 a year each, up to 10,000,000 extra. Set on the Plans page under Extra credits, charged prorated right away, and credited back prorated when lowered. Only for subscriptions on Paddle, also moved ones before their first Paddle payment. They end on a switch to a plan without them. Set in `[billing.credit_addon]` of kite.toml.
 - Yearly costs 10 times the monthly price, so 2 months are free.
 - A plan belongs to one app, and prices are per app and month. Your other apps stay on the free plan.
 - Prices are in USD and include tax. New subscriptions are paid through Paddle as merchant of record. Older ones stay with Lemon Squeezy until their owner clicks `Move to Paddle` on the Plans page, which keeps the plan and the date of the next payment and costs nothing. A moved subscription can't switch plans until that next payment, as Paddle would charge the new plan in full. Support switches it sooner on request. Whoever pays for one also gets a DM from the app's bot, or the Kite bot, with a `Move to Paddle` button that opens the same checkout without logging in. It asks them to move by December 31, 2026. Lemon Squeezy shuts down on March 31, 2027.
@@ -79,7 +80,7 @@ Credits:
 - Conditions, loops, and getting servers, channels, members, messages, and stored variables are free.
 - AI blocks, HTTP requests, and the Run JavaScript block cost more. The pricing page lists every cost, generated from the block definitions.
 - Being online costs nothing. Flow AI prompts don't use credits.
-- Out of credits: the bot stays online, its commands and events pause, and members who use it are told why. It warns at 80%, DMs the owner at 80% and 100%, and runs again when the month ends or a few minutes after an upgrade.
+- Out of credits: the bot stays online, its commands and events pause, and members who use it are told why. It warns at 80%, DMs the owner at 80% and 100%, and runs again when the month ends or a few minutes after an upgrade or adding extra credits.
 
 Stats (number | what it counts | source | date checked):
 - 72,685 | bots made | GET https://api.kite.onl/v1/stats apps, shown floored on the homepage | 2026-11-02

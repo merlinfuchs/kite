@@ -313,6 +313,7 @@ func (s *APIServer) RegisterRoutes(
 	v1Group.Post("/billing/webhook", handler.Typed(billingHandler.HandleWebhook))
 	v1Group.Get("/billing/plans", handler.Typed(billingHandler.HandleBillingPlanList))
 	v1Group.Get("/billing/sale", handler.Typed(billingHandler.HandleBillingSaleGet))
+	v1Group.Get("/billing/credit-addon", handler.Typed(billingHandler.HandleBillingCreditAddonGet))
 	v1Group.Post("/billing/move-link", handler.TypedWithBody(billingHandler.HandleSubscriptionMoveLink))
 
 	userBillingGroup := v1Group.Group("/billing", sessionManager.RequireSession)
@@ -323,6 +324,8 @@ func (s *APIServer) RegisterRoutes(
 	appBillingGroup.Post("/checkout", handler.TypedWithBody(billingHandler.HandleAppCheckout))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/plan", handler.TypedWithBody(billingHandler.HandleSubscriptionPlanUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/move", handler.Typed(billingHandler.HandleSubscriptionMove))
+	appBillingGroup.Put("/subscriptions/{subscriptionID}/credit-addon", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonUpdate))
+	appBillingGroup.Post("/subscriptions/{subscriptionID}/credit-addon/preview", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonPreview))
 	// MCP clients read the plan's limits, like its monthly credits.
 	appBillingGroup.AllowAPIToken().Get("/features", handler.Typed(billingHandler.HandleFeaturesGet))
 

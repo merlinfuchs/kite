@@ -472,6 +472,10 @@ export interface Subscription {
    * Paddle now, keeping its plan and billing date.
    */
   movable: boolean;
+  /**
+   * CreditAddonQuantity is how many units of extra credits it pays for.
+   */
+  credit_addon_quantity: number /* int */;
 }
 export type SubscriptionMoveResponse = BillingCheckoutResponse;
 /**
@@ -533,6 +537,35 @@ export interface BillingSale {
  */
 export interface BillingSaleGetResponse {
   sale?: BillingSale;
+}
+/**
+ * BillingCreditAddon is extra credits sold on top of the plans in PlanIDs,
+ * which is empty if none are sold. Each unit adds Credits every month.
+ */
+export interface BillingCreditAddon {
+  credits: number /* int */;
+  price: number /* float32 */;
+  yearly_price: number /* float32 */;
+  max_quantity: number /* int */;
+  plan_ids: string[];
+}
+export type BillingCreditAddonGetResponse = BillingCreditAddon;
+export interface SubscriptionCreditAddonUpdateRequest {
+  quantity: number /* int */;
+}
+export type SubscriptionCreditAddonUpdateResponse = Subscription;
+export type SubscriptionCreditAddonPreviewRequest = SubscriptionCreditAddonUpdateRequest;
+/**
+ * SubscriptionCreditAddonPreviewResponse is what a change of extra credits
+ * costs right away. Action is "charge", "credit" toward future payments, or
+ * "none". RecurringAmount is what the subscription costs each period after.
+ * Amounts are in the smallest unit of the customer's currency, like cents.
+ */
+export interface SubscriptionCreditAddonPreviewResponse {
+  action: string;
+  amount: string;
+  recurring_amount: string;
+  currency_code: string;
 }
 
 //////////

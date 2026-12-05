@@ -64,7 +64,7 @@ func (m *SubscriptionManager) RefreshPaddle(ctx context.Context, paddleID string
 		}
 	}
 
-	sub, err := SubscriptionFromPaddle(res, userID)
+	sub, err := m.subscriptionFromPaddle(res, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,33 +85,76 @@ func (m *SubscriptionManager) changePaddlePlan(
 		return nil, &MovedPeriodError{Until: until}
 	}
 
-	res, err := m.setPaddlePrice(ctx, subscription.PaddleSubscriptionID.String, priceID, paddle.ProrationBillingModeProratedImmediately)
+	// The extra credits stay if the new plan has them at its interval.
+	// Otherwise they end with the old plan, prorated the same way.
+	addon := m.planManager.CreditAddon()
+	items := paddleItems{planPriceID: priceID}
+	if plan, yearly := m.planByPaddlePrice(priceID); addon.SoldWith(plan) {
+		items.addonPriceID = addon.PriceID(yearly)
+		items.addonQuantity = creditAddonQuantity(current, addon.PaddleProductID)
+	}
+
+	res, err := m.setPaddleItems(ctx, subscription.PaddleSubscriptionID.String, items, paddle.ProrationBillingModeProratedImmediately)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update subscription in Paddle: %w", err)
 	}
 
 	// Paddle also sends a subscription.updated webhook, but we cannot rely on
 	// it having arrived by the time the client refetches.
-	sub, err := SubscriptionFromPaddle(res, subscription.UserID)
+	sub, err := m.subscriptionFromPaddle(res, subscription.UserID)
 	if err != nil {
 		return nil, err
 	}
 	return m.Sync(ctx, sub, appID)
 }
 
-// setPaddlePrice replaces the items of the subscription with priceID, which
-// swaps the plan, also between monthly and yearly.
-func (m *SubscriptionManager) setPaddlePrice(
+// planByPaddlePrice is the plan sold by the Paddle price and whether that's
+// yearly, nil if no plan is.
+func (m *SubscriptionManager) planByPaddlePrice(priceID string) (*model.Plan, bool) {
+	plans := m.planManager.Plans()
+	for i, plan := range plans {
+		switch priceID {
+		case plan.PaddlePriceID:
+			return &plans[i], false
+		case plan.PaddleYearlyPriceID:
+			return &plans[i], true
+		}
+	}
+	return nil, false
+}
+
+// paddleItems are the items of a subscription: its plan and any units of the
+// credit add-on.
+type paddleItems struct {
+	planPriceID   string
+	addonPriceID  string
+	addonQuantity int
+}
+
+func (i paddleItems) catalog() []*paddle.SubscriptionUpdateItemFromCatalog {
+	items := []*paddle.SubscriptionUpdateItemFromCatalog{{PriceID: i.planPriceID, Quantity: 1}}
+	if i.addonPriceID != "" && i.addonQuantity > 0 {
+		items = append(items, &paddle.SubscriptionUpdateItemFromCatalog{PriceID: i.addonPriceID, Quantity: i.addonQuantity})
+	}
+	return items
+}
+
+// setPaddleItems replaces the items of the subscription, which swaps the
+// plan, also between monthly and yearly, or changes its extra credits.
+func (m *SubscriptionManager) setPaddleItems(
 	ctx context.Context,
 	paddleID string,
-	priceID string,
+	items paddleItems,
 	proration paddle.ProrationBillingMode,
 ) (*paddle.Subscription, error) {
+	var update []paddle.UpdateSubscriptionItems
+	for _, item := range items.catalog() {
+		update = append(update, paddle.UpdateSubscriptionItems{SubscriptionUpdateItemFromCatalog: item})
+	}
+
 	return m.paddle.UpdateSubscription(ctx, &paddle.UpdateSubscriptionRequest{
-		SubscriptionID: paddleID,
-		Items: paddle.NewPatchField([]paddle.UpdateSubscriptionItems{{
-			SubscriptionUpdateItemFromCatalog: &paddle.SubscriptionUpdateItemFromCatalog{PriceID: priceID, Quantity: 1},
-		}}),
+		SubscriptionID:       paddleID,
+		Items:                paddle.NewPatchField(update),
 		ProrationBillingMode: paddle.NewPatchField(proration),
 	})
 }
@@ -128,18 +171,22 @@ func (m *SubscriptionManager) getPaddleSubscription(ctx context.Context, paddleI
 	return res, nil
 }
 
+func (m *SubscriptionManager) subscriptionFromPaddle(sub *paddle.Subscription, userID string) (model.Subscription, error) {
+	return SubscriptionFromPaddle(sub, userID, m.planManager.CreditAddon().PaddleProductID)
+}
+
 // SubscriptionFromPaddle adapts a subscription as returned by the Paddle API
-// to the statuses of Lemon Squeezy, which the rest of Kite knows.
+// to the statuses of Lemon Squeezy, which the rest of Kite knows. Its items
+// are its plan and, of the product addonProductID, extra credits.
 //
 // A subscription that's cancelled or paused at the end of its period stays
 // active in Paddle until then, with a scheduled change. It ends at that
 // change. Paddle's canceled is final, like expired in Lemon Squeezy.
-func SubscriptionFromPaddle(sub *paddle.Subscription, userID string) (model.Subscription, error) {
-	if len(sub.Items) == 0 {
-		return model.Subscription{}, fmt.Errorf("paddle subscription %s has no items", sub.ID)
+func SubscriptionFromPaddle(sub *paddle.Subscription, userID string, addonProductID string) (model.Subscription, error) {
+	item := paddlePlanItem(sub, addonProductID)
+	if item == nil {
+		return model.Subscription{}, fmt.Errorf("paddle subscription %s has no plan item", sub.ID)
 	}
-	// Checkout only sells a single plan, so its price is the only item.
-	item := sub.Items[0]
 
 	createdAt, err := parsePaddleTime(sub.CreatedAt)
 	if err != nil {
@@ -184,7 +231,31 @@ func SubscriptionFromPaddle(sub *paddle.Subscription, userID string) (model.Subs
 		PaddleCustomerID:     null.StringFrom(sub.CustomerID),
 		PaddleProductID:      null.StringFrom(item.Price.ProductID),
 		PaddlePriceID:        null.StringFrom(item.Price.ID),
+		CreditAddonQuantity:  creditAddonQuantity(sub, addonProductID),
 	}, nil
+}
+
+// paddlePlanItem is the item of the subscription's plan, nil if it has none.
+// Checkout sells a single plan, every other item is extra credits.
+func paddlePlanItem(sub *paddle.Subscription, addonProductID string) *paddle.SubscriptionItem {
+	for i, item := range sub.Items {
+		if addonProductID == "" || item.Price.ProductID != addonProductID {
+			return &sub.Items[i]
+		}
+	}
+	return nil
+}
+
+// creditAddonQuantity is how many units of extra credits the subscription
+// has.
+func creditAddonQuantity(sub *paddle.Subscription, addonProductID string) int {
+	var quantity int
+	for _, item := range sub.Items {
+		if addonProductID != "" && item.Price.ProductID == addonProductID {
+			quantity += item.Quantity
+		}
+	}
+	return quantity
 }
 
 // paddleStatus is the Lemon Squeezy status of the Paddle subscription and how
