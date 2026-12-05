@@ -178,9 +178,10 @@ func (a aiAsk) run(ctx *FlowContext, chargeOutput func(credits int) error) (stri
 	if a.webSearch {
 		opts.Tools = []provider.AIToolType{provider.AIToolTypeWebSearch}
 		opts.MaxToolCalls = aiMaxWebSearches
-		// Without the date, searches for the latest news find old news.
+		// Without the date, searches for the latest news find old news. The
+		// time tells the model that it's UTC, not the user's time zone.
 		opts.SystemPrompt = strings.TrimSpace(
-			"Today is " + time.Now().UTC().Format("Monday, January 2, 2006") + ".\n\n" + a.systemPrompt,
+			"It's " + time.Now().UTC().Format("15:04 UTC on Monday, January 2, 2006") + ".\n\n" + a.systemPrompt,
 		)
 	}
 
