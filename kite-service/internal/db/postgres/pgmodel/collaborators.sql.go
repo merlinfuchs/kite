@@ -299,7 +299,7 @@ type GetCollaboratorInvitesByUserRow struct {
 	CollaboratorInvite     CollaboratorInvite
 	AppName                string
 	AppDescription         pgtype.Text
-	AppDiscordID           string
+	AppDiscordID           pgtype.Text
 	InviterDisplayName     pgtype.Text
 	InviterDiscordUsername pgtype.Text
 	InviterDiscordID       pgtype.Text

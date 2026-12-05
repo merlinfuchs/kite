@@ -174,7 +174,7 @@ func (c *Client) CollaboratorInvitesByUser(ctx context.Context, userID string, d
 			ID:          row.CollaboratorInvite.AppID,
 			Name:        row.AppName,
 			Description: null.NewString(row.AppDescription.String, row.AppDescription.Valid),
-			DiscordID:   row.AppDiscordID,
+			DiscordID:   row.AppDiscordID.String,
 		}
 		if row.CollaboratorInvite.InvitedByUserID.Valid && row.InviterDisplayName.Valid {
 			invite.InvitedBy = &model.User{
