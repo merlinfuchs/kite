@@ -241,10 +241,12 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             AI blocks send what their flow puts into the prompt to OpenAI. The
-            AI Choice, Check and Score blocks send it to OpenRouter, which
-            forwards it to the provider of the model. Which data that is depends
-            on how the bot is built, and it can include Discord messages. On the
-            Kite bot, our templates decide what is sent.
+            Search the Web, AI Choice, Check and Score blocks send it to
+            OpenRouter, which forwards it to the provider of the model. Search
+            the Web also sends what the model searches for to Parallel, the
+            search engine OpenRouter uses. Which data that is depends on how the
+            bot is built, and it can include Discord messages. On the Kite bot,
+            our templates decide what is sent.
           </li>
           <li>
             The support bot sends your question, and the earlier questions and
@@ -319,7 +321,10 @@ export default function PrivacyPolicyPage() {
           <li>OpenAI, USA: flow AI, AI blocks and the support bot.</li>
           <li>
             OpenRouter, USA, and the providers of the models it routes to: the
-            AI Choice, Check and Score blocks.
+            Search the Web, AI Choice, Check and Score blocks.
+          </li>
+          <li>
+            Parallel Web Systems, USA: searches of the Search the Web block.
           </li>
         </ul>
         <p>

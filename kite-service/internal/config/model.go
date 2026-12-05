@@ -254,7 +254,8 @@ type OpenAIConfig struct {
 }
 
 // OpenRouterConfig is for the AI blocks that decide, like AI Choice, which
-// run on a decision model only OpenRouter serves.
+// run on a decision model only OpenRouter serves, and for web searches, which
+// use OpenAI's own search without it.
 type OpenRouterConfig struct {
 	APIKey string `toml:"api_key"`
 }

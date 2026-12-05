@@ -21,7 +21,7 @@ export const aiModelTiers = [
   {
     value: AIModelLarge,
     label: "Smartest",
-    model: "gpt-6-sol",
+    model: "gpt-6.1-terra",
     maxInputLength: 8000,
     credits: { chat: 100, search: 600 },
   },
