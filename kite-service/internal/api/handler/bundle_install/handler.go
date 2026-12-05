@@ -303,7 +303,11 @@ func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.S
 
 	variableReqs := make([]wire.VariableCreateRequest, len(sel.Variables))
 	for i, v := range sel.Variables {
-		variableReqs[i] = wire.VariableCreateRequest{Name: v.Name, Scoped: v.Scoped}
+		variableReqs[i] = wire.VariableCreateRequest{
+			Name:          v.Name,
+			Scoped:        v.Scoped,
+			MaxAgeSeconds: v.MaxAgeSeconds,
+		}
 	}
 	variables, err := h.variableHandler.PrepareImport(c, variableReqs)
 	if err != nil {

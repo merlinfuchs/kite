@@ -17,6 +17,10 @@ JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variables.app_id = $2
   AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
+  AND (
     $3::text = ''
     OR position(lower($3::text) in lower(coalesce(variable_values.scope, ''))) > 0
   )
@@ -51,19 +55,21 @@ INSERT INTO variables (
     id,
     name,
     scoped,
+    max_age_seconds,
     app_id,
     bundle_install_id,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
-) RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at
+    $1, $2, $3, $4, $5, $6, $7, $8
+) RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at, max_age_seconds
 `
 
 type CreateVariableParams struct {
 	ID              string
 	Name            string
 	Scoped          bool
+	MaxAgeSeconds   int32
 	AppID           string
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
@@ -75,6 +81,7 @@ func (q *Queries) CreateVariable(ctx context.Context, arg CreateVariableParams) 
 		arg.ID,
 		arg.Name,
 		arg.Scoped,
+		arg.MaxAgeSeconds,
 		arg.AppID,
 		arg.BundleInstallID,
 		arg.CreatedAt,
@@ -89,6 +96,7 @@ func (q *Queries) CreateVariable(ctx context.Context, arg CreateVariableParams) 
 		&i.BundleInstallID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MaxAgeSeconds,
 	)
 	return i, err
 }
@@ -109,6 +117,31 @@ type DeleteAllVariableValuesParams struct {
 func (q *Queries) DeleteAllVariableValues(ctx context.Context, arg DeleteAllVariableValuesParams) error {
 	_, err := q.db.Exec(ctx, deleteAllVariableValues, arg.VariableID, arg.AppID)
 	return err
+}
+
+const deleteExpiredVariableValues = `-- name: DeleteExpiredVariableValues :execrows
+DELETE FROM variable_values
+WHERE id IN (
+    SELECT variable_values.id
+    FROM variable_values
+    JOIN variables ON variables.id = variable_values.variable_id
+    WHERE variables.max_age_seconds > 0
+      AND variable_values.updated_at <= $1::timestamp - variables.max_age_seconds * '1 second'::interval
+    LIMIT $2
+)
+`
+
+type DeleteExpiredVariableValuesParams struct {
+	Column1 pgtype.Timestamp
+	Limit   int32
+}
+
+func (q *Queries) DeleteExpiredVariableValues(ctx context.Context, arg DeleteExpiredVariableValuesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredVariableValues, arg.Column1, arg.Limit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteVariable = `-- name: DeleteVariable :one
@@ -160,8 +193,12 @@ func (q *Queries) DeleteVariablesByBundleInstall(ctx context.Context, arg Delete
 }
 
 const getVariable = `-- name: GetVariable :one
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.max_age_seconds, COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE variables.id = $1
 GROUP BY variables.id
 `
@@ -182,14 +219,19 @@ func (q *Queries) GetVariable(ctx context.Context, id string) (GetVariableRow, e
 		&i.Variable.BundleInstallID,
 		&i.Variable.CreatedAt,
 		&i.Variable.UpdatedAt,
+		&i.Variable.MaxAgeSeconds,
 		&i.TotalValues,
 	)
 	return i, err
 }
 
 const getVariableByName = `-- name: GetVariableByName :one
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.max_age_seconds, COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE app_id = $1 AND name = $2
 GROUP BY variables.id
 `
@@ -215,6 +257,7 @@ func (q *Queries) GetVariableByName(ctx context.Context, arg GetVariableByNamePa
 		&i.Variable.BundleInstallID,
 		&i.Variable.CreatedAt,
 		&i.Variable.UpdatedAt,
+		&i.Variable.MaxAgeSeconds,
 		&i.TotalValues,
 	)
 	return i, err
@@ -227,6 +270,10 @@ JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
   AND variables.app_id = $3
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 `
 
 type GetVariableValueParams struct {
@@ -251,7 +298,7 @@ func (q *Queries) GetVariableValue(ctx context.Context, arg GetVariableValuePara
 }
 
 const getVariableValueForUpdate = `-- name: GetVariableValueForUpdate :one
-SELECT variable_values.id, variable_values.variable_id, variable_values.scope, variable_values.value, variable_values.created_at, variable_values.updated_at FROM variable_values
+SELECT variable_values.id, variable_values.variable_id, variable_values.scope, variable_values.value, variable_values.created_at, variable_values.updated_at, variables.max_age_seconds FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
@@ -265,17 +312,23 @@ type GetVariableValueForUpdateParams struct {
 	AppID      string
 }
 
+type GetVariableValueForUpdateRow struct {
+	VariableValue VariableValue
+	MaxAgeSeconds int32
+}
+
 // FOR UPDATE OF so the joined variables row isn't locked too
-func (q *Queries) GetVariableValueForUpdate(ctx context.Context, arg GetVariableValueForUpdateParams) (VariableValue, error) {
+func (q *Queries) GetVariableValueForUpdate(ctx context.Context, arg GetVariableValueForUpdateParams) (GetVariableValueForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getVariableValueForUpdate, arg.VariableID, arg.Scope, arg.AppID)
-	var i VariableValue
+	var i GetVariableValueForUpdateRow
 	err := row.Scan(
-		&i.ID,
-		&i.VariableID,
-		&i.Scope,
-		&i.Value,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+		&i.VariableValue.ID,
+		&i.VariableValue.VariableID,
+		&i.VariableValue.Scope,
+		&i.VariableValue.Value,
+		&i.VariableValue.CreatedAt,
+		&i.VariableValue.UpdatedAt,
+		&i.MaxAgeSeconds,
 	)
 	return i, err
 }
@@ -283,7 +336,12 @@ func (q *Queries) GetVariableValueForUpdate(ctx context.Context, arg GetVariable
 const getVariableValues = `-- name: GetVariableValues :many
 SELECT variable_values.id, variable_values.variable_id, variable_values.scope, variable_values.value, variable_values.created_at, variable_values.updated_at FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
-WHERE variable_values.variable_id = $1 AND variables.app_id = $2
+WHERE variable_values.variable_id = $1
+  AND variables.app_id = $2
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 `
 
 type GetVariableValuesParams struct {
@@ -319,8 +377,12 @@ func (q *Queries) GetVariableValues(ctx context.Context, arg GetVariableValuesPa
 }
 
 const getVariablesByApp = `-- name: GetVariablesByApp :many
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.max_age_seconds, COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE variables.app_id = $1 
 GROUP BY variables.id
 ORDER BY variables.created_at DESC
@@ -348,6 +410,7 @@ func (q *Queries) GetVariablesByApp(ctx context.Context, appID string) ([]GetVar
 			&i.Variable.BundleInstallID,
 			&i.Variable.CreatedAt,
 			&i.Variable.UpdatedAt,
+			&i.Variable.MaxAgeSeconds,
 			&i.TotalValues,
 		); err != nil {
 			return nil, err
@@ -361,7 +424,7 @@ func (q *Queries) GetVariablesByApp(ctx context.Context, appID string) ([]GetVar
 }
 
 const getVariablesByAppWithoutTotals = `-- name: GetVariablesByAppWithoutTotals :many
-SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at FROM variables WHERE app_id = $1 ORDER BY created_at DESC
+SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at, max_age_seconds FROM variables WHERE app_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetVariablesByAppWithoutTotals(ctx context.Context, appID string) ([]Variable, error) {
@@ -381,6 +444,7 @@ func (q *Queries) GetVariablesByAppWithoutTotals(ctx context.Context, appID stri
 			&i.BundleInstallID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.MaxAgeSeconds,
 		); err != nil {
 			return nil, err
 		}
@@ -457,6 +521,10 @@ SELECT variable_values.id, variable_values.variable_id, variable_values.scope, v
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variables.app_id = $2
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
   AND (
     $3::text = ''
     OR starts_with(coalesce(variable_values.scope, ''), $3::text)
@@ -540,6 +608,10 @@ SELECT variable_values.id, variable_values.variable_id, variable_values.scope, v
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variables.app_id = $2
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
   AND (
     $3::text = ''
     OR position(lower($3::text) in lower(coalesce(variable_values.scope, ''))) > 0
@@ -647,15 +719,17 @@ const updateVariable = `-- name: UpdateVariable :one
 UPDATE variables SET
     name = $2,
     scoped = $3,
-    updated_at = $4
-WHERE id = $1 RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at
+    max_age_seconds = $4,
+    updated_at = $5
+WHERE id = $1 RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at, max_age_seconds
 `
 
 type UpdateVariableParams struct {
-	ID        string
-	Name      string
-	Scoped    bool
-	UpdatedAt pgtype.Timestamp
+	ID            string
+	Name          string
+	Scoped        bool
+	MaxAgeSeconds int32
+	UpdatedAt     pgtype.Timestamp
 }
 
 func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) (Variable, error) {
@@ -663,6 +737,7 @@ func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) 
 		arg.ID,
 		arg.Name,
 		arg.Scoped,
+		arg.MaxAgeSeconds,
 		arg.UpdatedAt,
 	)
 	var i Variable
@@ -674,6 +749,7 @@ func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) 
 		&i.BundleInstallID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MaxAgeSeconds,
 	)
 	return i, err
 }

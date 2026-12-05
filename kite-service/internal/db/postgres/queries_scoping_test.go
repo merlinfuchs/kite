@@ -18,6 +18,7 @@ var exemptQueries = map[string]string{
 	// Only counts the variable's own values, the variable itself is checked by VariableAccess.
 	"GetVariable":                  "aggregates the parent's own children, never keyed by child id",
 	"DeleteUnusedMessageInstances": "global cleanup by age, never keyed by user input",
+	"DeleteExpiredVariableValues":  "global cleanup by age, never keyed by user input",
 }
 
 // splitQueries returns each query by name with comments stripped, so a comment

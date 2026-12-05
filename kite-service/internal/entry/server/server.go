@@ -240,7 +240,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		return fmt.Errorf("failed to create paddle client: %w", err)
 	}
 
-	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, pg, assetStore, pg, pg, pg, planManager, creditNotifier)
+	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, pg, assetStore, pg, pg, pg, pg, planManager, creditNotifier)
 
 	if cfg.IsPrimaryCluster() {
 		planManager.Run(ctx)

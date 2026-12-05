@@ -1,18 +1,30 @@
 -- name: GetVariable :one
-SELECT sqlc.embed(variables), COUNT(variable_values.*) as total_values FROM variables 
+SELECT sqlc.embed(variables), COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE variables.id = $1
 GROUP BY variables.id;
 
 -- name: GetVariableByName :one
-SELECT sqlc.embed(variables), COUNT(variable_values.*) as total_values FROM variables 
+SELECT sqlc.embed(variables), COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE app_id = $1 AND name = $2
 GROUP BY variables.id;
 
 -- name: GetVariablesByApp :many
-SELECT sqlc.embed(variables), COUNT(variable_values.*) as total_values FROM variables 
+SELECT sqlc.embed(variables), COUNT(variable_values.id) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
 WHERE variables.app_id = $1 
 GROUP BY variables.id
 ORDER BY variables.created_at DESC;
@@ -28,19 +40,21 @@ INSERT INTO variables (
     id,
     name,
     scoped,
+    max_age_seconds,
     app_id,
     bundle_install_id,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
+    $1, $2, $3, $4, $5, $6, $7, $8
 ) RETURNING *;
 
 -- name: UpdateVariable :one
 UPDATE variables SET
     name = $2,
     scoped = $3,
-    updated_at = $4
+    max_age_seconds = $4,
+    updated_at = $5
 WHERE id = $1 RETURNING *;
 
 -- name: DeleteVariable :one
@@ -53,11 +67,15 @@ SELECT variable_values.* FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
-  AND variables.app_id = $3;
+  AND variables.app_id = $3
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  );
 
 -- name: GetVariableValueForUpdate :one
 -- FOR UPDATE OF so the joined variables row isn't locked too
-SELECT variable_values.* FROM variable_values
+SELECT sqlc.embed(variable_values), variables.max_age_seconds FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
@@ -67,7 +85,12 @@ FOR UPDATE OF variable_values;
 -- name: GetVariableValues :many
 SELECT variable_values.* FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
-WHERE variable_values.variable_id = $1 AND variables.app_id = $2;
+WHERE variable_values.variable_id = $1
+  AND variables.app_id = $2
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  );
 
 -- name: SetVariableValue :one
 -- INSERT ... SELECT so a variable from another app inserts nothing (ErrNoRows)
@@ -139,6 +162,10 @@ JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = @variable_id
   AND variables.app_id = @app_id
   AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
+  AND (
     @search::text = ''
     OR position(lower(@search::text) in lower(coalesce(variable_values.scope, ''))) > 0
   )
@@ -156,6 +183,10 @@ SELECT variable_values.* FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = @variable_id
   AND variables.app_id = @app_id
+  AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
   AND (
     @scope_prefix::text = ''
     OR starts_with(coalesce(variable_values.scope, ''), @scope_prefix::text)
@@ -190,9 +221,24 @@ JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = @variable_id
   AND variables.app_id = @app_id
   AND (
+    variables.max_age_seconds = 0
+    OR variable_values.updated_at > timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )
+  AND (
     @search::text = ''
     OR position(lower(@search::text) in lower(coalesce(variable_values.scope, ''))) > 0
   );
+
+-- name: DeleteExpiredVariableValues :execrows
+DELETE FROM variable_values
+WHERE id IN (
+    SELECT variable_values.id
+    FROM variable_values
+    JOIN variables ON variables.id = variable_values.variable_id
+    WHERE variables.max_age_seconds > 0
+      AND variable_values.updated_at <= $1::timestamp - variables.max_age_seconds * '1 second'::interval
+    LIMIT $2
+);
 
 -- name: DeleteVariablesByBundleInstall :exec
 DELETE FROM variables WHERE bundle_install_id = @bundle_install_id AND NOT (id = ANY(@keep_ids::TEXT[]));
