@@ -8,6 +8,8 @@ import {
   AppCollaboratorCreateResponse,
   AppCollaboratorDeleteResponse,
   AppCollaboratorInviteDeleteResponse,
+  UserCollaboratorInviteAcceptResponse,
+  UserCollaboratorInviteDeclineResponse,
   AppCreateRequest,
   AppCreateResponse,
   AppSwitchToCustomRequest,
@@ -1769,6 +1771,49 @@ export function useAppCollaboratorInviteDeleteMutation(appId: string) {
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId, "collaborators", "invites"],
+      });
+    },
+  });
+}
+
+export function useUserInviteAcceptMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (appId: string) =>
+      apiRequest<UserCollaboratorInviteAcceptResponse>(
+        `/v1/users/@me/invites/${appId}/accept`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["users", "@me", "invites"],
+      });
+      // The app is in the user's list now
+      client.invalidateQueries({
+        queryKey: ["apps"],
+        exact: true,
+      });
+    },
+  });
+}
+
+export function useUserInviteDeclineMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (appId: string) =>
+      apiRequest<UserCollaboratorInviteDeclineResponse>(
+        `/v1/users/@me/invites/${appId}`,
+        {
+          method: "DELETE",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["users", "@me", "invites"],
       });
     },
   });

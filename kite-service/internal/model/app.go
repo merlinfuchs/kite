@@ -364,14 +364,22 @@ type AppCollaborator struct {
 	UpdatedAt time.Time
 }
 
-// AppCollaboratorInvite adds the user with a Discord username that no Kite user
-// has as a collaborator when they log in.
+// AppCollaboratorInvite makes the user a collaborator once they accept it.
+// UserID is empty when they were invited by a Discord username that no Kite
+// user has yet, then whoever logs in with it can accept it.
 type AppCollaboratorInvite struct {
 	AppID           string
 	DiscordUsername string
+	UserID          null.String
 	Role            AppCollaboratorRole
+	InvitedByUserID null.String
 	CreatedAt       time.Time
 	ExpiresAt       time.Time
+
+	// Set when listing the invites of a user, only with the app's ID, name,
+	// description and Discord ID.
+	App       *App
+	InvitedBy *User
 }
 
 type AppEntity struct {

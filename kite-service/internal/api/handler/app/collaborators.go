@@ -10,6 +10,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/api/wire"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
+	"gopkg.in/guregu/null.v4"
 )
 
 func (h *AppHandler) HandleAppCollaboratorsList(c *handler.Context) (*wire.AppCollaboratorListResponse, error) {
@@ -38,28 +39,18 @@ func (h *AppHandler) HandleAppCollaboratorsList(c *handler.Context) (*wire.AppCo
 	return &res, nil
 }
 
-// collaboratorInviteTTL is how long a user has to log in to Kite after being
-// added by a Discord username that no Kite user has.
+// collaboratorInviteTTL is how long a user has to accept an invite.
 const collaboratorInviteTTL = 7 * 24 * time.Hour
 
+// HandleAppCollaboratorCreate invites a user to the app. They become a
+// collaborator once they accept the invite, which they see in their account
+// menu.
 func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.AppCollaboratorCreateRequest) (*wire.AppCollaboratorCreateResponse, error) {
 	if !c.UserAppRole.CanManageCollaborators() {
-		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to add collaborators to this app")
+		return nil, handler.ErrForbidden("missing_permissions", "You don't have permissions to invite collaborators to this app")
 	}
 
 	now := time.Now().UTC()
-
-	if c.Features.MaxCollaborators != 0 {
-		count, err := h.appStore.CountCollaboratorsAndInvitesByApp(c.Context(), c.App.ID, now)
-		if err != nil {
-			return nil, fmt.Errorf("failed to count collaborators: %w", err)
-		}
-
-		// We count the owner as a collaborator
-		if (count + 1) >= c.Features.MaxCollaborators {
-			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("maximum number of collaborators (%d) reached", c.Features.MaxCollaborators))
-		}
-	}
 
 	isUserID := wire.DiscordUserIDRegex.MatchString(req.DiscordUser)
 	discordUsername := strings.ToLower(strings.TrimPrefix(req.DiscordUser, "@"))
@@ -71,55 +62,79 @@ func (h *AppHandler) HandleAppCollaboratorCreate(c *handler.Context, req wire.Ap
 	} else {
 		user, err = h.userStore.UserByDiscordUsername(c.Context(), discordUsername)
 	}
-	if err != nil {
-		if !errors.Is(err, store.ErrNotFound) {
-			return nil, err
-		}
-		if isUserID {
-			return nil, handler.ErrNotFound("unknown_user", "User not found. They need to log in to Kite once, or add them by their Discord username instead.")
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	if user == nil && isUserID {
+		return nil, handler.ErrNotFound("unknown_user", "User not found. They need to log in to Kite once, or invite them by their Discord username instead.")
+	}
+
+	var userID null.String
+	if user != nil {
+		if user.ID == c.App.OwnerUserID {
+			return nil, handler.ErrBadRequest("cannot_add_owner", "Cannot add owner as collaborator")
 		}
 
-		invite, err := h.appStore.UpsertCollaboratorInvite(c.Context(), &model.AppCollaboratorInvite{
-			AppID:           c.App.ID,
-			DiscordUsername: discordUsername,
-			Role:            model.AppCollaboratorRole(req.Role),
-			CreatedAt:       now,
-			ExpiresAt:       now.Add(collaboratorInviteTTL),
-		})
+		_, err = h.appStore.Collaborator(c.Context(), c.App.ID, user.ID)
+		if err == nil {
+			return nil, handler.ErrBadRequest("already_collaborator", "This user is already a collaborator")
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+
+		userID = null.StringFrom(user.ID)
+		// Invites are keyed by username, so one by ID replaces one by name.
+		discordUsername = strings.ToLower(user.DiscordUsername)
+
+		// The user might have a pending invite from before they changed
+		// their username, which this one replaces.
+		invites, err := h.appStore.CollaboratorInvitesByApp(c.Context(), c.App.ID, now)
 		if err != nil {
 			return nil, err
 		}
-
-		return &wire.AppCollaboratorCreateResponse{
-			Invite: wire.CollaboratorInviteToWire(invite),
-		}, nil
+		for _, invite := range invites {
+			if invite.UserID.Valid && invite.UserID.String == user.ID {
+				discordUsername = invite.DiscordUsername
+				break
+			}
+		}
 	}
 
-	if user.ID == c.App.OwnerUserID {
-		return nil, handler.ErrBadRequest("cannot_add_owner", "Cannot add owner as collaborator")
-	}
-
-	_, err = h.appStore.Collaborator(c.Context(), c.App.ID, user.ID)
-	if err == nil {
-		return nil, handler.ErrBadRequest("already_collaborator", "This user is already a collaborator")
-	} else if !errors.Is(err, store.ErrNotFound) {
+	// Inviting again replaces the pending invite, which already has a seat.
+	existing, err := h.appStore.CollaboratorInvite(c.Context(), c.App.ID, discordUsername)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !existing.ExpiresAt.After(now)) {
+		existing = nil
+	} else if err != nil {
 		return nil, err
 	}
 
-	collaborator, err := h.appStore.CreateCollaborator(c.Context(), &model.AppCollaborator{
-		AppID:     c.App.ID,
-		UserID:    user.ID,
-		Role:      model.AppCollaboratorRole(req.Role),
-		CreatedAt: now,
-		UpdatedAt: now,
+	if c.Features.MaxCollaborators != 0 && existing == nil {
+		count, err := h.appStore.CountCollaboratorsAndInvitesByApp(c.Context(), c.App.ID, now)
+		if err != nil {
+			return nil, fmt.Errorf("failed to count collaborators: %w", err)
+		}
+
+		// We count the owner as a collaborator
+		if (count + 1) >= c.Features.MaxCollaborators {
+			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("maximum number of collaborators (%d) reached", c.Features.MaxCollaborators))
+		}
+	}
+
+	invite, err := h.appStore.UpsertCollaboratorInvite(c.Context(), &model.AppCollaboratorInvite{
+		AppID:           c.App.ID,
+		DiscordUsername: discordUsername,
+		UserID:          userID,
+		Role:            model.AppCollaboratorRole(req.Role),
+		InvitedByUserID: null.StringFrom(c.Session.UserID),
+		CreatedAt:       now,
+		ExpiresAt:       now.Add(collaboratorInviteTTL),
 	})
 	if err != nil {
 		return nil, err
 	}
-	collaborator.User = user
 
 	return &wire.AppCollaboratorCreateResponse{
-		Collaborator: wire.CollaboratorToWire(collaborator),
+		Invite: wire.CollaboratorInviteToWire(invite),
 	}, nil
 }
 
