@@ -74,6 +74,7 @@ func (c *Client) UpsertSubscriptionEntitlement(ctx context.Context, entitlement 
 		CreatedAt:      pgtype.Timestamp{Time: entitlement.CreatedAt, Valid: true},
 		UpdatedAt:      pgtype.Timestamp{Time: entitlement.UpdatedAt, Valid: true},
 		EndsAt:         pgtype.Timestamp{Time: entitlement.EndsAt.Time, Valid: entitlement.EndsAt.Valid},
+		ExtraCredits:   int32(entitlement.ExtraCredits),
 	})
 	if err != nil {
 		return nil, err
@@ -88,6 +89,7 @@ func (c *Client) UpdateSubscriptionEntitlement(ctx context.Context, entitlement 
 		PlanID:         entitlement.PlanID,
 		UpdatedAt:      pgtype.Timestamp{Time: entitlement.UpdatedAt, Valid: true},
 		EndsAt:         pgtype.Timestamp{Time: entitlement.EndsAt.Time, Valid: entitlement.EndsAt.Valid},
+		ExtraCredits:   int32(entitlement.ExtraCredits),
 	})
 }
 
@@ -101,5 +103,6 @@ func rowToEntitlement(row pgmodel.Entitlement) *model.Entitlement {
 		CreatedAt:      row.CreatedAt.Time,
 		UpdatedAt:      row.UpdatedAt.Time,
 		EndsAt:         null.NewTime(row.EndsAt.Time, row.EndsAt.Valid),
+		ExtraCredits:   int(row.ExtraCredits),
 	}
 }

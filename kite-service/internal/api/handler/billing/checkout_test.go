@@ -68,7 +68,7 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	t.Cleanup(api.Close)
 
 	entStore := &fakeEntitlementStore{}
-	planManager := plan.NewPlanManager(entStore, s.subStore, nil, nil, paddlePlans, plan.PlanManagerConfig{})
+	planManager := plan.NewPlanManager(entStore, s.subStore, nil, nil, paddlePlans, plan.PlanManagerConfig{CreditAddon: testCreditAddon})
 	paddleClient, err := paddle.New("key", paddle.WithBaseURL(api.URL))
 	require.NoError(t, err)
 	// Both providers' APIs are stubbed by the same server.
@@ -95,6 +95,9 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	group.Post("/subscriptions/{subscriptionID}/move", withApp(handler.Typed(h.HandleSubscriptionMove)))
 	group.Get("/subscriptions", withApp(handler.Typed(h.HandleAppSubscriptionList)))
 	group.Post("/billing/move-link", handler.TypedWithBody(h.HandleSubscriptionMoveLink))
+	group.Get("/billing/credit-addon", handler.Typed(h.HandleBillingCreditAddonGet))
+	group.Put("/subscriptions/{subscriptionID}/credit-addon", withApp(handler.TypedWithBody(h.HandleSubscriptionCreditAddonUpdate)))
+	group.Post("/subscriptions/{subscriptionID}/credit-addon/preview", withApp(handler.TypedWithBody(h.HandleSubscriptionCreditAddonPreview)))
 	s.Handler = mux
 	return s
 }

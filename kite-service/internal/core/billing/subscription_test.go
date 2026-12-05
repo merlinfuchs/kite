@@ -102,7 +102,7 @@ func TestSubscriptionFromPaddle(t *testing.T) {
 	from := func(t *testing.T, status string, extra string) model.Subscription {
 		var sub paddle.Subscription
 		require.NoError(t, json.Unmarshal([]byte(paddleSubscriptionJSON("sub_1", status, updated, extra)), &sub))
-		got, err := SubscriptionFromPaddle(&sub, "user-1")
+		got, err := SubscriptionFromPaddle(&sub, "user-1", "pro_credits")
 		require.NoError(t, err)
 		return got
 	}
@@ -171,7 +171,33 @@ func TestSubscriptionFromPaddle(t *testing.T) {
 	})
 
 	t.Run("a subscription without items fails", func(t *testing.T) {
-		_, err := SubscriptionFromPaddle(&paddle.Subscription{ID: "sub_1"}, "user-1")
+		_, err := SubscriptionFromPaddle(&paddle.Subscription{ID: "sub_1"}, "user-1", "pro_credits")
+		assert.Error(t, err)
+	})
+
+	t.Run("extra credits are counted next to the plan, in any order", func(t *testing.T) {
+		sub := paddle.Subscription{
+			ID:        "sub_1",
+			CreatedAt: "2026-11-01T10:00:00Z",
+			UpdatedAt: "2026-11-02T10:00:00Z",
+			Items: []paddle.SubscriptionItem{
+				{Quantity: 3, Price: paddle.Price{ID: "pri_credits", ProductID: "pro_credits"}, Product: paddle.Product{Name: "Extra credits"}},
+				{Quantity: 1, Price: paddle.Price{ID: "pri_monthly", ProductID: "pro_1"}, Product: paddle.Product{Name: "Ultimate"}},
+			},
+		}
+		got, err := SubscriptionFromPaddle(&sub, "user-1", "pro_credits")
+		require.NoError(t, err)
+		assert.Equal(t, "Ultimate", got.DisplayName)
+		assert.Equal(t, null.StringFrom("pri_monthly"), got.PaddlePriceID)
+		assert.Equal(t, 3, got.CreditAddonQuantity)
+	})
+
+	t.Run("a subscription with only extra credits fails", func(t *testing.T) {
+		sub := paddle.Subscription{
+			ID:    "sub_1",
+			Items: []paddle.SubscriptionItem{{Quantity: 1, Price: paddle.Price{ID: "pri_credits", ProductID: "pro_credits"}}},
+		}
+		_, err := SubscriptionFromPaddle(&sub, "user-1", "pro_credits")
 		assert.Error(t, err)
 	})
 }

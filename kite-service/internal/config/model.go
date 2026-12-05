@@ -281,13 +281,14 @@ type PrescreenConfig struct {
 }
 
 type BillingConfig struct {
-	LemonSqueezyAPIKey        string              `toml:"lemonsqueezy_api_key"`
-	LemonSqueezySigningSecret string              `toml:"lemonsqueezy_signing_secret"`
-	LemonSqueezyStoreID       string              `toml:"lemonsqueezy_store_id"`
-	TestMode                  bool                `toml:"test_mode"`
-	Paddle                    BillingPaddleConfig `toml:"paddle"`
-	Plans                     []BillingPlanConfig `toml:"plans"`
-	Sale                      BillingSaleConfig   `toml:"sale"`
+	LemonSqueezyAPIKey        string                   `toml:"lemonsqueezy_api_key"`
+	LemonSqueezySigningSecret string                   `toml:"lemonsqueezy_signing_secret"`
+	LemonSqueezyStoreID       string                   `toml:"lemonsqueezy_store_id"`
+	TestMode                  bool                     `toml:"test_mode"`
+	Paddle                    BillingPaddleConfig      `toml:"paddle"`
+	Plans                     []BillingPlanConfig      `toml:"plans"`
+	Sale                      BillingSaleConfig        `toml:"sale"`
+	CreditAddon               BillingCreditAddonConfig `toml:"credit_addon"`
 
 	// CheckoutProvider is where new subscriptions are bought, lemonsqueezy
 	// or paddle. Existing ones stay with theirs.
@@ -306,6 +307,26 @@ type BillingPaddleConfig struct {
 	// Sandbox uses the sandbox environment, whose API keys don't work in the
 	// live one.
 	Sandbox bool `toml:"sandbox"`
+}
+
+// BillingCreditAddonConfig sells extra credits on top of a plan, as a second
+// item of its Paddle subscription. Each unit adds Credits every month. Without
+// a Paddle price, none are sold.
+type BillingCreditAddonConfig struct {
+	Credits     int     `toml:"credits" validate:"required_with=PaddlePriceID"`
+	Price       float32 `toml:"price" validate:"required_with=PaddlePriceID"`
+	YearlyPrice float32 `toml:"yearly_price"`
+	// PlanIDs are the plans it's sold with.
+	PlanIDs []string `toml:"plan_ids"`
+	// MaxQuantity is the most units a subscription can have.
+	MaxQuantity int `toml:"max_quantity" validate:"required_with=PaddlePriceID"`
+
+	// The Paddle product of the add-on and its monthly and yearly prices. A
+	// subscription's items all bill at the same interval, so yearly plans can
+	// only have it with a yearly price.
+	PaddleProductID     string `toml:"paddle_product_id" validate:"required_with=PaddlePriceID"`
+	PaddlePriceID       string `toml:"paddle_price_id"`
+	PaddleYearlyPriceID string `toml:"paddle_yearly_price_id"`
 }
 
 // BillingSaleConfig is a discount on the first payment of yearly plans, with

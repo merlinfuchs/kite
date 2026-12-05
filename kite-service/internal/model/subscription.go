@@ -29,6 +29,9 @@ type Subscription struct {
 	PaddleCustomerID           null.String
 	PaddleProductID            null.String
 	PaddlePriceID              null.String
+	// CreditAddonQuantity is how many units of the credit add-on the
+	// subscription pays for, next to its plan.
+	CreditAddonQuantity int
 }
 
 // ProviderID is the ID of the subscription at its provider, empty if it isn't

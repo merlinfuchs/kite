@@ -96,6 +96,8 @@ type Subscription struct {
 	// Movable is whether the subscription can move from Lemon Squeezy to
 	// Paddle now, keeping its plan and billing date.
 	Movable bool `json:"movable"`
+	// CreditAddonQuantity is how many units of extra credits it pays for.
+	CreditAddonQuantity int `json:"credit_addon_quantity"`
 }
 
 type SubscriptionMoveResponse = BillingCheckoutResponse
@@ -151,6 +153,7 @@ func SubscriptionToWire(subscription *model.Subscription, userID string, plan *m
 		Interval:                   interval,
 		Active:                     subscription.IsActive(),
 		Manageable:                 subscription.UserID == userID && subscription.ProviderID() != "",
+		CreditAddonQuantity:        subscription.CreditAddonQuantity,
 	}
 }
 
@@ -212,4 +215,41 @@ type BillingSale struct {
 // BillingSaleGetResponse has the sale that runs now, if there is one.
 type BillingSaleGetResponse struct {
 	Sale *BillingSale `json:"sale"`
+}
+
+// BillingCreditAddon is extra credits sold on top of the plans in PlanIDs,
+// which is empty if none are sold. Each unit adds Credits every month.
+type BillingCreditAddon struct {
+	Credits     int      `json:"credits"`
+	Price       float32  `json:"price"`
+	YearlyPrice float32  `json:"yearly_price"`
+	MaxQuantity int      `json:"max_quantity"`
+	PlanIDs     []string `json:"plan_ids"`
+}
+
+type BillingCreditAddonGetResponse = BillingCreditAddon
+
+type SubscriptionCreditAddonUpdateRequest struct {
+	Quantity int `json:"quantity"`
+}
+
+func (req SubscriptionCreditAddonUpdateRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.Quantity, validation.Min(0)),
+	)
+}
+
+type SubscriptionCreditAddonUpdateResponse = Subscription
+
+type SubscriptionCreditAddonPreviewRequest = SubscriptionCreditAddonUpdateRequest
+
+// SubscriptionCreditAddonPreviewResponse is what a change of extra credits
+// costs right away. Action is "charge", "credit" toward future payments, or
+// "none". RecurringAmount is what the subscription costs each period after.
+// Amounts are in the smallest unit of the customer's currency, like cents.
+type SubscriptionCreditAddonPreviewResponse struct {
+	Action          string `json:"action"`
+	Amount          string `json:"amount"`
+	RecurringAmount string `json:"recurring_amount"`
+	CurrencyCode    string `json:"currency_code"`
 }

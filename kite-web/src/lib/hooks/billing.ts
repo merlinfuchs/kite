@@ -5,6 +5,8 @@ import {
   Paddle,
 } from "@paddle/paddle-js";
 import {
+  useAppSubscriptionCreditAddonPreviewMutation,
+  useAppSubscriptionCreditAddonUpdateMutation,
   useAppSubscriptionManageMutation,
   useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
@@ -222,6 +224,56 @@ export function useSubscriptionPlanSwitch(subscriptionId: string | undefined) {
     },
     [planUpdateMutation, subscriptionId]
   );
+}
+
+// useSubscriptionCreditAddon changes the extra credits of a subscription, and
+// previews what a change costs right away.
+export function useSubscriptionCreditAddon(subscriptionId: string) {
+  const appId = useAppId();
+  const updateMutation = useAppSubscriptionCreditAddonUpdateMutation(
+    appId,
+    subscriptionId
+  );
+  const previewMutation = useAppSubscriptionCreditAddonPreviewMutation(
+    appId,
+    subscriptionId
+  );
+
+  const update = useCallback(
+    (quantity: number, onDone?: () => void) => {
+      updateMutation.mutate(
+        { quantity },
+        {
+          onSuccess(res) {
+            if (res.success) {
+              track("credit_addon_changed", { quantity });
+              toast.success("Your extra credits have been updated.");
+              onDone?.();
+            } else {
+              toast.error(
+                `Failed to change extra credits: ${res.error.message} ${res.error.code}`
+              );
+            }
+          },
+        }
+      );
+    },
+    [updateMutation]
+  );
+
+  const { mutate: previewMutate } = previewMutation;
+  const preview = useCallback(
+    (quantity: number) => previewMutate({ quantity }),
+    [previewMutate]
+  );
+
+  return {
+    update,
+    updating: updateMutation.isPending,
+    preview,
+    previewing: previewMutation.isPending,
+    previewResult: previewMutation.data,
+  };
 }
 
 export function useSubscriptionCustomerPortal(subscriptionId: string) {
