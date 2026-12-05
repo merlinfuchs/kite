@@ -18,12 +18,15 @@ type CreditAddon struct {
 
 // SoldWith is whether subscriptions to the plan can have the add-on.
 func (a CreditAddon) SoldWith(plan *Plan) bool {
-	return plan != nil && a.PaddlePriceID != "" && a.Credits > 0 && slices.Contains(a.PlanIDs, plan.ID)
+	return plan != nil && a.PaddlePriceID != "" && slices.Contains(a.PlanIDs, plan.ID)
 }
 
-// PriceID is the Paddle price of the add-on for a subscription paid monthly
-// or yearly, empty if it isn't sold that way.
-func (a CreditAddon) PriceID(yearly bool) string {
+// PriceID is the Paddle price of the add-on for a subscription to the plan,
+// paid monthly or yearly, empty if it isn't sold that way.
+func (a CreditAddon) PriceID(plan *Plan, yearly bool) string {
+	if !a.SoldWith(plan) {
+		return ""
+	}
 	if yearly {
 		return a.PaddleYearlyPriceID
 	}

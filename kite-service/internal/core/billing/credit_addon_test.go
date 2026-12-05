@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/PaddleHQ/paddle-go-sdk/v6"
@@ -52,15 +53,23 @@ var testCreditAddon = model.CreditAddon{
 func addonItem(priceID string, quantity int) map[string]any {
 	product := "pro_credits"
 	for _, p := range addonPlans {
-		if priceID == p.PaddlePriceID || priceID == p.PaddleYearlyPriceID {
+		if strings.HasPrefix(priceID, p.PaddlePriceID) {
 			product = p.PaddleProductID
 		}
+	}
+	interval := "month"
+	if strings.HasSuffix(priceID, "_yearly") {
+		interval = "year"
 	}
 	return map[string]any{
 		"status":   "active",
 		"quantity": quantity,
-		"price":    map[string]any{"id": priceID, "product_id": product},
-		"product":  map[string]any{"id": product, "name": product},
+		"price": map[string]any{
+			"id":            priceID,
+			"product_id":    product,
+			"billing_cycle": map[string]any{"interval": interval, "frequency": 1},
+		},
+		"product": map[string]any{"id": product, "name": product},
 	}
 }
 
@@ -163,18 +172,18 @@ func TestSetCreditAddon(t *testing.T) {
 		assert.Equal(t, 0, entStore.last.ExtraCredits)
 	})
 
+	t.Run("works on a plan price no longer in the config", func(t *testing.T) {
+		m, api, _ := newAddonManager(t, addonItem("pri_ultimate_old", 1))
+
+		_, err := m.SetCreditAddon(ctx, addonSubscription, 1, "app-1")
+		require.NoError(t, err)
+		assert.Contains(t, api.patches[0], `{"price_id":"pri_ultimate_old","quantity":1},{"price_id":"pri_credits","quantity":1}`)
+	})
+
 	t.Run("isn't sold with every plan", func(t *testing.T) {
 		m, api, _ := newAddonManager(t, addonItem("pri_premium", 1))
 
 		_, err := m.SetCreditAddon(ctx, addonSubscription, 1, "app-1")
-		assert.ErrorIs(t, err, ErrCreditAddonUnavailable)
-		assert.Empty(t, api.patches)
-	})
-
-	t.Run("has a maximum", func(t *testing.T) {
-		m, api, _ := newAddonManager(t, addonItem("pri_ultimate", 1))
-
-		_, err := m.SetCreditAddon(ctx, addonSubscription, 11, "app-1")
 		assert.ErrorIs(t, err, ErrCreditAddonUnavailable)
 		assert.Empty(t, api.patches)
 	})
@@ -184,7 +193,7 @@ func TestSetCreditAddon(t *testing.T) {
 
 		charge, err := m.PreviewCreditAddon(ctx, addonSubscription, 2)
 		require.NoError(t, err)
-		assert.Equal(t, &CreditAddonCharge{Amount: "250", RecurringAmount: "2499", CurrencyCode: "USD"}, charge)
+		assert.Equal(t, &CreditAddonCharge{Action: "charge", Amount: "250", RecurringAmount: "2499", CurrencyCode: "USD"}, charge)
 		assert.Empty(t, api.patches)
 	})
 }

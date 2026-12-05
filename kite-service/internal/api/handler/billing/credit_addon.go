@@ -17,10 +17,8 @@ func (h *BillingHandler) HandleBillingCreditAddonGet(c *handler.Context) (*wire.
 	addon := h.planManager.CreditAddon()
 
 	planIDs := []string{}
-	for _, plan := range h.planManager.Plans() {
-		if addon.SoldWith(&plan) {
-			planIDs = append(planIDs, plan.ID)
-		}
+	for _, plan := range h.planManager.CreditAddonPlans() {
+		planIDs = append(planIDs, plan.ID)
 	}
 
 	res := wire.BillingCreditAddon{
@@ -50,15 +48,8 @@ func (h *BillingHandler) HandleSubscriptionCreditAddonPreview(
 		return nil, h.creditAddonError(subscription, err)
 	}
 
-	action := "charge"
-	switch {
-	case charge.Amount == "0":
-		action = "none"
-	case charge.Credit:
-		action = "credit"
-	}
 	return &wire.SubscriptionCreditAddonPreviewResponse{
-		Action:          action,
+		Action:          charge.Action,
 		Amount:          charge.Amount,
 		RecurringAmount: charge.RecurringAmount,
 		CurrencyCode:    charge.CurrencyCode,
@@ -101,7 +92,7 @@ func (h *BillingHandler) creditAddonSubscription(c *handler.Context, quantity in
 	if subscription.Source != model.SubscriptionSourcePaddle {
 		return nil, handler.ErrBadRequest(
 			"unmovable_credit_addon",
-			"Move your subscription to Paddle first. Then you can add extra credits.",
+			"Click Move to Paddle on the Plans page first. Then you can add extra credits.",
 		)
 	}
 
@@ -112,6 +103,7 @@ func (h *BillingHandler) creditAddonSubscription(c *handler.Context, quantity in
 		)
 	}
 
+	// Checked again against the plan in Paddle, which this can lag behind.
 	addon := h.planManager.CreditAddon()
 	if !addon.SoldWith(h.planManager.PlanBySubscription(subscription)) {
 		return nil, h.creditAddonUnavailable()
@@ -146,12 +138,9 @@ func (h *BillingHandler) creditAddonError(subscription *model.Subscription, err 
 // creditAddonUnavailable names the plans with extra credits, like "Extra
 // credits are only available on Kite Ultimate."
 func (h *BillingHandler) creditAddonUnavailable() error {
-	addon := h.planManager.CreditAddon()
 	var titles []string
-	for _, plan := range h.planManager.Plans() {
-		if addon.SoldWith(&plan) {
-			titles = append(titles, "Kite "+plan.Title)
-		}
+	for _, plan := range h.planManager.CreditAddonPlans() {
+		titles = append(titles, "Kite "+plan.Title)
 	}
 
 	message := "Extra credits aren't available."

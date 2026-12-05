@@ -46,7 +46,7 @@ If your app needs more than the 1,000,000 credits of Kite Ultimate, you can add 
 
 Choose how many under `Extra credits` and click `Add extra credits`. Before you confirm, you see what you pay now for the rest of the billing period. The credits apply right away and renew with your plan. To go back to fewer, click `Change extra credits`. You get the difference as credit toward your next payments, and your app has fewer credits right away.
 
-Extra credits need a subscription billed by Paddle, so move a Lemon Squeezy subscription first. If you switch to a plan without extra credits, yours end with your current plan.
+If your subscription is still with Lemon Squeezy, click `Move to Paddle` first. If you switch to a plan without extra credits, yours end with your current plan.
 
 ## When a plan ends {#when-premium-ends}
 

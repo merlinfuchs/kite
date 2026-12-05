@@ -261,7 +261,7 @@ export function useSubscriptionCreditAddon(subscriptionId: string) {
     [updateMutation]
   );
 
-  const { mutate: previewMutate, reset: previewReset } = previewMutation;
+  const { mutate: previewMutate } = previewMutation;
   const preview = useCallback(
     (quantity: number) => previewMutate({ quantity }),
     [previewMutate]
@@ -271,7 +271,6 @@ export function useSubscriptionCreditAddon(subscriptionId: string) {
     update,
     updating: updateMutation.isPending,
     preview,
-    resetPreview: previewReset,
     previewing: previewMutation.isPending,
     previewResult: previewMutation.data,
   };

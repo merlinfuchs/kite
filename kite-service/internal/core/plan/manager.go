@@ -55,6 +55,17 @@ func (m *PlanManager) CreditAddon() model.CreditAddon {
 	return m.config.CreditAddon
 }
 
+// CreditAddonPlans are the plans the credit add-on is sold with.
+func (m *PlanManager) CreditAddonPlans() []model.Plan {
+	var plans []model.Plan
+	for _, plan := range m.plans {
+		if m.config.CreditAddon.SoldWith(&plan) {
+			plans = append(plans, plan)
+		}
+	}
+	return plans
+}
+
 // CreditAddonFromConfig converts the configured credit add-on into a model,
 // shared like PlansFromConfig.
 func CreditAddonFromConfig(configured config.BillingCreditAddonConfig) model.CreditAddon {
@@ -86,6 +97,15 @@ func (m *PlanManager) PlanByLemonSqueezyProductID(productID string) *model.Plan 
 
 func (m *PlanManager) PlanByPaddleProductID(productID string) *model.Plan {
 	return m.planBy(func(p model.Plan) string { return p.PaddleProductID }, productID)
+}
+
+// PlanByPaddlePriceID finds the plan sold by the Paddle price and whether
+// that's its yearly price, nil if no plan is.
+func (m *PlanManager) PlanByPaddlePriceID(priceID string) (*model.Plan, bool) {
+	if plan := m.planBy(func(p model.Plan) string { return p.PaddlePriceID }, priceID); plan != nil {
+		return plan, false
+	}
+	return m.planBy(func(p model.Plan) string { return p.PaddleYearlyPriceID }, priceID), true
 }
 
 // PlanBySubscription finds the plan of the subscription's product, nil if

@@ -87,12 +87,8 @@ func (m *SubscriptionManager) changePaddlePlan(
 
 	// The extra credits stay if the new plan has them at its interval.
 	// Otherwise they end with the old plan, prorated the same way.
-	addon := m.planManager.CreditAddon()
-	items := paddleItems{planPriceID: priceID}
-	if plan, yearly := m.planByPaddlePrice(priceID); addon.SoldWith(plan) {
-		items.addonPriceID = addon.PriceID(yearly)
-		items.addonQuantity = creditAddonQuantity(current, addon.PaddleProductID)
-	}
+	quantity := creditAddonQuantity(current, m.planManager.CreditAddon().PaddleProductID)
+	items := m.paddleItems(priceID, quantity)
 
 	res, err := m.setPaddleItems(ctx, subscription.PaddleSubscriptionID.String, items, paddle.ProrationBillingModeProratedImmediately)
 	if err != nil {
@@ -108,27 +104,24 @@ func (m *SubscriptionManager) changePaddlePlan(
 	return m.Sync(ctx, sub, appID)
 }
 
-// planByPaddlePrice is the plan sold by the Paddle price and whether that's
-// yearly, nil if no plan is.
-func (m *SubscriptionManager) planByPaddlePrice(priceID string) (*model.Plan, bool) {
-	plans := m.planManager.Plans()
-	for i, plan := range plans {
-		switch priceID {
-		case plan.PaddlePriceID:
-			return &plans[i], false
-		case plan.PaddleYearlyPriceID:
-			return &plans[i], true
-		}
-	}
-	return nil, false
-}
-
 // paddleItems are the items of a subscription: its plan and any units of the
 // credit add-on.
 type paddleItems struct {
 	planPriceID   string
 	addonPriceID  string
 	addonQuantity int
+}
+
+// paddleItems are the items of a subscription to the plan of the Paddle
+// price with quantity units of extra credits. They have no add-on price if
+// the plan doesn't sell them at its interval.
+func (m *SubscriptionManager) paddleItems(planPriceID string, quantity int) paddleItems {
+	plan, yearly := m.planManager.PlanByPaddlePriceID(planPriceID)
+	return paddleItems{
+		planPriceID:   planPriceID,
+		addonPriceID:  m.planManager.CreditAddon().PriceID(plan, yearly),
+		addonQuantity: quantity,
+	}
 }
 
 func (i paddleItems) catalog() []*paddle.SubscriptionUpdateItemFromCatalog {

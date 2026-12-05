@@ -73,11 +73,13 @@ export default function AppPricingList() {
   const checkout = useCheckout();
   const switchPlan = useSubscriptionPlanSwitch(switchableSubscription?.id);
 
-  // Extra credits only stay on a switch to a plan that has them.
+  // Extra credits only stay on a switch to a plan that has them at the
+  // interval.
   const creditAddon = useBillingCreditAddon();
   const losesExtraCredits = (planId: string) =>
     !!switchableSubscription?.credit_addon_quantity &&
-    !creditAddon?.plan_ids.includes(planId);
+    (!creditAddon?.plan_ids.includes(planId) ||
+      (interval === "yearly" && !creditAddon.yearly_price));
 
   return (
     <div>
@@ -203,7 +205,7 @@ function PricingButton({
         "Your subscription changes to this plan straight away. " +
         "Our payment provider charges or credits you the prorated difference for the rest of the current billing period." +
         (losesExtraCredits
-          ? ` Kite ${pricing.title} can't have extra credits, so yours end with your current plan.`
+          ? " Your extra credits end with your current plan, since the new one doesn't have them."
           : "")
       }
       onConfirm={onSwitch}

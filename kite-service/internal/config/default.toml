@@ -81,7 +81,8 @@ checkout_provider = "lemonsqueezy"
 # ends_at = 2026-12-01T00:00:00+01:00
 
 # Extra credits subscribers of the plans can add each month, sold as a second
-# item of their Paddle subscription.
+# item of their Paddle subscription. Removing plans only stops new sales.
+# Keep paddle_product_id while subscriptions still have the item.
 # [billing.credit_addon]
 # credits = 1000000
 # price = 5

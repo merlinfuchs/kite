@@ -164,7 +164,7 @@ export default function PricingPage({
     {
       question: "Can my bot have more than 1,000,000 credits?",
       answer:
-        "Yes. On Kite Ultimate, you can add 1,000,000 credits a month at a time for $5 each, up to 10,000,000 extra. Add them under Extra credits on the Plans page of your bot.",
+        "Yes. On Kite Ultimate, you can add extra credits 1,000,000 at a time, for $5 a month each, up to 10,000,000 extra a month. Add them on the Plans page in the dashboard, under Extra credits.",
     },
     {
       question: "Does Kite have AI features?",

@@ -13,23 +13,20 @@ import (
 // that can't have them, like one to a plan they aren't sold with.
 var ErrCreditAddonUnavailable = errors.New("the subscription can't have extra credits")
 
-// extraCredits are the credits the add-on of the subscription to plan adds
-// each month.
-func (m *SubscriptionManager) extraCredits(sub *model.Subscription, plan *model.Plan) int {
-	addon := m.planManager.CreditAddon()
-	if !addon.SoldWith(plan) {
-		return 0
-	}
-	return sub.CreditAddonQuantity * addon.Credits
+// extraCredits are the credits the add-on of the subscription adds each
+// month. They count as long as it pays for them, also once the plan stops
+// selling them, since a plan change drops the item.
+func (m *SubscriptionManager) extraCredits(sub *model.Subscription) int {
+	return sub.CreditAddonQuantity * m.planManager.CreditAddon().Credits
 }
 
-// CreditAddonCharge is what a change of extra credits costs right away: a
-// charge, or a credit toward future payments for fewer. RecurringAmount is
-// what the subscription costs each period after. Amounts are in the smallest
-// unit of the customer's currency, like cents, which can differ from the
-// prices in the config.
+// CreditAddonCharge is what a change of extra credits costs right away.
+// Action is "charge", "credit" toward future payments for fewer, or "none".
+// RecurringAmount is what the subscription costs each period after. Amounts
+// are in the smallest unit of the customer's currency, like cents, which can
+// differ from the prices in the config.
 type CreditAddonCharge struct {
-	Credit          bool
+	Action          string
 	Amount          string
 	RecurringAmount string
 	CurrencyCode    string
@@ -61,12 +58,13 @@ func (m *SubscriptionManager) PreviewCreditAddon(
 	}
 	recurring := res.RecurringTransactionDetails.Totals
 	charge := &CreditAddonCharge{
+		Action:          "none",
 		Amount:          "0",
 		RecurringAmount: recurring.GrandTotal,
 		CurrencyCode:    string(recurring.CurrencyCode),
 	}
-	if summary := res.UpdateSummary; summary != nil {
-		charge.Credit = summary.Result.Action == paddle.UpdateSummaryResultActionCredit
+	if summary := res.UpdateSummary; summary != nil && summary.Result.Amount != "0" {
+		charge.Action = string(summary.Result.Action)
 		charge.Amount = summary.Result.Amount
 	}
 	return charge, nil
@@ -102,40 +100,30 @@ func (m *SubscriptionManager) SetCreditAddon(
 	return m.Sync(ctx, sub, appID)
 }
 
-// creditAddonItems are the items of the subscription with quantity units of
-// extra credits, at the interval of its plan.
+// creditAddonItems are the items of the Paddle subscription with quantity
+// units of extra credits, at the interval of its plan. The caller checks the
+// quantity is in the range sold.
 func (m *SubscriptionManager) creditAddonItems(
 	ctx context.Context,
 	subscription *model.Subscription,
 	quantity int,
 ) (paddleItems, error) {
-	if subscription.Source != model.SubscriptionSourcePaddle {
-		return paddleItems{}, fmt.Errorf("%w: it isn't billed by Paddle", ErrCreditAddonUnavailable)
-	}
-
-	addon := m.planManager.CreditAddon()
-	if quantity < 0 || quantity > addon.MaxQuantity {
-		return paddleItems{}, fmt.Errorf("%w: %d units is more than the %d allowed", ErrCreditAddonUnavailable, quantity, addon.MaxQuantity)
-	}
-
 	current, err := m.getPaddleSubscription(ctx, subscription.PaddleSubscriptionID.String)
 	if err != nil {
 		return paddleItems{}, err
 	}
 
-	// The plan as Paddle has it now, which the stored one can lag behind.
-	item := paddlePlanItem(current, addon.PaddleProductID)
+	// The plan as Paddle has it now, which the stored one can lag behind. By
+	// product and billing cycle, so a price no longer in the config works too.
+	item := paddlePlanItem(current, m.planManager.CreditAddon().PaddleProductID)
 	if item == nil {
 		return paddleItems{}, fmt.Errorf("paddle subscription %s has no plan item", current.ID)
 	}
-	plan, yearly := m.planByPaddlePrice(item.Price.ID)
-	if !addon.SoldWith(plan) || addon.PriceID(yearly) == "" {
-		return paddleItems{}, fmt.Errorf("%w: its plan doesn't have them", ErrCreditAddonUnavailable)
+	plan := m.planManager.PlanByPaddleProductID(item.Price.ProductID)
+	yearly := item.Price.BillingCycle != nil && item.Price.BillingCycle.Interval == paddle.IntervalYear
+	addonPriceID := m.planManager.CreditAddon().PriceID(plan, yearly)
+	if addonPriceID == "" {
+		return paddleItems{}, ErrCreditAddonUnavailable
 	}
-
-	return paddleItems{
-		planPriceID:   item.Price.ID,
-		addonPriceID:  addon.PriceID(yearly),
-		addonQuantity: quantity,
-	}, nil
+	return paddleItems{planPriceID: item.Price.ID, addonPriceID: addonPriceID, addonQuantity: quantity}, nil
 }
