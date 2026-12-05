@@ -117,6 +117,16 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		})
 	}
 
+	// The OpenAI SDK works with OpenRouter's API, for web searches.
+	var openRouterClient *openai.Client
+	if cfg.OpenRouter.APIKey != "" {
+		client := openai.NewClient(
+			option.WithAPIKey(cfg.OpenRouter.APIKey),
+			option.WithBaseURL("https://openrouter.ai/api/v1/"),
+		)
+		openRouterClient = &client
+	}
+
 	cooldownProvider := provider.NewMemoryCooldownProvider()
 	go cooldownProvider.Run(ctx)
 
@@ -167,6 +177,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			HttpClient:           httpClient,
 			OpenaiClient:         &openaiClient,
 			OpenRouterAPIKey:     cfg.OpenRouter.APIKey,
+			OpenRouterClient:     openRouterClient,
 			TokenCrypt:           tokenCrypt,
 			CooldownProvider:     cooldownProvider,
 			Voice:                engine.NewVoiceManager(assetStore),
