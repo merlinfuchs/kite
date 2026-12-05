@@ -16,6 +16,19 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    date: "2026-12-05",
+    title: "Buy extra credits on Kite Ultimate",
+    description:
+      "On Kite Ultimate, you can add 1,000,000 credits a month at a time. Each costs $5 a month or $50 a year, up to 10,000,000 extra. Add them on the Plans page under Extra credits. If you still pay through Lemon Squeezy, move your subscription first.",
+  },
+  {
+    date: "2026-12-05",
+    title: "Search the Web knows today's date",
+    description:
+      "Search the Web now starts each search with today's date. A prompt like \"latest news\" finds news from that day. Prices didn't change.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_ai_web_search`,
+  },
+  {
     date: "2026-11-22",
     title: "Test your flows in the editor",
     description:
