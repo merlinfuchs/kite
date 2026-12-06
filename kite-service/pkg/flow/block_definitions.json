@@ -2024,10 +2024,7 @@
         "kind": "custom"
       },
       "fields": [],
-      "result": {
-        "thing": "",
-        "list": false
-      }
+      "result": null
     },
     {
       "type": "action_roblox_group_member_get",

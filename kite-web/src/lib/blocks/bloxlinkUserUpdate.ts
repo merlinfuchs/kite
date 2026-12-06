@@ -1,7 +1,8 @@
-import { z } from "zod";
 import { guildTargetSetting, userTargetSetting } from "./fields";
 import { BlockDefinition } from "./types";
 
+// Bloxlink applies the changes after it answers and doesn't say what changed,
+// so the block has no result.
 export const bloxlinkUserUpdate: BlockDefinition = {
   type: "action_bloxlink_user_update",
   id_prefix: "bloxlink",
@@ -14,20 +15,5 @@ export const bloxlinkUserUpdate: BlockDefinition = {
   credits: 1,
   strict_settings: true,
   fields: [userTargetSetting, guildTargetSetting],
-  result: {
-    schema: z.object({
-      added_roles: z
-        .array(z.string())
-        .describe("Names of the roles Bloxlink gave the member"),
-      removed_roles: z
-        .array(z.string())
-        .describe("Names of the roles Bloxlink took from the member"),
-      nickname: z
-        .string()
-        .describe(
-          "The member's new nickname, empty if Bloxlink didn't set one"
-        ),
-    }),
-  },
   run: { kind: "custom" },
 };

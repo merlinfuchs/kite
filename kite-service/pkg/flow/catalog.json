@@ -7107,11 +7107,6 @@
               }
             ],
             "description": "ID of the server. Defaults to the server the flow runs in."
-          },
-          "temporary_name": {
-            "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
-            "type": "string",
-            "maxLength": 32
           }
         },
         "required": [
@@ -7119,35 +7114,7 @@
         ],
         "additionalProperties": false
       },
-      "result_schema": {
-        "type": "object",
-        "properties": {
-          "added_roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Names of the roles Bloxlink gave the member"
-          },
-          "removed_roles": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Names of the roles Bloxlink took from the member"
-          },
-          "nickname": {
-            "type": "string",
-            "description": "The member's new nickname, empty if Bloxlink didn't set one"
-          }
-        },
-        "required": [
-          "added_roles",
-          "removed_roles",
-          "nickname"
-        ],
-        "additionalProperties": false
-      }
+      "result_schema": null
     },
     "action_roblox_group_member_get": {
       "title": "Get Roblox group member",

@@ -215,8 +215,9 @@ func executeActionBloxlinkMemberList(n *CompiledFlowNode, ctx *FlowContext) erro
 	return n.ExecuteChildren(ctx)
 }
 
-// executeActionBloxlinkUserUpdate updates a member's roles and nickname with
-// Bloxlink, like they ran /verify.
+// executeActionBloxlinkUserUpdate asks Bloxlink to update a member's roles and
+// nickname, like they ran /verify. Bloxlink applies the changes after it
+// answers and doesn't say what changed, so the block has no result.
 func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) error {
 	userID, err := evalSnowflake(ctx, n.Data.UserTarget, "user")
 	if err != nil {
@@ -227,13 +228,8 @@ func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) erro
 		return err
 	}
 
-	var res struct {
-		AddedRoles   []string `json:"addedRoles"`
-		RemovedRoles []string `json:"removedRoles"`
-		Nickname     *string  `json:"nickname"`
-	}
 	path := fmt.Sprintf("/v4/public/guilds/%s/update-user/%s", guildID, userID)
-	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil, &res)
+	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil, nil)
 	var integrationErr *integrationError
 	if errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound {
 		return fmt.Errorf("Bloxlink couldn't update the member, they may not be in the server: %w", err)
@@ -241,26 +237,7 @@ func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) erro
 	if err != nil {
 		return err
 	}
-
-	// Bloxlink leaves the nickname out when it didn't change it.
-	nickname := ""
-	if res.Nickname != nil {
-		nickname = *res.Nickname
-	}
-	ctx.StoreNodeResult(n, thing.NewObject(map[string]thing.Thing{
-		"added_roles":   bloxlinkRoleNames(res.AddedRoles),
-		"removed_roles": bloxlinkRoleNames(res.RemovedRoles),
-		"nickname":      thing.NewString(nickname),
-	}))
 	return n.ExecuteChildren(ctx)
-}
-
-func bloxlinkRoleNames(names []string) thing.Thing {
-	items := make([]thing.Thing, len(names))
-	for i, name := range names {
-		items[i] = thing.NewString(name)
-	}
-	return thing.NewArray(items)
 }
 
 // robloxGroupRole is a role of a Roblox group, as Open Cloud returns it.

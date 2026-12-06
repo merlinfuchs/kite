@@ -247,43 +247,34 @@ func TestBloxlinkMemberListErrors(t *testing.T) {
 	assert.Nil(t, httpProvider.req)
 }
 
-func executeBloxlinkUserUpdate(t *testing.T, data FlowNodeData, httpProvider *redirectCheckingHTTPProvider) (thing.Thing, error) {
-	c, err := executeIntegrationBlock(t, FlowNodeTypeActionBloxlinkUserUpdate, data, map[string]string{"bloxlink": "k3y"}, httpProvider)
-	return c.GetNodeResult("1"), err
+func executeBloxlinkUserUpdate(t *testing.T, data FlowNodeData, httpProvider *redirectCheckingHTTPProvider) error {
+	_, err := executeIntegrationBlock(t, FlowNodeTypeActionBloxlinkUserUpdate, data, map[string]string{"bloxlink": "k3y"}, httpProvider)
+	return err
 }
 
+// Bloxlink answers with null or nothing and applies the changes afterwards.
 func TestBloxlinkUserUpdate(t *testing.T) {
-	httpProvider := &redirectCheckingHTTPProvider{body: `{"addedRoles":["Recruit","Verified"],"removedRoles":["Unverified"],"nickname":"builderman"}`}
-	res, err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "{{ '123' }}", GuildTarget: "456"}, httpProvider)
-	require.NoError(t, err)
+	for _, body := range []string{"null", "", "{}"} {
+		httpProvider := &redirectCheckingHTTPProvider{body: body}
+		err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "{{ '123' }}", GuildTarget: "456"}, httpProvider)
+		require.NoError(t, err)
 
-	assert.Equal(t, "https://api.blox.link/v4/public/guilds/456/update-user/123", httpProvider.req.URL.String())
-	assert.Equal(t, http.MethodPost, httpProvider.req.Method)
-	assert.Equal(t, "k3y", httpProvider.req.Header.Get("Authorization"))
-	assert.Equal(t, []string{"Recruit", "Verified"}, thingStrings(res.Object()["added_roles"]))
-	assert.Equal(t, []string{"Unverified"}, thingStrings(res.Object()["removed_roles"]))
-	assert.Equal(t, "builderman", res.Object()["nickname"].String())
-}
-
-// Bloxlink leaves out what it didn't change.
-func TestBloxlinkUserUpdateNoChanges(t *testing.T) {
-	res, err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"}, &redirectCheckingHTTPProvider{body: `{}`})
-	require.NoError(t, err)
-	assert.Empty(t, res.Object()["added_roles"].Array())
-	assert.Empty(t, res.Object()["removed_roles"].Array())
-	assert.Equal(t, "", res.Object()["nickname"].String())
+		assert.Equal(t, "https://api.blox.link/v4/public/guilds/456/update-user/123", httpProvider.req.URL.String())
+		assert.Equal(t, http.MethodPost, httpProvider.req.Method)
+		assert.Equal(t, "k3y", httpProvider.req.Header.Get("Authorization"))
+	}
 }
 
 func TestBloxlinkUserUpdateErrors(t *testing.T) {
-	_, err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"},
+	err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"},
 		&redirectCheckingHTTPProvider{status: 404, body: `{"error":"User not found"}`})
 	assert.ErrorContains(t, err, "may not be in the server")
 
-	_, err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "abc", GuildTarget: "456"}, &redirectCheckingHTTPProvider{})
+	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "abc", GuildTarget: "456"}, &redirectCheckingHTTPProvider{})
 	assert.ErrorContains(t, err, "user must be an ID")
 
 	httpProvider := &redirectCheckingHTTPProvider{}
-	_, err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123"}, httpProvider)
+	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123"}, httpProvider)
 	assert.ErrorContains(t, err, "needs a server")
 	assert.Nil(t, httpProvider.req)
 }
