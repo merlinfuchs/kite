@@ -33,9 +33,7 @@ export default function AppCreditPack({
   return (
     <Card className="mt-8">
       <CardHeader>
-        <CardTitle className="text-xl mb-1">
-          Monthly credits
-        </CardTitle>
+        <CardTitle className="text-xl mb-1">Monthly credits</CardTitle>
         <CardDescription>
           {activeSubscription
             ? "This app has an active monthly credit subscription. It renews each month until canceled."
@@ -87,10 +85,7 @@ export default function AppCreditPack({
             </div>
           </CardContent>
           <CardFooter>
-            <Button
-              disabled={isPending}
-              onClick={() => buy(quantity)}
-            >
+            <Button disabled={isPending} onClick={() => buy(quantity)}>
               {isPending
                 ? "Opening checkout..."
                 : `Subscribe to ${formatNumber(totalCredits)} monthly credits`}
