@@ -781,6 +781,14 @@ export interface FlowEdge {
 }
 
 //////////
+// source: event_filter.go
+
+/**
+ * MaxEventFilterValues is how many values one event filter can compare with.
+ */
+export const MaxEventFilterValues = 25;
+
+//////////
 // source: hash.go
 
 

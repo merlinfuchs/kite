@@ -1,4 +1,5 @@
 import generated from "./eventFilterTargets.gen.json";
+import { MaxEventFilterValues } from "../types/flow.gen";
 
 // What event filters can check for each event type, generated from
 // eventFilterTargets in the service with `go test ./pkg/flow -update`. A target
@@ -10,8 +11,8 @@ export const eventFilterTargets: Record<string, string[]> = generated.events;
 export const booleanEventFilterTargets: string[] = generated.boolean;
 
 // How many values one event filter can compare with, its value and its more
-// values together. Has to match MaxEventFilterValues in the service.
-export const maxEventFilterValues = 25;
+// values together, from MaxEventFilterValues in the service.
+export const maxEventFilterValues = MaxEventFilterValues;
 
 const eventFilterModes: Record<string, string[]> = generated.modes;
 
