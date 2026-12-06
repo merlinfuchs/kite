@@ -25,6 +25,7 @@ import {
   AuthLogoutResponse,
   BillingCheckoutRequest,
   BillingCheckoutResponse,
+  CreditPackCheckoutRequest,
   CommandCreateRequest,
   CommandCreateResponse,
   CommandDeleteResponse,
@@ -1792,6 +1793,22 @@ export function useCheckoutCreateMutation(appId: string) {
         }
       );
     },
+  });
+}
+
+export function useCreditPackCheckoutMutation(appId: string) {
+  return useMutation({
+    mutationFn: (req: CreditPackCheckoutRequest) =>
+      apiRequest<BillingCheckoutResponse>(
+        `/v1/apps/${appId}/billing/credit-pack/checkout`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
   });
 }
 

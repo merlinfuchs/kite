@@ -54,22 +54,25 @@ func (cfg *Config) Validate() error {
 // ended needs a Paddle discount, or the site would show a discount checkout
 // doesn't give.
 func (c BillingConfig) validate(now time.Time) error {
-	if c.CheckoutProvider != "paddle" {
-		return nil
-	}
-
 	var errs []error
-	if c.Paddle.APIKey == "" || c.Paddle.ClientToken == "" || c.Paddle.WebhookSecret == "" {
-		errs = append(errs, errors.New("billing.paddle needs api_key, client_token and webhook_secret while checkouts go to Paddle"))
-	}
-	for _, plan := range c.Plans {
-		if (plan.LemonSqueezyVariantID != "" && plan.PaddlePriceID == "") ||
-			(plan.LemonSqueezyYearlyVariantID != "" && plan.PaddleYearlyPriceID == "") {
-			errs = append(errs, fmt.Errorf("billing plan %s needs the Paddle prices of its Lemon Squeezy variants while checkouts go to Paddle", plan.ID))
+	if c.CheckoutProvider == "paddle" {
+		if c.Paddle.APIKey == "" || c.Paddle.ClientToken == "" || c.Paddle.WebhookSecret == "" {
+			errs = append(errs, errors.New("billing.paddle needs api_key, client_token and webhook_secret while checkouts go to Paddle"))
+		}
+		for _, plan := range c.Plans {
+			if (plan.LemonSqueezyVariantID != "" && plan.PaddlePriceID == "") ||
+				(plan.LemonSqueezyYearlyVariantID != "" && plan.PaddleYearlyPriceID == "") {
+				errs = append(errs, fmt.Errorf("billing plan %s needs the Paddle prices of its Lemon Squeezy variants while checkouts go to Paddle", plan.ID))
+			}
+		}
+		if c.Sale.Code != "" && now.Before(c.Sale.EndsAt) && c.Sale.PaddleDiscountID == "" {
+			errs = append(errs, errors.New("billing.sale.paddle_discount_id is required while checkouts go to Paddle"))
 		}
 	}
-	if c.Sale.Code != "" && now.Before(c.Sale.EndsAt) && c.Sale.PaddleDiscountID == "" {
-		errs = append(errs, errors.New("billing.sale.paddle_discount_id is required while checkouts go to Paddle"))
+
+	if c.CreditPack.PaddlePriceID != "" &&
+		(c.Paddle.APIKey == "" || c.Paddle.ClientToken == "" || c.Paddle.WebhookSecret == "") {
+		errs = append(errs, errors.New("billing.paddle needs api_key, client_token and webhook_secret while monthly credit subscriptions are enabled"))
 	}
 	return errors.Join(errs...)
 }
@@ -290,6 +293,7 @@ type BillingConfig struct {
 	Plans                     []BillingPlanConfig      `toml:"plans"`
 	Sale                      BillingSaleConfig        `toml:"sale"`
 	CreditAddon               BillingCreditAddonConfig `toml:"credit_addon"`
+	CreditPack                BillingCreditPackConfig  `toml:"credit_pack"`
 
 	// CheckoutProvider is where new subscriptions are bought, lemonsqueezy
 	// or paddle. Existing ones stay with theirs.
@@ -328,6 +332,17 @@ type BillingCreditAddonConfig struct {
 	PaddleProductID     string `toml:"paddle_product_id" validate:"required_with=PaddlePriceID"`
 	PaddlePriceID       string `toml:"paddle_price_id"`
 	PaddleYearlyPriceID string `toml:"paddle_yearly_price_id"`
+}
+
+// BillingCreditPackConfig sells extra credits as a monthly Paddle subscription
+// that's separate from the app's plan.
+type BillingCreditPackConfig struct {
+	Credits     int     `toml:"credits" validate:"required_with=PaddlePriceID,min=1"`
+	Price       float32 `toml:"price" validate:"required_with=PaddlePriceID,gt=0"`
+	MaxQuantity int     `toml:"max_quantity" validate:"required_with=PaddlePriceID,min=1"`
+
+	PaddleProductID string `toml:"paddle_product_id" validate:"required_with=PaddlePriceID"`
+	PaddlePriceID   string `toml:"paddle_price_id"`
 }
 
 // BillingSaleConfig is a discount on the first payment of yearly plans, with

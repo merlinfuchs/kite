@@ -84,14 +84,24 @@ checkout_provider = "lemonsqueezy"
 # item of their Paddle subscription. Removing plans only stops new sales.
 # Keep paddle_product_id while subscriptions still have the item.
 # [billing.credit_addon]
-# credits = 1000000
-# price = 5
-# yearly_price = 50
-# plan_ids = ["ultimate"]
-# max_quantity = 10
+# credits = 100000
+# price = 0.50
+# yearly_price = 5
+# plan_ids = ["plus", "premium", "ultimate"]
+# max_quantity = 100
 # paddle_product_id = "pro_..."
 # paddle_price_id = "pri_..."
 # paddle_yearly_price_id = "pri_..."
+
+# Monthly credits for any app, billed by a separate recurring subscription.
+# Set the product and monthly recurring price IDs after creating the product
+# in Paddle. Keep the product ID configured while subscriptions still exist.
+# [billing.credit_pack]
+# credits = 100000
+# price = 0.50
+# max_quantity = 100
+# paddle_product_id = "pro_..."
+# paddle_price_id = "pri_..."
 
 [[billing.plans]]
 id = "basic"

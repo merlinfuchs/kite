@@ -5,6 +5,8 @@ import env from "@/lib/env/client";
 import AppSubscriptionList from "@/components/app/AppSubscriptionList";
 import AppPricingList from "@/components/app/AppPricingList";
 import AppCreditAddon from "@/components/app/AppCreditAddon";
+import AppCreditPack from "@/components/app/AppCreditPack";
+import { useAppSubscriptions } from "@/lib/hooks/api";
 
 const breadcrumbs = [
   {
@@ -13,6 +15,10 @@ const breadcrumbs = [
 ];
 
 export default function AppPremiumPage() {
+  const creditSubscription = useAppSubscriptions()?.find(
+    (subscription) => subscription?.credit_pack && subscription.active
+  );
+
   return (
     <AppLayout title="Plans" breadcrumbs={breadcrumbs}>
       <div>
@@ -33,6 +39,7 @@ export default function AppPremiumPage() {
       <AppPricingList />
 
       <AppCreditAddon />
+      <AppCreditPack subscription={creditSubscription} />
 
       <AppSubscriptionList />
     </AppLayout>

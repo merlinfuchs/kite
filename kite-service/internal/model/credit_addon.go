@@ -16,6 +16,15 @@ type CreditAddon struct {
 	PaddleYearlyPriceID string
 }
 
+// CreditPack is a monthly subscription for extra credits.
+type CreditPack struct {
+	Credits         int
+	Price           float32
+	MaxQuantity     int
+	PaddleProductID string
+	PaddlePriceID   string
+}
+
 // SoldWith is whether subscriptions to the plan can have the add-on.
 func (a CreditAddon) SoldWith(plan *Plan) bool {
 	return plan != nil && a.PaddlePriceID != "" && slices.Contains(a.PlanIDs, plan.ID)

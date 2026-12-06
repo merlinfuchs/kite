@@ -15,6 +15,7 @@ import {
   useBillingPlansQuery,
   useBillingSaleQuery,
   useBillingCreditAddonQuery,
+  useBillingCreditPackQuery,
   useCommandQuery,
   useCommandsQuery,
   useEventListenerQuery,
@@ -446,6 +447,10 @@ export function useBillingSale() {
 // useBillingCreditAddon is the extra credits sold on top of plans.
 export function useBillingCreditAddon() {
   return useResponseData(useBillingCreditAddonQuery());
+}
+
+export function useBillingCreditPack() {
+  return useResponseData(useBillingCreditPackQuery());
 }
 
 export function useFlowAIUsage(

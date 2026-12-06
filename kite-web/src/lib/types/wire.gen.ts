@@ -476,6 +476,10 @@ export interface Subscription {
    * CreditAddonQuantity is how many units of extra credits it pays for.
    */
   credit_addon_quantity: number /* int */;
+  /**
+   * CreditPack marks a standalone monthly credit subscription.
+   */
+  credit_pack: boolean;
 }
 export type SubscriptionMoveResponse = BillingCheckoutResponse;
 /**
@@ -550,6 +554,19 @@ export interface BillingCreditAddon {
   plan_ids: string[];
 }
 export type BillingCreditAddonGetResponse = BillingCreditAddon;
+/**
+ * BillingCreditPack is a monthly credit subscription, available when Enabled.
+ */
+export interface BillingCreditPack {
+  enabled: boolean;
+  credits: number /* int */;
+  price: number /* float32 */;
+  max_quantity: number /* int */;
+}
+export type BillingCreditPackGetResponse = BillingCreditPack;
+export interface CreditPackCheckoutRequest {
+  quantity: number /* int */;
+}
 export interface SubscriptionCreditAddonUpdateRequest {
   quantity: number /* int */;
 }

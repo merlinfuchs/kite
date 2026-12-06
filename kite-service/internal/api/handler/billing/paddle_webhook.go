@@ -47,16 +47,36 @@ func (h *BillingHandler) HandlePaddleWebhook(c *handler.Context) (*wire.BillingW
 	var event struct {
 		EventType string `json:"event_type"`
 		Data      struct {
-			ID string `json:"id"`
+			ID             string `json:"id"`
+			SubscriptionID string `json:"subscription_id"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &event); err != nil {
 		return nil, handler.ErrBadRequest("invalid_json", fmt.Sprintf("failed to unmarshal webhook event: %s", err))
 	}
 
-	// Every subscription.* event has the subscription as its data. Everything
-	// else, like transactions, is acknowledged and ignored, so Paddle doesn't
-	// retry it.
+	if event.EventType == "transaction.completed" {
+		if event.Data.SubscriptionID == "" {
+			return &wire.BillingWebhookResponse{}, nil
+		}
+		if _, err := h.subscriptionManager.RefreshPaddle(c.Context(), event.Data.SubscriptionID); err != nil {
+			slog.Error(
+				"Failed to sync Paddle subscription from completed transaction",
+				slog.String("paddle_transaction_id", event.Data.ID),
+				slog.String("paddle_subscription_id", event.Data.SubscriptionID),
+				slog.String("error", err.Error()),
+			)
+			if errors.Is(err, corebilling.ErrUnknownOwner) || errors.Is(err, corebilling.ErrUnknownPlan) ||
+				errors.Is(err, corebilling.ErrInvalidMove) {
+				return &wire.BillingWebhookResponse{}, nil
+			}
+			return nil, err
+		}
+		return &wire.BillingWebhookResponse{}, nil
+	}
+
+	// Every subscription.* event has the subscription as its data. Other
+	// transaction events are acknowledged and ignored.
 	if !strings.HasPrefix(event.EventType, "subscription.") {
 		return &wire.BillingWebhookResponse{}, nil
 	}

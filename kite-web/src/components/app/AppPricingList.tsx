@@ -22,7 +22,10 @@ export default function AppPricingList() {
   const sharedBot = useSharedBot();
 
   const activeSubscriptions = useMemo(
-    () => subscriptions?.filter((subscription) => subscription!.active),
+    () =>
+      subscriptions?.filter(
+        (subscription) => subscription!.active && subscription!.plan_id
+      ),
     [subscriptions]
   );
 

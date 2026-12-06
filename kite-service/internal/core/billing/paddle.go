@@ -44,6 +44,10 @@ func (m *SubscriptionManager) RefreshPaddle(ctx context.Context, paddleID string
 
 	userID, _ := res.CustomData["user_id"].(string)
 	appID, _ := res.CustomData["app_id"].(string)
+	creditPackCredits, isCreditPack, err := paddleCreditPackCredits(res)
+	if err != nil {
+		return nil, err
+	}
 	if userID == "" {
 		// Subscriptions that weren't bought through our checkout, like ones
 		// imported from Lemon Squeezy, have no custom data. Once we have
@@ -68,7 +72,32 @@ func (m *SubscriptionManager) RefreshPaddle(ctx context.Context, paddleID string
 	if err != nil {
 		return nil, err
 	}
+	if isCreditPack {
+		sub.CreditPackCredits = creditPackCredits
+		return m.SyncCreditPack(ctx, sub, appID, creditPackCredits)
+	}
 	return m.Sync(ctx, sub, appID)
+}
+
+func paddleCreditPackCredits(sub *paddle.Subscription) (int, bool, error) {
+	if sub.CustomData["credit_pack_id"] != "monthly" {
+		return 0, false, nil
+	}
+
+	creditsPerPack, ok := sub.CustomData["credit_pack_credits"].(float64)
+	maxCredits := float64(int(^uint32(0) >> 1))
+	if !ok || creditsPerPack <= 0 || creditsPerPack > maxCredits ||
+		creditsPerPack != float64(int(creditsPerPack)) {
+		return 0, true, fmt.Errorf("paddle credit subscription %s has invalid credit pack metadata", sub.ID)
+	}
+	if len(sub.Items) != 1 || sub.Items[0].Quantity <= 0 {
+		return 0, true, fmt.Errorf("paddle credit subscription %s has invalid items", sub.ID)
+	}
+	if creditsPerPack > float64(int(^uint32(0)>>1)/sub.Items[0].Quantity) {
+		return 0, true, fmt.Errorf("paddle credit subscription %s has too many credits", sub.ID)
+	}
+
+	return int(creditsPerPack) * sub.Items[0].Quantity, true, nil
 }
 
 func (m *SubscriptionManager) changePaddlePlan(

@@ -2,6 +2,8 @@ import { apiRequest } from "./api/client";
 import { isExport } from "./env/client";
 import {
   BillingPlanListResponse,
+  BillingCreditAddon,
+  BillingCreditPack,
   Bundle,
   BundleListResponse,
   StatsGetResponse,
@@ -28,6 +30,14 @@ export function fetchStats(): Promise<Stats> {
 
 export function fetchPlans(): Promise<Plans> {
   return fetchApiData("/v1/billing/plans");
+}
+
+export function fetchCreditAddon(): Promise<BillingCreditAddon | null> {
+  return fetchApiData("/v1/billing/credit-addon");
+}
+
+export function fetchCreditPack(): Promise<BillingCreditPack | null> {
+  return fetchApiData("/v1/billing/credit-pack");
 }
 
 // fetchBundles are the official bundles and the users' bundles listed in the

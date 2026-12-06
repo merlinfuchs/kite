@@ -190,6 +190,22 @@ func TestBillingPaddleCheckoutValidate(t *testing.T) {
 			c.Sale = sale
 			c.Sale.EndsAt = now.Add(-time.Hour)
 		}, true},
+		"monthly credits require Paddle configuration": {func(c *BillingConfig) {
+			c.CheckoutProvider = "lemonsqueezy"
+			c.Paddle = BillingPaddleConfig{}
+			c.CreditPack = BillingCreditPackConfig{
+				Credits: 100_000, Price: 0.5, MaxQuantity: 100,
+				PaddleProductID: "pro_credits", PaddlePriceID: "pri_credits",
+			}
+		}, false},
+		"monthly credits work independently of plan checkout": {func(c *BillingConfig) {
+			c.CheckoutProvider = "lemonsqueezy"
+			c.CreditPack = BillingCreditPackConfig{
+				Credits: 100_000, Price: 0.5, MaxQuantity: 100,
+				PaddleProductID: "pro_credits", PaddlePriceID: "pri_credits",
+			}
+			c.Paddle = paddle
+		}, true},
 	} {
 		cfg := valid
 		cfg.Plans = slices.Clone(plans)

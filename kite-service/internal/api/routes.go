@@ -307,6 +307,7 @@ func (s *APIServer) RegisterRoutes(
 		Sale:                      s.config.Billing.Sale,
 		Paddle:                    s.config.Billing.Paddle,
 		CheckoutProvider:          model.SubscriptionSource(s.config.Billing.CheckoutProvider),
+		CreditPack:                model.CreditPack(s.config.Billing.CreditPack),
 		MoveLinks:                 s.config.Billing.MoveLinks,
 	}, userStore, subscriptionStore, planManager, subscriptionManager, lemonSqueezyClient, s.config.Billing.PaddleClient)
 
@@ -314,6 +315,7 @@ func (s *APIServer) RegisterRoutes(
 	v1Group.Get("/billing/plans", handler.Typed(billingHandler.HandleBillingPlanList))
 	v1Group.Get("/billing/sale", handler.Typed(billingHandler.HandleBillingSaleGet))
 	v1Group.Get("/billing/credit-addon", handler.Typed(billingHandler.HandleBillingCreditAddonGet))
+	v1Group.Get("/billing/credit-pack", handler.Typed(billingHandler.HandleBillingCreditPackGet))
 	v1Group.Post("/billing/move-link", handler.TypedWithBody(billingHandler.HandleSubscriptionMoveLink))
 
 	userBillingGroup := v1Group.Group("/billing", sessionManager.RequireSession)
@@ -322,6 +324,7 @@ func (s *APIServer) RegisterRoutes(
 	appBillingGroup := sharedAppGroup.Group("/billing")
 	appBillingGroup.Get("/subscriptions", handler.Typed(billingHandler.HandleAppSubscriptionList))
 	appBillingGroup.Post("/checkout", handler.TypedWithBody(billingHandler.HandleAppCheckout))
+	appBillingGroup.Post("/credit-pack/checkout", handler.TypedWithBody(billingHandler.HandleCreditPackCheckout))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/plan", handler.TypedWithBody(billingHandler.HandleSubscriptionPlanUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/move", handler.Typed(billingHandler.HandleSubscriptionMove))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/credit-addon", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonUpdate))

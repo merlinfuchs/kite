@@ -28,6 +28,7 @@ type testPaddleWebhookServer struct {
 	// customData is the custom data the stubbed Paddle API reports for the
 	// subscription.
 	customData string
+	items      string
 }
 
 func newTestPaddleWebhookServer(t *testing.T, secret string) *testPaddleWebhookServer {
@@ -35,6 +36,7 @@ func newTestPaddleWebhookServer(t *testing.T, secret string) *testPaddleWebhookS
 		subStore:   &fakeSubscriptionStore{},
 		entStore:   &fakeEntitlementStore{},
 		customData: `{"user_id": "user-456", "app_id": "app-123"}`,
+		items:      `[{"quantity": 1, "price": {"id": "pri_1", "product_id": "pro_1"}, "product": {"name": "Pro"}}]`,
 	}
 
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +51,7 @@ func newTestPaddleWebhookServer(t *testing.T, secret string) *testPaddleWebhookS
 			"created_at": "2026-11-01T00:00:00Z",
 			"updated_at": "2026-11-01T00:00:10Z",
 			"next_billed_at": "2026-12-01T00:00:00Z",
-			"items": [{"price": {"id": "pri_1", "product_id": "pro_1"}, "product": {"name": "Pro"}}],
+			"items": ` + s.items + `,
 			"custom_data": ` + s.customData + `
 		}}`))
 	}))
@@ -64,7 +66,13 @@ func newTestPaddleWebhookServer(t *testing.T, secret string) *testPaddleWebhookS
 	subManager := corebilling.NewSubscriptionManager(s.subStore, s.entStore, planManager, lsClient, paddleClient)
 
 	s.Handler = newTestWebhookServer(NewBillingHandler(
-		BillingHandlerConfig{Paddle: config.BillingPaddleConfig{WebhookSecret: secret}},
+		BillingHandlerConfig{
+			Paddle: config.BillingPaddleConfig{WebhookSecret: secret},
+			CreditPack: model.CreditPack{
+				Credits: 100_000, MaxQuantity: 100,
+				PaddleProductID: "pro_credits", PaddlePriceID: "pri_credits",
+			},
+		},
 		nil, s.subStore, planManager, subManager, lsClient, paddleClient,
 	))
 	return s
@@ -123,6 +131,34 @@ func TestPaddleWebhookAcknowledgesUnrelatedEvents(t *testing.T) {
 	rec := postPaddleWebhook(server, paddleSignature(testSecret, time.Now(), payload), payload)
 	assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	assert.Nil(t, server.subStore.upserted)
+}
+
+func TestPaddleWebhookSyncsMonthlyCreditSubscription(t *testing.T) {
+	server := newTestPaddleWebhookServer(t, testSecret)
+	server.customData = `{
+		"user_id": "user-456",
+		"app_id": "app-123",
+		"credit_pack_id": "monthly",
+		"credit_pack_credits": 100000
+	}`
+	server.items = `[{"quantity": 2, "price": {"id": "pri_credits", "product_id": "pro_credits"}, "product": {"name": "Monthly credits"}}]`
+
+	payload := []byte(`{
+		"event_type": "transaction.completed",
+		"data": {
+			"id": "txn_credits",
+			"subscription_id": "sub_1"
+		}
+	}`)
+	rec := postPaddleWebhook(server, paddleSignature(testSecret, time.Now(), payload), payload)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.NotNil(t, server.subStore.upserted)
+	assert.Equal(t, "user-456", server.subStore.upserted.UserID)
+	assert.Equal(t, "pro_credits", server.subStore.upserted.PaddleProductID.String)
+	require.NotNil(t, server.entStore.upserted)
+	assert.Equal(t, "app-123", server.entStore.upserted.AppID)
+	assert.Equal(t, "", server.entStore.upserted.PlanID)
+	assert.Equal(t, 200_000, server.entStore.upserted.ExtraCredits)
 }
 
 func TestPaddleWebhookSyncsSubscription(t *testing.T) {

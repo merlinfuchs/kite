@@ -58,6 +58,12 @@ export default function AppSubscriptionListEntry({
           Squeezy subscription for you.
         </CardContent>
       )}
+      {subscription.credit_pack && (
+        <CardContent className="text-sm text-muted-foreground">
+          This is a standalone monthly credit subscription and does not change
+          the app&apos;s plan.
+        </CardContent>
+      )}
       {subscription.manageable && (
         <CardFooter className="gap-3 flex-wrap">
           {subscription.movable && (

@@ -54,7 +54,8 @@ type testBillingServer struct {
 	// requests are the method, path and body of each request to the Paddle API.
 	requests []string
 	// response is what the stubbed Paddle API answers.
-	response string
+	response      string
+	priceResponse string
 }
 
 func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingServer {
@@ -63,6 +64,14 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		s.requests = append(s.requests, r.Method+" "+r.URL.Path+" "+string(bytes.TrimSpace(body)))
+		if strings.HasPrefix(r.URL.Path, "/prices/") {
+			priceResponse := s.priceResponse
+			if priceResponse == "" {
+				priceResponse = `{"id":"pri_credit_pack","product_id":"pro_credit_pack","billing_cycle":{"interval":"month","frequency":1}}`
+			}
+			_, _ = w.Write([]byte(`{"data": ` + priceResponse + `}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"data": ` + s.response + `}`))
 	}))
 	t.Cleanup(api.Close)
@@ -96,6 +105,8 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	group.Get("/subscriptions", withApp(handler.Typed(h.HandleAppSubscriptionList)))
 	group.Post("/billing/move-link", handler.TypedWithBody(h.HandleSubscriptionMoveLink))
 	group.Get("/billing/credit-addon", handler.Typed(h.HandleBillingCreditAddonGet))
+	group.Get("/billing/credit-pack", handler.Typed(h.HandleBillingCreditPackGet))
+	group.Post("/credit-pack/checkout", withApp(handler.TypedWithBody(h.HandleCreditPackCheckout)))
 	group.Put("/subscriptions/{subscriptionID}/credit-addon", withApp(handler.TypedWithBody(h.HandleSubscriptionCreditAddonUpdate)))
 	group.Post("/subscriptions/{subscriptionID}/credit-addon/preview", withApp(handler.TypedWithBody(h.HandleSubscriptionCreditAddonPreview)))
 	s.Handler = mux
@@ -167,6 +178,78 @@ func TestPaddleCheckout(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, code, body)
 			assert.False(t, resp.Success)
 		}
+		assert.Empty(t, server.requests)
+	})
+}
+
+func TestCreditPackCheckout(t *testing.T) {
+	cfg := BillingHandlerConfig{
+		Paddle: config.BillingPaddleConfig{ClientToken: "test_token", Sandbox: true},
+		CreditPack: model.CreditPack{
+			Credits: 100_000, Price: 0.5, MaxQuantity: 100,
+			PaddleProductID: "pro_credit_pack",
+			PaddlePriceID:   "pri_credit_pack",
+		},
+	}
+
+	t.Run("creates a monthly subscription transaction", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		server.response = `{"id": "txn_credits"}`
+
+		code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/credit-pack/checkout", `{"quantity": 2}`)
+		require.Equal(t, http.StatusOK, code, resp.Error)
+		assert.Equal(t, "txn_credits", resp.Data.PaddleTransactionID)
+		assert.Equal(t, "paddle", resp.Data.Provider)
+		assert.Equal(t, "https://kite.onl/apps/app-1/premium?credits=monthly", resp.Data.SuccessURL)
+		require.Len(t, server.requests, 2)
+		assert.Equal(t, "GET /prices/pri_credit_pack ", server.requests[0])
+		assert.Equal(t,
+			`POST /transactions {"items":[{"quantity":2,"price_id":"pri_credit_pack"}],"custom_data":{"app_id":"app-1","credit_pack_credits":100000,"credit_pack_id":"monthly","user_id":"user-1"}}`,
+			server.requests[1],
+		)
+	})
+
+	t.Run("rejects a one-time Paddle price", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		server.priceResponse = `{"id":"pri_credit_pack","product_id":"pro_credit_pack","billing_cycle":null}`
+
+		code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/credit-pack/checkout", `{"quantity": 1}`)
+		assert.Equal(t, http.StatusBadRequest, code)
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, "credit_pack_price_invalid", resp.Error.Code)
+		require.Len(t, server.requests, 1)
+	})
+
+	t.Run("rejects quantities above the configured limit", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/credit-pack/checkout", `{"quantity": 101}`)
+		assert.Equal(t, http.StatusBadRequest, code)
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, "credit_pack_limit", resp.Error.Code)
+		assert.Empty(t, server.requests)
+	})
+
+	t.Run("prevents a second active monthly credit subscription", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		server.subStore.byApp = []*model.Subscription{{
+			Source:          model.SubscriptionSourcePaddle,
+			Status:          model.SubscriptionStatusActive,
+			PaddleProductID: null.StringFrom("pro_credit_pack"),
+		}}
+
+		code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/credit-pack/checkout", `{"quantity": 1}`)
+		assert.Equal(t, http.StatusBadRequest, code)
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, "credit_pack_active", resp.Error.Code)
+		assert.Empty(t, server.requests)
+	})
+
+	t.Run("rejects purchases when not configured", func(t *testing.T) {
+		server := newTestBillingServer(t, BillingHandlerConfig{})
+		code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/credit-pack/checkout", `{"quantity": 1}`)
+		assert.Equal(t, http.StatusBadRequest, code)
+		require.NotNil(t, resp.Error)
+		assert.Equal(t, "credit_pack_unavailable", resp.Error.Code)
 		assert.Empty(t, server.requests)
 	})
 }

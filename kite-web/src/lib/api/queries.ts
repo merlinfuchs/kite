@@ -14,6 +14,7 @@ import {
   BillingPlanListResponse,
   BillingSaleGetResponse,
   BillingCreditAddonGetResponse,
+  BillingCreditPackGetResponse,
   CommandGetResponse,
   CommandListResponse,
   OpenBundleReportListResponse,
@@ -748,6 +749,14 @@ export function useBillingCreditAddonQuery() {
     queryKey: ["billing", "credit-addon"],
     queryFn: () =>
       apiRequest<BillingCreditAddonGetResponse>(`/v1/billing/credit-addon`),
+  });
+}
+
+export function useBillingCreditPackQuery() {
+  return useQuery({
+    queryKey: ["billing", "credit-pack"],
+    queryFn: () =>
+      apiRequest<BillingCreditPackGetResponse>(`/v1/billing/credit-pack`),
   });
 }
 

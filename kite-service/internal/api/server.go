@@ -59,9 +59,10 @@ type BillingConfig struct {
 	PaddleClient     *paddle.SDK
 	CheckoutProvider string
 	// MoveLinks signs the links that move subscriptions to Paddle.
-	MoveLinks *corebilling.MoveLinkSigner
-	Plans     []config.BillingPlanConfig
-	Sale      config.BillingSaleConfig
+	MoveLinks  *corebilling.MoveLinkSigner
+	Plans      []config.BillingPlanConfig
+	Sale       config.BillingSaleConfig
+	CreditPack config.BillingCreditPackConfig
 }
 
 type APIServer struct {

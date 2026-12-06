@@ -52,6 +52,21 @@ func TestCreditAddonGet(t *testing.T) {
 	}, resp.Data, "no yearly price without a Paddle price for it")
 }
 
+func TestCreditPackGet(t *testing.T) {
+	server := newTestBillingServer(t, BillingHandlerConfig{
+		CreditPack: model.CreditPack{
+			Credits: 100_000, Price: 0.5, MaxQuantity: 100,
+			PaddleProductID: "pro_credits", PaddlePriceID: "pri_credits",
+		},
+	})
+
+	code, resp := request[wire.BillingCreditPack](t, server, http.MethodGet, "/v1/billing/credit-pack", "")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, wire.BillingCreditPack{
+		Enabled: true, Credits: 100_000, Price: 0.5, MaxQuantity: 100,
+	}, resp.Data)
+}
+
 func TestCreditAddonUpdate(t *testing.T) {
 	paddleResponse := `{
 		"id": "sub_1",

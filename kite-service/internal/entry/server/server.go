@@ -284,6 +284,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			MoveLinks:                 billing.NewMoveLinkSigner(cfg.Encryption.TokenEncryptionKey),
 			Plans:                     cfg.Billing.Plans,
 			Sale:                      cfg.Billing.Sale,
+			CreditPack:                cfg.Billing.CreditPack,
 		},
 	},
 		pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg,

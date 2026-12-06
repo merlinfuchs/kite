@@ -124,8 +124,14 @@ func (m *SubscriptionManager) Reconcile(ctx context.Context, dryRun bool, delay 
 
 		if !dryRun {
 			// The app ID is left empty on purpose, see the doc comment.
-			if _, err := m.Sync(ctx, updated, ""); err != nil {
-				log.Error("Failed to reconcile subscription", slog.String("error", err.Error()))
+			var syncErr error
+			if updated.CreditPackCredits > 0 {
+				_, syncErr = m.SyncCreditPack(ctx, updated, "", updated.CreditPackCredits)
+			} else {
+				_, syncErr = m.Sync(ctx, updated, "")
+			}
+			if syncErr != nil {
+				log.Error("Failed to reconcile subscription", slog.String("error", syncErr.Error()))
 				result.Failed++
 				continue
 			}
@@ -165,7 +171,16 @@ func (m *SubscriptionManager) fetch(ctx context.Context, sub *model.Subscription
 		if err != nil {
 			return model.Subscription{}, err
 		}
-		return m.subscriptionFromPaddle(res, sub.UserID)
+		updated, err := m.subscriptionFromPaddle(res, sub.UserID)
+		if err != nil {
+			return model.Subscription{}, err
+		}
+		if credits, isCreditPack, err := paddleCreditPackCredits(res); err != nil {
+			return model.Subscription{}, err
+		} else if isCreditPack {
+			updated.CreditPackCredits = credits
+		}
+		return updated, nil
 	}
 	return model.Subscription{}, fmt.Errorf("unknown subscription source %q", sub.Source)
 }

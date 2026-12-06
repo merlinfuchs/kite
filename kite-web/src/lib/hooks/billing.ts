@@ -11,6 +11,7 @@ import {
   useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
   useCheckoutCreateMutation,
+  useCreditPackCheckoutMutation,
   useSubscriptionMoveLinkMutation,
 } from "../api/mutations";
 import { useAppId } from "./params";
@@ -56,6 +57,47 @@ export function useCheckout() {
     },
     [checkoutMutation]
   );
+}
+
+export function useCreditPackCheckout() {
+  const appId = useAppId();
+  const checkoutMutation = useCreditPackCheckoutMutation(appId);
+
+  const buy = useCallback(
+    (quantity: number) => {
+      checkoutMutation.mutate(
+        { quantity },
+        {
+          onSuccess(res) {
+            if (!res.success) {
+              toast.error(
+                `Failed to create credit checkout: ${res.error.message} ${res.error.code}`
+              );
+              return;
+            }
+
+            track("checkout_started", {
+              product: "monthly_credits",
+              quantity: quantity.toString(),
+            });
+            if (res.data.provider === "paddle") {
+              openPaddleCheckout(res.data, {
+                product: "monthly_credits",
+                quantity: quantity.toString(),
+              });
+            } else {
+              toast.error(
+                "Monthly credit subscriptions require Paddle checkout."
+              );
+            }
+          },
+        }
+      );
+    },
+    [checkoutMutation]
+  );
+
+  return { buy, isPending: checkoutMutation.isPending };
 }
 
 function openLemonSqueezyCheckout(

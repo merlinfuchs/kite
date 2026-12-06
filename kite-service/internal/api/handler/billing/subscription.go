@@ -28,8 +28,11 @@ func (h *BillingHandler) HandleAppSubscriptionList(c *handler.Context) (*wire.Su
 }
 
 func (h *BillingHandler) subscriptionToWire(subscription *model.Subscription, userID string) *wire.Subscription {
-	res := wire.SubscriptionToWire(subscription, userID, h.planManager.PlanBySubscription(subscription))
+	plan := h.planManager.PlanBySubscription(subscription)
+	res := wire.SubscriptionToWire(subscription, userID, plan)
 	res.Movable = subscription.UserID == userID && h.moveTarget(subscription) != nil
+	res.CreditPack = plan == nil && h.config.CreditPack.PaddleProductID != "" &&
+		subscription.PaddleProductID.String == h.config.CreditPack.PaddleProductID
 	return res
 }
 
@@ -58,6 +61,10 @@ func (h *BillingHandler) HandleSubscriptionPlanUpdate(c *handler.Context, req wi
 
 	if subscription.UserID != c.Session.UserID {
 		return nil, handler.ErrForbidden("missing_access", "You do not have access to this subscription")
+	}
+
+	if h.planManager.PlanBySubscription(subscription) == nil {
+		return nil, handler.ErrBadRequest("not_plan_subscription", "This subscription does not include a plan.")
 	}
 
 	if subscription.ProviderID() == "" {

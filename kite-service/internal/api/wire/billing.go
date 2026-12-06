@@ -98,6 +98,8 @@ type Subscription struct {
 	Movable bool `json:"movable"`
 	// CreditAddonQuantity is how many units of extra credits it pays for.
 	CreditAddonQuantity int `json:"credit_addon_quantity"`
+	// CreditPack marks a standalone monthly credit subscription.
+	CreditPack bool `json:"credit_pack"`
 }
 
 type SubscriptionMoveResponse = BillingCheckoutResponse
@@ -228,6 +230,26 @@ type BillingCreditAddon struct {
 }
 
 type BillingCreditAddonGetResponse = BillingCreditAddon
+
+// BillingCreditPack is a monthly credit subscription, available when Enabled.
+type BillingCreditPack struct {
+	Enabled     bool    `json:"enabled"`
+	Credits     int     `json:"credits"`
+	Price       float32 `json:"price"`
+	MaxQuantity int     `json:"max_quantity"`
+}
+
+type BillingCreditPackGetResponse = BillingCreditPack
+
+type CreditPackCheckoutRequest struct {
+	Quantity int `json:"quantity"`
+}
+
+func (req CreditPackCheckoutRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.Quantity, validation.Required, validation.Min(1)),
+	)
+}
 
 type SubscriptionCreditAddonUpdateRequest struct {
 	Quantity int `json:"quantity"`

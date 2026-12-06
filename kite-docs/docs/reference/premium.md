@@ -42,11 +42,13 @@ You can get a full refund of the first payment of a subscription within 14 days 
 
 ## Extra credits {#extra-credits}
 
-If your app needs more than the 1,000,000 credits of Kite Ultimate, you can add more on the `Plans` page. They come 1,000,000 at a time, for $5 a month each, or $50 a year each on a yearly plan. You can add up to 10,000,000 extra credits a month.
+If your app needs more credits, the `Plans` page shows whether recurring extra credits are available for its plan, their unit size and price, and the maximum you can add. They increase your app's monthly limit and renew with your plan.
 
 Choose how many under `Extra credits` and click `Add extra credits`. Before you confirm, you see what you pay now for the rest of the billing period. The credits apply right away and renew with your plan. To go back to fewer, click `Change extra credits`. You get the difference as credit toward your next payments, and your app has fewer credits right away.
 
 If your subscription is still with Lemon Squeezy, click `Move to Paddle` first. If you switch to a plan without extra credits, yours end with your current plan.
+
+If monthly credit subscriptions are enabled, any app can subscribe on the `Plans` page, regardless of its plan. Each pack adds 100,000 credits to the app's monthly limit while the subscription is active. It renews monthly until canceled from the subscription's `Manage` page, and the price and quantity limit are shown before checkout.
 
 ## When a plan ends {#when-premium-ends}
 

@@ -32,6 +32,9 @@ type Subscription struct {
 	// CreditAddonQuantity is how many units of the credit add-on the
 	// subscription pays for, next to its plan.
 	CreditAddonQuantity int
+	// CreditPackCredits is set from Paddle metadata while syncing a standalone
+	// monthly credit subscription. It is not stored on regular subscriptions.
+	CreditPackCredits int
 }
 
 // ProviderID is the ID of the subscription at its provider, empty if it isn't

@@ -31,8 +31,17 @@ import {
 import { CalculatorTemplate } from "@/lib/creditCalculator";
 import { getCalculatorTemplates } from "@/lib/creditCalculatorTemplates";
 import { faqJsonLd } from "@/lib/seo";
-import { cn } from "@/lib/utils";
-import { fetchBundles, fetchPlans, Plans, withApiData } from "@/lib/apiData";
+import { formatPrice } from "@/lib/billing";
+import { cn, formatNumber } from "@/lib/utils";
+import {
+  fetchBundles,
+  fetchCreditAddon,
+  fetchCreditPack,
+  fetchPlans,
+  Plans,
+  withApiData,
+} from "@/lib/apiData";
+import { BillingCreditAddon, BillingCreditPack } from "@/lib/types/wire.gen";
 import { templateFromBundle } from "@/lib/flow/templates";
 import { GetStaticProps } from "next";
 
@@ -40,12 +49,19 @@ interface Props {
   creditCosts: { name: string; credits: string }[];
   calculatorTemplates: CalculatorTemplate[];
   plans: Plans;
+  creditAddon: BillingCreditAddon | null;
+  creditPack: BillingCreditPack | null;
 }
 
 // The credit costs come from the block definitions on the server, which keeps
 // them out of the page's bundle.
 export const getStaticProps: GetStaticProps<Props> = async () => {
-  const [bundles, plans] = await Promise.all([fetchBundles(), fetchPlans()]);
+  const [bundles, plans, creditAddon, creditPack] = await Promise.all([
+    fetchBundles(),
+    fetchPlans(),
+    fetchCreditAddon(),
+    fetchCreditPack(),
+  ]);
   const official = (bundles ?? []).filter((b) => b.official);
   const tierCredits = (kind: "chat" | "search") =>
     aiModelTiers.map((t) => `${t.credits[kind]} (${t.label})`).join(", ");
@@ -87,6 +103,8 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
       official.flatMap((b) => templateFromBundle(b) ?? [])
     ),
     plans,
+    creditAddon,
+    creditPack,
   });
 };
 
@@ -139,7 +157,28 @@ export default function PricingPage({
   creditCosts,
   calculatorTemplates,
   plans,
+  creditAddon,
+  creditPack,
 }: Props) {
+  const recurringCredits =
+    creditAddon?.plan_ids.length && creditAddon.price > 0
+      ? `On eligible paid plans, you can add ${formatNumber(
+          creditAddon.credits
+        )} extra credits a month for $${formatPrice(creditAddon.price)} each${
+          creditAddon.yearly_price > 0
+            ? ` or $${formatPrice(creditAddon.yearly_price)} a year`
+            : ""
+        }, up to ${formatNumber(
+          creditAddon.max_quantity * creditAddon.credits
+        )} extra a month.`
+      : "On Kite Ultimate, you can add extra credits 1,000,000 at a time, for $5 a month each, up to 10,000,000 extra a month.";
+  const monthlyCredits = creditPack?.enabled
+    ? ` Any app can also subscribe to ${formatNumber(
+        creditPack.credits
+      )} extra credits a month for $${formatPrice(
+        creditPack.price
+      )} per pack, even without a paid plan. The subscription renews monthly until canceled.`
+    : "";
   const faqs = [
     {
       question: "Is Kite free?",
@@ -162,9 +201,8 @@ export default function PricingPage({
         "The dashboard shows when your bot will run out of credits at its current rate, and warns you once it has used 80% of them. If it uses all of them, it stays online, but its commands and events pause and anyone who uses it is told why. Your bot also sends you a direct message at 80% and when it pauses. It runs again by itself when the next month begins, or a few minutes after you upgrade.",
     },
     {
-      question: "Can my bot have more than 1,000,000 credits?",
-      answer:
-        "Yes. On Kite Ultimate, you can add extra credits 1,000,000 at a time, for $5 a month each, up to 10,000,000 extra a month. Add them on the Plans page in the dashboard, under Extra credits.",
+      question: "Can my bot get more credits?",
+      answer: `${recurringCredits}${monthlyCredits} Add them on the Plans page in the dashboard.`,
     },
     {
       question: "Does Kite have AI features?",

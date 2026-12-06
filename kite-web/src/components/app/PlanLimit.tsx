@@ -425,7 +425,7 @@ export function UpgradeButton({
 
   const label = children ?? `Upgrade to Kite ${plan.title}`;
 
-  const subscribed = subscriptions?.some((s) => s!.active);
+  const subscribed = subscriptions?.some((s) => s!.active && s!.plan_id);
   if (subscriptions && !subscribed) {
     return (
       <Button

@@ -6,14 +6,16 @@ sidebar_position: 5
 
 Kite is free to use, and credits keep that sustainable. Most actions your app takes in flows use [a set number](#cost-breakdown) of credits.
 
-On the free plan, your app has **10,000 credits per month**, which is enough for most apps. [Paid plans](./premium.md) include more: 30,000 with Kite Plus, 100,000 with Kite Premium, and 1,000,000 with Kite Ultimate. On Kite Ultimate, you can add [extra credits](./premium.md#extra-credits) on top.
+On the free plan, your app has **10,000 credits per month**, which is enough for most apps. [Paid plans](./premium.md) include more: 30,000 with Kite Plus, 100,000 with Kite Premium, and 1,000,000 with Kite Ultimate. You can also add [extra credits](./premium.md#extra-credits) on top.
+
+If monthly credit subscriptions are enabled, any app can subscribe from its `Plans` page, even on the free plan. Each pack adds 100,000 credits to the app's monthly limit while the subscription is active. It renews monthly until canceled.
 
 To see if that's enough before you build anything, use the calculator on the [pricing page](https://kite.onl/pricing). Pick the templates your bot would use and the size of your server, and it estimates the credits for a month.
 
 You can track your credit usage on the dashboard in the Monthly Usage section. After three full days of use in a month, it also shows how many credits your app will have used by the end of the month at its rate of the last week, or the day it runs out of them if that comes first.
 ![Credit System](./img/example-usage.webp)
 
-Once your app has used 80% of its credits, the dashboard warns you and your bot sends you a direct message. When it has used all of them, its commands and event listeners pause and your bot sends you another one. It stays online, and anyone who uses a command, button or form gets a reply that says it's paused and until when, and that it's made with Kite. It runs again by itself within a few minutes after the next month begins, which is the 1st at midnight UTC, or after you upgrade to a plan with more credits or add extra credits.
+Once your app has used 80% of its credits, the dashboard warns you and your bot sends you a direct message. When it has used all of them, its commands and event listeners pause and your bot sends you another one. It stays online, and anyone who uses a command, button or form gets a reply that says it's paused and until when, and that it's made with Kite. It runs again by itself within a few minutes after the next month begins, which is the 1st at midnight UTC, or after you upgrade to a plan with more credits or buy extra credits.
 
 If your bot can't send you a direct message, because you share no server with it or don't allow its messages, the Kite bot sends it if you're in the Kite Discord server. You can turn these messages off under `Credit messages` on the `Settings` page of your app.
 

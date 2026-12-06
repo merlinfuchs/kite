@@ -25,6 +25,7 @@ type BillingHandlerConfig struct {
 
 	// CheckoutProvider is where new subscriptions are bought.
 	CheckoutProvider model.SubscriptionSource
+	CreditPack       model.CreditPack
 	// MoveLinks signs the links that move subscriptions to Paddle without
 	// logging in.
 	MoveLinks *billing.MoveLinkSigner
