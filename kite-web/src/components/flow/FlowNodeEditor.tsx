@@ -155,6 +155,10 @@ import {
   webhookVerifyEncodings,
   webhookVerifyPresets,
 } from "@/lib/blocks/controlWebhookVerify";
+import {
+  waitFromOptions,
+  waitLocationOptions,
+} from "@/lib/blocks/discordSuspendWaitMessage";
 import { robloxGroupRoleModes } from "@/lib/blocks/robloxGroupMemberRoleEdit";
 import { robloxJoinRequestActions } from "@/lib/blocks/robloxGroupJoinRequestRespond";
 import ScheduleCronPreview, {
@@ -344,6 +348,7 @@ export const settingInputs: Record<string, any> = {
   condition_allow_multiple: ConditionAllowMultipleInput,
   loop_count: ControlLoopCountInput,
   sleep_duration_seconds: ControlSleepDurationInput,
+  wait_reply: WaitReplyInput,
 };
 
 // A setting that fails every option of a union, like an ID or a placeholder,
@@ -5691,6 +5696,88 @@ function ControlSleepDurationInput({ data, updateData, errors }: InputProps) {
       errors={errors}
       placeholders
     />
+  );
+}
+
+function WaitReplyInput({ type, data, updateData, errors }: InputProps) {
+  const anyone = data.wait_from === "anyone";
+  const dm = data.wait_location === "dm";
+
+  return (
+    <>
+      <BaseInput
+        type="select"
+        field="wait_from"
+        title="Wait for"
+        description="Who has to reply: one user, or anyone but bots."
+        options={[...waitFromOptions]}
+        value={data.wait_from || "user"}
+        updateValue={(v) =>
+          updateData({ wait_from: v === "user" ? undefined : v })
+        }
+        errors={errors}
+      />
+      {!anyone && (
+        <BaseInput
+          field="user_target"
+          title="User"
+          description="Leave empty for the user the flow runs for, like the one who used the command."
+          value={data.user_target || ""}
+          updateValue={(v) => updateData({ user_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      <BaseInput
+        type="select"
+        field="wait_location"
+        title="Wait in"
+        description={
+          dm
+            ? "The bot's DMs with the user, like after a Send direct message block."
+            : undefined
+        }
+        options={[...waitLocationOptions]}
+        value={data.wait_location || "channel"}
+        updateValue={(v) =>
+          updateData({ wait_location: v === "channel" ? undefined : v })
+        }
+        errors={errors}
+      />
+      {!dm && (
+        <BaseInput
+          field="channel_target"
+          title="Channel"
+          description="Leave empty for the channel the flow runs in."
+          value={data.channel_target || ""}
+          updateValue={(v) => updateData({ channel_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      {type === "suspend_wait_reaction" && (
+        <BaseInput
+          field="message_target"
+          title="Message"
+          description="The message to react to, like the result of a Create channel message block. Leave empty for any message in the channel."
+          value={data.message_target || ""}
+          updateValue={(v) => updateData({ message_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      <BaseInput
+        field="wait_timeout_seconds"
+        title="Timeout"
+        description="Seconds to wait before Timed out runs, up to 7 days. Responses to the command only work for 15 minutes, use Create channel message after that."
+        value={data.wait_timeout_seconds || ""}
+        updateValue={(v) =>
+          updateData({ wait_timeout_seconds: v || undefined })
+        }
+        errors={errors}
+        placeholders
+      />
+    </>
   );
 }
 

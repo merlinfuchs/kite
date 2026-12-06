@@ -137,6 +137,8 @@ export const FlowNodeTypeControlConditionAIChoice: FlowNodeType = "control_condi
 export const FlowNodeTypeControlConditionItemAIChoice: FlowNodeType = "control_condition_item_ai_choice";
 export const FlowNodeTypeControlAICheck: FlowNodeType = "control_ai_check";
 export const FlowNodeTypeSuspendResponseModal: FlowNodeType = "suspend_response_modal";
+export const FlowNodeTypeSuspendWaitMessage: FlowNodeType = "suspend_wait_message";
+export const FlowNodeTypeSuspendWaitReaction: FlowNodeType = "suspend_wait_reaction";
 /**
  * Roblox group blocks
  */
@@ -405,6 +407,12 @@ export interface FlowNodeData {
    * Sleep
    */
   sleep_duration_seconds?: string;
+  /**
+   * Wait for message, Wait for reaction
+   */
+  wait_from?: WaitFrom;
+  wait_location?: WaitLocation;
+  wait_timeout_seconds?: string;
 }
 export type CooldownScope = string;
 export const CooldownScopeUser: CooldownScope = "user";
@@ -455,6 +463,32 @@ export const CommandTypeMessage: CommandType = "message";
 export type CommandDisabledIntegrationType = string;
 export const CommandDisabledIntegrationTypeGuildInstall: CommandDisabledIntegrationType = "guild_install";
 export const CommandDisabledIntegrationTypeUserInstall: CommandDisabledIntegrationType = "user_install";
+/**
+ * WaitFrom is whose message or reaction a wait block waits for.
+ */
+export type WaitFrom = string;
+/**
+ * WaitFromUser waits for the user in user_target, or the user the flow
+ * runs for. It's the default.
+ */
+export const WaitFromUser: WaitFrom = "user";
+/**
+ * WaitFromAnyone waits for anyone but bots.
+ */
+export const WaitFromAnyone: WaitFrom = "anyone";
+/**
+ * WaitLocation is where a wait block waits.
+ */
+export type WaitLocation = string;
+/**
+ * WaitLocationChannel waits in channel_target, or the channel the flow
+ * runs in. It's the default.
+ */
+export const WaitLocationChannel: WaitLocation = "channel";
+/**
+ * WaitLocationDM waits in the DMs of the user with the bot.
+ */
+export const WaitLocationDM: WaitLocation = "dm";
 export type EventFilterTarget = string;
 export const EventFilterTypeMessageContent: EventFilterTarget = "message_content";
 export const EventFilterTypeUserID: EventFilterTarget = "user_id";
@@ -821,6 +855,11 @@ export interface FlowContextState {
    * alive forever. Clicks and submits start a new execution from zero.
    */
   durable_sleeps?: number /* int */;
+  /**
+   * ReplyWaits counts how often this execution waited for a message or
+   * reaction, including the waits it resumed from.
+   */
+  reply_waits?: number /* int */;
 }
 export interface FlowContextNodeState {
   condition_base_value?: any /* thing.Thing */;
@@ -856,6 +895,10 @@ export const TestNoteAICheckNotAsked: TestNoteCode = "ai_check_not_asked";
  */
 export const TestNoteSignatureNotChecked: TestNoteCode = "signature_not_checked";
 export const TestNoteWaitSkipped: TestNoteCode = "wait_skipped";
+/**
+ * Wait for message and Wait for reaction, which time out.
+ */
+export const TestNoteReplyNotWaited: TestNoteCode = "reply_not_waited";
 /**
  * TestNote is how a block ran differently than it would outside of a test.
  */

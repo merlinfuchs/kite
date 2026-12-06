@@ -98,6 +98,8 @@ import { discordServerLeave } from "./discordServerLeave";
 import { discordServerProfileEdit } from "./discordServerProfileEdit";
 import { discordStatusSet } from "./discordStatusSet";
 import { discordSuspendResponseModal } from "./discordSuspendResponseModal";
+import { discordSuspendWaitMessage } from "./discordSuspendWaitMessage";
+import { discordSuspendWaitReaction } from "./discordSuspendWaitReaction";
 import { discordThreadCreate } from "./discordThreadCreate";
 import { discordThreadMemberAdd } from "./discordThreadMemberAdd";
 import { discordThreadMemberRemove } from "./discordThreadMemberRemove";
@@ -233,6 +235,8 @@ export const blockDefinitions: BlockDefinition[] = [
   controlLoopExit,
   controlErrorHandler,
   controlSleep,
+  discordSuspendWaitMessage,
+  discordSuspendWaitReaction,
   controlFlowEnd,
   discordEntryCommand,
   discordEntryEvent,
