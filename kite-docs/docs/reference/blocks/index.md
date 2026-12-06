@@ -117,6 +117,8 @@ Integration blocks use services outside of Discord. They have their own **Integr
 
 - [Get Roblox User](./actions/action_roblox_user_get.md) - Retrieve Roblox user information
 - [Get Bloxlink user](./actions/action_bloxlink_user_get.md) - Get the Roblox user a member verified as with Bloxlink
+- [Get Bloxlink members](./actions/action_bloxlink_member_list.md) - Get the members who verified as a Roblox user with Bloxlink
+- [Update Bloxlink user](./actions/action_bloxlink_user_update.md) - Update a member's roles and nickname with Bloxlink, like they ran /verify
 - [Get Roblox group member](./actions/action_roblox_group_member_get.md) - Get the roles of a user in your Roblox group
 - [Change Roblox group role](./actions/action_roblox_group_member_role_edit.md) - Rank a group member, or give or take a role
 - [Answer Roblox join request](./actions/action_roblox_group_join_request_respond.md) - Accept or decline a request to join your Roblox group

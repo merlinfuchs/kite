@@ -19,6 +19,8 @@ func init() {
 	registerHandlers(map[FlowNodeType]nodeHandler{
 		FlowNodeTypeActionRobloxUserGet:                 executeActionRobloxUserGet,
 		FlowNodeTypeActionBloxlinkUserGet:               executeActionBloxlinkUserGet,
+		FlowNodeTypeActionBloxlinkMemberList:            executeActionBloxlinkMemberList,
+		FlowNodeTypeActionBloxlinkUserUpdate:            executeActionBloxlinkUserUpdate,
 		FlowNodeTypeActionRobloxGroupMemberGet:          executeActionRobloxGroupMemberGet,
 		FlowNodeTypeActionRobloxGroupMemberRoleEdit:     executeActionRobloxGroupRoleEdit,
 		FlowNodeTypeActionRobloxGroupJoinRequestRespond: executeActionRobloxJoinRequestRespond,
@@ -109,7 +111,7 @@ func executeActionBloxlinkUserGet(n *CompiledFlowNode, ctx *FlowContext) error {
 		return err
 	}
 	if !guildID.IsValid() {
-		return errors.New("needs a server, Bloxlink's API keys belong to one")
+		return errBloxlinkNoServer
 	}
 
 	var res struct {
@@ -143,6 +145,122 @@ func executeActionBloxlinkUserGet(n *CompiledFlowNode, ctx *FlowContext) error {
 
 	storeRobloxUser(n, ctx, user)
 	return n.ExecuteChildren(ctx)
+}
+
+var errBloxlinkNoServer = errors.New("needs a server, Bloxlink's API keys belong to one")
+
+// bloxlinkGuildID is the server a Bloxlink block works in, since Bloxlink's
+// API keys belong to one server.
+func bloxlinkGuildID(n *CompiledFlowNode, ctx *FlowContext) (string, error) {
+	guildID, err := n.targetGuildID(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !guildID.IsValid() {
+		return "", errBloxlinkNoServer
+	}
+	return guildID.String(), nil
+}
+
+// executeActionBloxlinkMemberList finds the members of the server who
+// verified as a Roblox user with Bloxlink. The result is null if none did.
+func executeActionBloxlinkMemberList(n *CompiledFlowNode, ctx *FlowContext) error {
+	guildID, err := bloxlinkGuildID(n, ctx)
+	if err != nil {
+		return err
+	}
+	robloxID, _, err := evalRobloxUser(ctx, n)
+	if err != nil {
+		return err
+	}
+	if robloxID == 0 {
+		// No Roblox user has the username, so no member verified as them.
+		ctx.StoreNodeResult(n, thing.Null)
+		return n.ExecuteChildren(ctx)
+	}
+
+	var res struct {
+		DiscordIDs []json.Number `json:"discordIDs"`
+	}
+	path := fmt.Sprintf("/v4/public/guilds/%s/roblox-to-discord/%d", guildID, robloxID)
+	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodGet, path, nil, &res)
+	var integrationErr *integrationError
+	switch {
+	case errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound:
+		// No member of the server verified as the user.
+	case err != nil:
+		return err
+	}
+
+	ids := make([]thing.Thing, 0, len(res.DiscordIDs))
+	for _, id := range res.DiscordIDs {
+		if id == "" {
+			continue
+		}
+		if _, err := strconv.ParseUint(string(id), 10, 64); err != nil {
+			return fmt.Errorf("Bloxlink returned an invalid Discord ID %q", id)
+		}
+		ids = append(ids, thing.NewString(string(id)))
+	}
+	if len(ids) == 0 {
+		ctx.StoreNodeResult(n, thing.Null)
+		return n.ExecuteChildren(ctx)
+	}
+
+	ctx.StoreNodeResult(n, thing.NewObject(map[string]thing.Thing{
+		"roblox_id": thing.NewString(strconv.FormatInt(robloxID, 10)),
+		"user_id":   ids[0],
+		"user_ids":  thing.NewArray(ids),
+	}))
+	return n.ExecuteChildren(ctx)
+}
+
+// executeActionBloxlinkUserUpdate updates a member's roles and nickname with
+// Bloxlink, like they ran /verify.
+func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) error {
+	userID, err := evalSnowflake(ctx, n.Data.UserTarget, "user")
+	if err != nil {
+		return err
+	}
+	guildID, err := bloxlinkGuildID(n, ctx)
+	if err != nil {
+		return err
+	}
+
+	var res struct {
+		AddedRoles   []string `json:"addedRoles"`
+		RemovedRoles []string `json:"removedRoles"`
+		Nickname     *string  `json:"nickname"`
+	}
+	path := fmt.Sprintf("/v4/public/guilds/%s/update-user/%s", guildID, userID)
+	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil, &res)
+	var integrationErr *integrationError
+	if errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound {
+		return fmt.Errorf("Bloxlink couldn't update the member, they may not be in the server: %w", err)
+	}
+	if err != nil {
+		return err
+	}
+
+	// Bloxlink leaves the nickname out when it didn't change it.
+	nickname := ""
+	if res.Nickname != nil {
+		nickname = *res.Nickname
+	}
+	ctx.StoreNodeResult(n, thing.NewObject(map[string]thing.Thing{
+		"added_roles":   bloxlinkRoleNames(res.AddedRoles),
+		"removed_roles": bloxlinkRoleNames(res.RemovedRoles),
+		"nickname":      thing.NewString(nickname),
+	}))
+	return n.ExecuteChildren(ctx)
+}
+
+func bloxlinkRoleNames(names []string) thing.Thing {
+	items := make([]thing.Thing, len(names))
+	for i, name := range names {
+		items[i] = thing.NewString(name)
+	}
+	return thing.NewArray(items)
 }
 
 // robloxGroupRole is a role of a Roblox group, as Open Cloud returns it.
