@@ -151,6 +151,40 @@ func TestEventFilterOneOf(t *testing.T) {
 	assert.True(t, matches(ignoreCase, msg))
 }
 
+func TestEventFilterMultipleValues(t *testing.T) {
+	msg := &gateway.MessageCreateEvent{Message: discord.Message{Content: "Free Nitro at discord-gift.xyz"}}
+	other := &gateway.MessageCreateEvent{Message: discord.Message{Content: "hello"}}
+
+	contains := filter(EventFilterTypeMessageContent, ComparsionModeContains, "steamcommunity.ru")
+	contains.EventFilterValues = []string{"", "discord-gift", "free nitro"}
+	assert.True(t, matches(contains, msg))
+	assert.False(t, matches(contains, other))
+
+	ignoreCase := filter(EventFilterTypeMessageContent, ComparsionModeStartsWith, "!hi")
+	ignoreCase.EventFilterValues = []string{"FREE"}
+	ignoreCase.EventFilterIgnoreCase = true
+	assert.True(t, matches(ignoreCase, msg))
+
+	// Not equal passes only if the content is none of the values.
+	notEqual := filter(EventFilterTypeMessageContent, ComparsionModeNotEqual, "hi")
+	notEqual.EventFilterValues = []string{"hello"}
+	assert.False(t, matches(notEqual, other))
+	assert.True(t, matches(notEqual, msg))
+
+	// An empty first value doesn't match everything.
+	emptyFirst := filter(EventFilterTypeMessageContent, ComparsionModeContains, "")
+	emptyFirst.EventFilterValues = []string{"nitro"}
+	assert.False(t, matches(emptyFirst, other))
+
+	member := &discord.Member{RoleIDs: []discord.RoleID{123}}
+	roleMsg := &gateway.MessageCreateEvent{Member: member}
+	hasRole := filter(EventFilterTypeRoleID, ComparsionModeEqual, "456")
+	hasRole.EventFilterValues = []string{"<@&123>"}
+	assert.True(t, matches(hasRole, roleMsg))
+	hasRole.EventFilterMode = ComparsionModeNotEqual
+	assert.False(t, matches(hasRole, roleMsg))
+}
+
 func TestEventFilterDeletedMessage(t *testing.T) {
 	seen := &guildevent.MessageDelete{
 		MessageDeleteEvent: gateway.MessageDeleteEvent{ID: 1, ChannelID: 2, GuildID: 3},
@@ -193,6 +227,21 @@ func TestFilterEventParameters(t *testing.T) {
 	}
 	assert.True(t, entry.FilterEvent(message("!help me"), testBotID))
 	assert.False(t, entry.FilterEvent(message("{{ params.prefix }}help"), testBotID))
+}
+
+func TestFilterEventMultipleValuesParameters(t *testing.T) {
+	f := filter(EventFilterTypeMessageContent, ComparsionModeContains, "nitro")
+	f.EventFilterValues = []string{"{{ params.word }}"}
+	data := eventFlowWithFilter("message_create", *f)
+	data.Parameters = []FlowParameter{{Key: "word", Type: FlowParameterTypeText, Value: "scam"}}
+	entry, err := CompileEventListener(data)
+	require.NoError(t, err)
+
+	message := func(content string) testEventData {
+		return testEventData{event: &gateway.MessageCreateEvent{Message: discord.Message{Content: content}}}
+	}
+	assert.True(t, entry.FilterEvent(message("a scam link"), testBotID))
+	assert.False(t, entry.FilterEvent(message("hello"), testBotID))
 }
 
 func TestValidateEventFilters(t *testing.T) {

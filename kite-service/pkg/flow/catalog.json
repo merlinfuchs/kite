@@ -261,13 +261,23 @@
               "one_of",
               "not_one_of"
             ],
-            "description": "How the property is compared to the filter value. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
+            "description": "How the property is compared to the filter values. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
           },
           "event_filter_value": {
             "description": "Value to compare against. This is fixed text, the only placeholders it can use are the flow's parameters, like {{params.staff_role}}. Yes or no targets have none.",
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "event_filter_values": {
+            "description": "More values to compare against, like the value. The event passes if it matches any of the values, and with not_equal, not_one_of or role_id not_equal if it matches none of them. Use this to look for several words or links with one filter, since several filters all have to match.",
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
           },
           "event_filter_ignore_case": {
             "description": "Whether message content is compared ignoring upper and lower case.",

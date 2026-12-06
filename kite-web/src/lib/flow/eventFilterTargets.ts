@@ -9,6 +9,10 @@ export const eventFilterTargets: Record<string, string[]> = generated.events;
 // Yes or no filters have no value, equal means yes and not_equal no.
 export const booleanEventFilterTargets: string[] = generated.boolean;
 
+// How many values one event filter can compare with, its value and its more
+// values together. Has to match MaxEventFilterValues in the service.
+export const maxEventFilterValues = 25;
+
 const eventFilterModes: Record<string, string[]> = generated.modes;
 
 export const eventFilterTargetLabels: Record<string, string> = {

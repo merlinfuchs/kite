@@ -479,10 +479,13 @@ type FlowNodeData struct {
 	EventScheduleCron string `json:"event_schedule_cron,omitempty"`
 
 	// Event Filter
-	EventFilterTarget     EventFilterTarget `json:"event_filter_target,omitempty"`
-	EventFilterMode       ComparsionMode    `json:"event_filter_mode,omitempty"`
-	EventFilterValue      string            `json:"event_filter_value,omitempty"`
-	EventFilterIgnoreCase bool              `json:"event_filter_ignore_case,omitempty"`
+	EventFilterTarget EventFilterTarget `json:"event_filter_target,omitempty"`
+	EventFilterMode   ComparsionMode    `json:"event_filter_mode,omitempty"`
+	EventFilterValue  string            `json:"event_filter_value,omitempty"`
+	// More values to compare against. The event passes if it matches any of
+	// the values, or with not equal if it matches none of them.
+	EventFilterValues     []string `json:"event_filter_values,omitempty"`
+	EventFilterIgnoreCase bool     `json:"event_filter_ignore_case,omitempty"`
 
 	// Log
 	LogLevel   provider.LogLevel `json:"log_level,omitempty"`

@@ -367,6 +367,11 @@ export interface FlowNodeData {
   event_filter_target?: EventFilterTarget;
   event_filter_mode?: ComparsionMode;
   event_filter_value?: string;
+  /**
+   * More values to compare against. The event passes if it matches any of
+   * the values, or with not equal if it matches none of them.
+   */
+  event_filter_values?: string[];
   event_filter_ignore_case?: boolean;
   /**
    * Log

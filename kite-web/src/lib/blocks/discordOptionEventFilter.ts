@@ -3,6 +3,7 @@ import { BlockDefinition, SettingsSchema } from "./types";
 import {
   booleanEventFilterTargets,
   getEventFilterModes,
+  maxEventFilterValues,
 } from "../flow/eventFilterTargets";
 
 // Yes or no filters have no value, every other filter needs one, and some
@@ -79,7 +80,7 @@ export const discordOptionEventFilter: BlockDefinition = {
           "not_one_of",
         ])
         .describe(
-          "How the property is compared to the filter value. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
+          "How the property is compared to the filter values. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
         ),
     },
     {
@@ -91,6 +92,16 @@ export const discordOptionEventFilter: BlockDefinition = {
         .optional()
         .describe(
           "Value to compare against. This is fixed text, the only placeholders it can use are the flow's parameters, like {{params.staff_role}}. Yes or no targets have none."
+        ),
+    },
+    {
+      name: "event_filter_values",
+      schema: z
+        .array(z.string().max(1000).min(1))
+        .max(maxEventFilterValues - 1)
+        .optional()
+        .describe(
+          "More values to compare against, like the value. The event passes if it matches any of the values, and with not_equal, not_one_of or role_id not_equal if it matches none of them. Use this to look for several words or links with one filter, since several filters all have to match."
         ),
     },
     {
