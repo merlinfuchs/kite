@@ -13,9 +13,15 @@ INSERT INTO resume_points (
     created_at, 
     expires_at,
     resume_at,
-    interaction_token
+    interaction_token,
+    wait_type,
+    wait_channel_id,
+    wait_user_id,
+    wait_message_id,
+    wait_until,
+    wait_after_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20);
 
 -- name: DeleteResumePoint :exec
 DELETE FROM resume_points WHERE id = $1;
@@ -58,3 +64,19 @@ RETURNING *;
 -- name: DeleteTimerResumePoint :execrows
 -- Deleting is the commit point: a timer only resumes if this deleted it.
 DELETE FROM resume_points WHERE id = $1 AND app_id = $2 AND resume_at IS NOT NULL;
+
+-- name: LatestWaitUntil :one
+-- When the last of the app's flows that wait for a message or reaction stops
+-- waiting, so apps without any skip looking them up for every message.
+SELECT MAX(wait_until)::TIMESTAMP FROM resume_points WHERE app_id = @app_id AND wait_channel_id IS NOT NULL;
+
+-- name: WaitingResumePoints :many
+-- Flows of the app that wait for a message or reaction in the channel, oldest
+-- first.
+SELECT * FROM resume_points
+WHERE app_id = @app_id
+    AND wait_channel_id = @channel_id
+    AND wait_type = @wait_type
+    AND wait_until > @now
+ORDER BY created_at
+LIMIT @max_results;

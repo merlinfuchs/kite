@@ -160,6 +160,10 @@ type AppGatewayRequirements struct {
 	// UsesVoice reports whether the app has flows that play audio. Joining a
 	// voice channel for that needs the bot's own voice state updates.
 	UsesVoice bool
+	// WaitsForMessages and WaitsForReactions report whether the app has flows
+	// that wait for a message or reaction, in servers or DMs.
+	WaitsForMessages  bool
+	WaitsForReactions bool
 }
 
 // Intents are the intents the app needs for what it consumes. Message Content
@@ -185,12 +189,15 @@ func (r AppGatewayRequirements) Intents() Intents {
 	if r.NeedsGuildVoiceStates() {
 		res |= Intents(gateway.IntentGuildVoiceStates)
 	}
+	if r.NeedsDirectMessageReactions() {
+		res |= Intents(gateway.IntentDirectMessageReactions)
+	}
 	return res
 }
 
 // NeedsGuildMessages reports whether the app consumes guild message events.
 func (r AppGatewayRequirements) NeedsGuildMessages() bool {
-	if r.HasMessageInstances {
+	if r.HasMessageInstances || r.WaitsForMessages {
 		return true
 	}
 
@@ -218,6 +225,10 @@ func (r AppGatewayRequirements) NeedsGuildMessages() bool {
 // NeedsDirectMessages reports whether the app consumes messages sent to the
 // bot in DMs.
 func (r AppGatewayRequirements) NeedsDirectMessages() bool {
+	if r.WaitsForMessages {
+		return true
+	}
+
 	for _, t := range r.EventListenerTypes {
 		if t == EventListenerTypeDiscordDirectMessageCreate {
 			return true
@@ -251,6 +262,10 @@ func (r AppGatewayRequirements) NeedsGuildMembers() bool {
 
 // NeedsGuildMessageReactions reports whether the app consumes reaction events.
 func (r AppGatewayRequirements) NeedsGuildMessageReactions() bool {
+	if r.WaitsForReactions {
+		return true
+	}
+
 	for _, t := range r.EventListenerTypes {
 		switch t {
 		case EventListenerTypeDiscordMessageReactionAdd,
@@ -267,6 +282,12 @@ func (r AppGatewayRequirements) NeedsGuildMessageReactions() bool {
 	}
 
 	return false
+}
+
+// NeedsDirectMessageReactions reports whether the app consumes reactions in
+// DMs, which only flows that wait for a reaction do.
+func (r AppGatewayRequirements) NeedsDirectMessageReactions() bool {
+	return r.WaitsForReactions
 }
 
 // NeedsGuildModeration reports whether the app consumes audit log events.

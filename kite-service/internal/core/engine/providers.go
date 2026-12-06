@@ -1060,6 +1060,8 @@ type ResumePointProvider struct {
 
 	appID string
 	links entityLinks
+	// waits learns about flows that wait for a message or reaction.
+	waits *WaitTracker
 }
 
 func NewResumePointProvider(
@@ -1108,12 +1110,23 @@ func (p *ResumePointProvider) CreateResumePoint(ctx context.Context, s flow.Resu
 	switch s.Type {
 	case flow.ResumePointTypeModal:
 		expiresAt = null.NewTime(time.Now().UTC().Add(time.Hour*1), true)
-	case flow.ResumePointTypeTimer:
+	case flow.ResumePointTypeTimer, flow.ResumePointTypeWait:
 		var err error
 		resumeAt, expiresAt, interactionToken, err = p.timerFields(ctx, s)
 		if err != nil {
 			return s, err
 		}
+	}
+
+	var waitType, waitChannelID, waitUserID, waitMessageID, waitAfterID null.String
+	var waitUntil null.Time
+	if s.Type == flow.ResumePointTypeWait && s.Wait != nil {
+		waitType = null.StringFrom(string(s.Wait.Type))
+		waitChannelID = null.StringFrom(s.Wait.ChannelID.String())
+		waitUserID = null.NewString(s.Wait.UserID.String(), s.Wait.UserID.IsValid())
+		waitMessageID = null.NewString(s.Wait.MessageID.String(), s.Wait.MessageID.IsValid())
+		waitAfterID = null.NewString(s.Wait.AfterID.String(), s.Wait.AfterID.IsValid())
+		waitUntil = null.TimeFrom(s.Wait.Until)
 	}
 
 	// TODO: Implement some kind of expiration for other resume point types
@@ -1134,7 +1147,16 @@ func (p *ResumePointProvider) CreateResumePoint(ctx context.Context, s flow.Resu
 		ExpiresAt:         expiresAt,
 		ResumeAt:          resumeAt,
 		InteractionToken:  interactionToken,
+		WaitType:          waitType,
+		WaitChannelID:     waitChannelID,
+		WaitUserID:        waitUserID,
+		WaitMessageID:     waitMessageID,
+		WaitUntil:         waitUntil,
+		WaitAfterID:       waitAfterID,
 	})
+	if err == nil && waitUntil.Valid {
+		p.waits.Add(p.appID, waitUntil.Time)
+	}
 
 	return s, err
 }

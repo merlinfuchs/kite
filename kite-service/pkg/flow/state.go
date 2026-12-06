@@ -23,6 +23,10 @@ type FlowContextState struct {
 	// ones it resumed from, so a cycle through a Wait block can't keep the flow
 	// alive forever. Clicks and submits start a new execution from zero.
 	DurableSleeps int `json:"durable_sleeps,omitempty"`
+
+	// ReplyWaits counts how often this execution waited for a message or
+	// reaction, including the waits it resumed from.
+	ReplyWaits int `json:"reply_waits,omitempty"`
 }
 
 func NewFlowContextState() *FlowContextState {

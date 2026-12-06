@@ -305,6 +305,8 @@ func (c *Client) AppGatewayRequirements(ctx context.Context, appID string) (*sto
 		PluginResources:     row.PluginResources,
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
+		WaitsForMessages:    row.WaitsForMessages,
+		WaitsForReactions:   row.WaitsForReactions,
 	}, nil
 }
 

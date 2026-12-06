@@ -19,6 +19,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/plugin"
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
+	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"github.com/openai/openai-go/v2"
 	"gopkg.in/guregu/null.v4"
 )
@@ -53,6 +54,9 @@ type Env struct {
 	// Voice keeps the voice connections that play audio. Without it, flows
 	// can't play audio.
 	Voice *VoiceManager
+	// Waits knows which apps have flows that wait for a message or reaction.
+	// Without it, those flows only time out.
+	Waits *WaitTracker
 }
 
 type entityLinks struct {
@@ -128,15 +132,21 @@ func (s Env) flowProviders(appID string, session *state.State, links entityLinks
 		MessageTemplate: NewMessageTemplateProvider(appID, s.MessageStore, s.MessageInstanceStore),
 		Variable:        NewVariableProvider(appID, s.VariableStore, s.VariableValueStore),
 		Cooldown:        cooldownProvider,
-		ResumePoint: NewResumePointProvider(
-			s.ResumePointStore,
-			s.TokenCrypt,
-			appID,
-			links,
-		),
-		Secret:      NewSecretProvider(appID, s.AppSecretStore, s.TokenCrypt),
-		Integration: NewIntegrationProvider(appID, s.AppSecretStore, s.AppIntegrationStore, s.TokenCrypt),
+		ResumePoint:     s.resumePointProvider(appID, links),
+		Secret:          NewSecretProvider(appID, s.AppSecretStore, s.TokenCrypt),
+		Integration:     NewIntegrationProvider(appID, s.AppSecretStore, s.AppIntegrationStore, s.TokenCrypt),
 	}
+}
+
+func (s Env) resumePointProvider(appID string, links entityLinks) *ResumePointProvider {
+	p := NewResumePointProvider(
+		s.ResumePointStore,
+		s.TokenCrypt,
+		appID,
+		links,
+	)
+	p.waits = s.Waits
+	return p
 }
 
 // FlowContextData is the trigger of a flow, for test runs.
@@ -275,7 +285,9 @@ func (s Env) executeFlowEvent(
 }
 
 // executeFlowAfterSleep continues a flow after the durable sleep in node. event
-// is the interaction or event the flow ran with before it suspended.
+// is the interaction or event the flow ran with before it suspended. reply is
+// the message or reaction a flow that waits for one continues with, nil when
+// it continues after a sleep or because the wait timed out.
 func (s Env) executeFlowAfterSleep(
 	ctx context.Context,
 	appID string,
@@ -284,6 +296,7 @@ func (s Env) executeFlowAfterSleep(
 	event gateway.Event,
 	links entityLinks,
 	state *flow.FlowContextState,
+	reply *thing.Thing,
 ) {
 	defer s.recoverPanic(appID, links)
 
@@ -299,6 +312,10 @@ func (s Env) executeFlowAfterSleep(
 		fCtx.Discord.MarkInteractionResponded(interaction.ID)
 	}
 
+	if reply != nil {
+		s.finishFlowRun(appID, links, fCtx, node.ResumeWithReply(fCtx, *reply), "Failed to execute flow after wait")
+		return
+	}
 	s.finishFlowRun(appID, links, fCtx, node.ResumeAfterSleep(fCtx), "Failed to execute flow after sleep")
 }
 

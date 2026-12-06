@@ -38,6 +38,12 @@ func (c *Client) CreateResumePoint(ctx context.Context, resumePoint *model.Resum
 		ExpiresAt:         pgtype.Timestamp{Time: resumePoint.ExpiresAt.Time, Valid: resumePoint.ExpiresAt.Valid},
 		ResumeAt:          pgtype.Timestamp{Time: resumePoint.ResumeAt.Time, Valid: resumePoint.ResumeAt.Valid},
 		InteractionToken:  pgtype.Text{String: resumePoint.InteractionToken.String, Valid: resumePoint.InteractionToken.Valid},
+		WaitType:          pgtype.Text{String: resumePoint.WaitType.String, Valid: resumePoint.WaitType.Valid},
+		WaitChannelID:     pgtype.Text{String: resumePoint.WaitChannelID.String, Valid: resumePoint.WaitChannelID.Valid},
+		WaitUserID:        pgtype.Text{String: resumePoint.WaitUserID.String, Valid: resumePoint.WaitUserID.Valid},
+		WaitMessageID:     pgtype.Text{String: resumePoint.WaitMessageID.String, Valid: resumePoint.WaitMessageID.Valid},
+		WaitUntil:         pgtype.Timestamp{Time: resumePoint.WaitUntil.Time, Valid: resumePoint.WaitUntil.Valid},
+		WaitAfterID:       pgtype.Text{String: resumePoint.WaitAfterID.String, Valid: resumePoint.WaitAfterID.Valid},
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create resume point: %w", err)
@@ -101,6 +107,43 @@ func (c *Client) DeleteTimerResumePoint(ctx context.Context, appID string, id st
 	return n == 1, err
 }
 
+func (c *Client) LatestWaitUntil(ctx context.Context, appID string) (null.Time, error) {
+	res, err := c.Q.LatestWaitUntil(ctx, appID)
+	if err != nil {
+		return null.Time{}, err
+	}
+	return null.NewTime(res.Time, res.Valid), nil
+}
+
+func (c *Client) WaitingResumePoints(ctx context.Context, appID string, channelID string, waitType string, now time.Time, limit int) ([]*model.ResumePoint, error) {
+	rows, err := c.Q.WaitingResumePoints(ctx, pgmodel.WaitingResumePointsParams{
+		AppID:      appID,
+		ChannelID:  pgtype.Text{String: channelID, Valid: true},
+		WaitType:   pgtype.Text{String: waitType, Valid: true},
+		Now:        pgtype.Timestamp{Time: now.UTC(), Valid: true},
+		MaxResults: int32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	res := make([]*model.ResumePoint, 0, len(rows))
+	for _, row := range rows {
+		resumePoint, err := rowToResumePoint(row)
+		if err != nil {
+			// Its timeout drops it, like timers that can't be decoded.
+			slog.Error(
+				"Skipping waiting resume point that can't be decoded",
+				slog.String("resume_point_id", row.ID),
+				slog.String("error", err.Error()),
+			)
+			continue
+		}
+		res = append(res, resumePoint)
+	}
+	return res, nil
+}
+
 func (c *Client) DeleteResumePoint(ctx context.Context, id string) error {
 	return c.Q.DeleteResumePoint(ctx, id)
 }
@@ -159,5 +202,11 @@ func rowToResumePoint(row pgmodel.ResumePoint) (*model.ResumePoint, error) {
 		LastUsedAt:        row.LastUsedAt.Time,
 		ResumeAt:          null.NewTime(row.ResumeAt.Time, row.ResumeAt.Valid),
 		InteractionToken:  null.NewString(row.InteractionToken.String, row.InteractionToken.Valid),
+		WaitType:          null.NewString(row.WaitType.String, row.WaitType.Valid),
+		WaitChannelID:     null.NewString(row.WaitChannelID.String, row.WaitChannelID.Valid),
+		WaitUserID:        null.NewString(row.WaitUserID.String, row.WaitUserID.Valid),
+		WaitMessageID:     null.NewString(row.WaitMessageID.String, row.WaitMessageID.Valid),
+		WaitUntil:         null.NewTime(row.WaitUntil.Time, row.WaitUntil.Valid),
+		WaitAfterID:       null.NewString(row.WaitAfterID.String, row.WaitAfterID.Valid),
 	}, nil
 }

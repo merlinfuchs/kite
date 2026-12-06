@@ -49,6 +49,9 @@ func NewEngine(
 	if env.WebhookCache == nil {
 		env.WebhookCache = NewWebhookCache()
 	}
+	if env.Waits == nil && env.ResumePointStore != nil {
+		env.Waits = NewWaitTracker(env.ResumePointStore)
+	}
 
 	return &Engine{
 		env:           env,

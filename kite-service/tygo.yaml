@@ -68,6 +68,7 @@ packages:
       - "handlers_roblox.go"
       - "handlers_utility.go"
       - "handlers_variable.go"
+      - "handlers_wait.go"
       - "provider.go"
       - "test_run.go"
     frontmatter: |

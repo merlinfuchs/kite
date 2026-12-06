@@ -21,6 +21,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/guildevent"
 	"github.com/kitecloud/kite/kite-service/pkg/message"
+	"github.com/kitecloud/kite/kite-service/pkg/thing"
 )
 
 type App struct {
@@ -338,6 +339,17 @@ func (a *App) HandleEvent(appID string, session *state.State, event gateway.Even
 		if session != nil {
 			botID = session.Ready().User.ID
 		}
+
+		// Before routing, which drops DMs that no listener handles. The time
+		// is taken here, as the lookup runs later and may find waits that
+		// only started after a reaction came in.
+		switch event.(type) {
+		case *gateway.MessageCreateEvent, *gateway.MessageReactionAddEvent:
+			if a.env.Waits != nil {
+				go a.resumeWaitingFlows(session, event, botID, time.Now().UTC())
+			}
+		}
+
 		routes, event := a.routesForEvent(event, botID)
 		for _, route := range routes {
 			go route.handler.handleEvent(route.eventType, session, event)
@@ -473,6 +485,7 @@ func (a *App) resumeFlow(
 	// from zero. Menus whose buttons wait before sending the next menu would
 	// otherwise run into the limit after a few clicks.
 	resumePoint.FlowState.DurableSleeps = 0
+	resumePoint.FlowState.ReplyWaits = 0
 
 	go a.env.executeFlowEvent(
 		context.Background(),
@@ -505,11 +518,24 @@ func (a *App) resumeNode(resumePoint *model.ResumePoint) *flow.CompiledFlowNode 
 	return node
 }
 
-// resumeFlowAfterSleep continues a flow whose durable sleep is over. The timer
-// is leased, and only deleted once everything needed to resume was found, so
-// a timer that can't resume yet, e.g. because the engine is still loading,
-// is retried when the lease is over.
+// resumeFlowAfterSleep continues a flow whose durable sleep is over, or whose
+// wait for a message or reaction timed out. The timer is leased, and only
+// deleted once everything needed to resume was found, so a timer that can't
+// resume yet, e.g. because the engine is still loading, is retried when the
+// lease is over.
 func (a *App) resumeFlowAfterSleep(resumePoint *model.ResumePoint, session *state.State) {
+	a.resumeTimer(resumePoint, session, nil)
+}
+
+// resumeFlowWithReply continues a flow that waits for a message or reaction
+// with reply. If it can't resume yet, it keeps waiting.
+func (a *App) resumeFlowWithReply(resumePoint *model.ResumePoint, session *state.State, reply thing.Thing) {
+	a.resumeTimer(resumePoint, session, &reply)
+}
+
+// resumeTimer continues the flow of a timer, with the reply it waited for if
+// there is one.
+func (a *App) resumeTimer(resumePoint *model.ResumePoint, session *state.State, reply *thing.Thing) {
 	// Deleting the owner clears its link, so the timer can never resume.
 	if !resumePoint.CommandID.Valid && !resumePoint.EventListenerID.Valid && !resumePoint.MessageInstanceID.Valid {
 		a.dropTimer(resumePoint, "its command, event listener or message was deleted")
@@ -559,6 +585,7 @@ func (a *App) resumeFlowAfterSleep(resumePoint *model.ResumePoint, session *stat
 		event,
 		a.entityLinksFromResumePoint(resumePoint),
 		&state,
+		reply,
 	)
 }
 

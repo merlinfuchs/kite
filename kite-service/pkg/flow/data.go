@@ -265,6 +265,8 @@ const (
 	FlowNodeTypeControlAICheck               FlowNodeType = "control_ai_check"
 
 	FlowNodeTypeSuspendResponseModal FlowNodeType = "suspend_response_modal"
+	FlowNodeTypeSuspendWaitMessage   FlowNodeType = "suspend_wait_message"
+	FlowNodeTypeSuspendWaitReaction  FlowNodeType = "suspend_wait_reaction"
 
 	// Roblox group blocks
 	FlowNodeTypeActionRobloxGroupMemberGet          FlowNodeType = "action_roblox_group_member_get"
@@ -511,6 +513,11 @@ type FlowNodeData struct {
 	LoopCount string `json:"loop_count,omitempty"`
 	// Sleep
 	SleepDurationSeconds string `json:"sleep_duration_seconds,omitempty"`
+
+	// Wait for message, Wait for reaction
+	WaitFrom           WaitFrom     `json:"wait_from,omitempty"`
+	WaitLocation       WaitLocation `json:"wait_location,omitempty"`
+	WaitTimeoutSeconds string       `json:"wait_timeout_seconds,omitempty"`
 }
 
 // flowNodeDataFields maps the JSON names of FlowNodeData's fields to their
@@ -916,6 +923,28 @@ type CommandDisabledIntegrationType string
 const (
 	CommandDisabledIntegrationTypeGuildInstall CommandDisabledIntegrationType = "guild_install"
 	CommandDisabledIntegrationTypeUserInstall  CommandDisabledIntegrationType = "user_install"
+)
+
+// WaitFrom is whose message or reaction a wait block waits for.
+type WaitFrom string
+
+const (
+	// WaitFromUser waits for the user in user_target, or the user the flow
+	// runs for. It's the default.
+	WaitFromUser WaitFrom = "user"
+	// WaitFromAnyone waits for anyone but bots.
+	WaitFromAnyone WaitFrom = "anyone"
+)
+
+// WaitLocation is where a wait block waits.
+type WaitLocation string
+
+const (
+	// WaitLocationChannel waits in channel_target, or the channel the flow
+	// runs in. It's the default.
+	WaitLocationChannel WaitLocation = "channel"
+	// WaitLocationDM waits in the DMs of the user with the bot.
+	WaitLocationDM WaitLocation = "dm"
 )
 
 type EventFilterTarget string

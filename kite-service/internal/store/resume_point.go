@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"gopkg.in/guregu/null.v4"
 )
 
 type ResumePointStore interface {
@@ -24,4 +25,11 @@ type ResumePointStore interface {
 	// DeleteTimerResumePoint reports whether it deleted the timer. Only the
 	// caller that deleted it may resume the flow.
 	DeleteTimerResumePoint(ctx context.Context, appID string, id string) (bool, error)
+	// LatestWaitUntil is when the last flow of the app that waits for a
+	// message or reaction stops waiting, null if none ever did.
+	LatestWaitUntil(ctx context.Context, appID string) (null.Time, error)
+	// WaitingResumePoints returns up to limit flows of the app that wait for
+	// a message or reaction of waitType in the channel at now, oldest first.
+	// They're claimed with DeleteTimerResumePoint.
+	WaitingResumePoints(ctx context.Context, appID string, channelID string, waitType string, now time.Time, limit int) ([]*model.ResumePoint, error)
 }

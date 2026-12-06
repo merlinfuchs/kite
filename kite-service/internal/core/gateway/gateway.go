@@ -279,6 +279,8 @@ func (g *Gateway) appRequirements(ctx context.Context) (model.AppGatewayRequirem
 		PluginEventTypes:    g.pluginRegistry.EventTypesForResources(row.PluginResources),
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
+		WaitsForMessages:    row.WaitsForMessages,
+		WaitsForReactions:   row.WaitsForReactions,
 	}, nil
 }
 

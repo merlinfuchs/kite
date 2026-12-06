@@ -37,9 +37,15 @@ INSERT INTO resume_points (
     created_at, 
     expires_at,
     resume_at,
-    interaction_token
+    interaction_token,
+    wait_type,
+    wait_channel_id,
+    wait_user_id,
+    wait_message_id,
+    wait_until,
+    wait_after_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 `
 
 type CreateResumePointParams struct {
@@ -57,6 +63,12 @@ type CreateResumePointParams struct {
 	ExpiresAt         pgtype.Timestamp
 	ResumeAt          pgtype.Timestamp
 	InteractionToken  pgtype.Text
+	WaitType          pgtype.Text
+	WaitChannelID     pgtype.Text
+	WaitUserID        pgtype.Text
+	WaitMessageID     pgtype.Text
+	WaitUntil         pgtype.Timestamp
+	WaitAfterID       pgtype.Text
 }
 
 func (q *Queries) CreateResumePoint(ctx context.Context, arg CreateResumePointParams) error {
@@ -75,6 +87,12 @@ func (q *Queries) CreateResumePoint(ctx context.Context, arg CreateResumePointPa
 		arg.ExpiresAt,
 		arg.ResumeAt,
 		arg.InteractionToken,
+		arg.WaitType,
+		arg.WaitChannelID,
+		arg.WaitUserID,
+		arg.WaitMessageID,
+		arg.WaitUntil,
+		arg.WaitAfterID,
 	)
 	return err
 }
@@ -141,6 +159,19 @@ func (q *Queries) HasDueTimerResumePoints(ctx context.Context, now pgtype.Timest
 	return exists, err
 }
 
+const latestWaitUntil = `-- name: LatestWaitUntil :one
+SELECT MAX(wait_until)::TIMESTAMP FROM resume_points WHERE app_id = $1 AND wait_channel_id IS NOT NULL
+`
+
+// When the last of the app's flows that wait for a message or reaction stops
+// waiting, so apps without any skip looking them up for every message.
+func (q *Queries) LatestWaitUntil(ctx context.Context, appID string) (pgtype.Timestamp, error) {
+	row := q.db.QueryRow(ctx, latestWaitUntil, appID)
+	var column_1 pgtype.Timestamp
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const leaseDueTimerResumePoints = `-- name: LeaseDueTimerResumePoints :many
 UPDATE resume_points SET resume_at = $1 WHERE id IN (
     SELECT due.id FROM resume_points due
@@ -149,7 +180,7 @@ UPDATE resume_points SET resume_at = $1 WHERE id IN (
     LIMIT $4
     FOR UPDATE SKIP LOCKED
 )
-RETURNING id, type, app_id, command_id, event_listener_id, message_id, message_instance_id, flow_source_id, flow_node_id, flow_state, created_at, expires_at, last_used_at, resume_at, interaction_token
+RETURNING id, type, app_id, command_id, event_listener_id, message_id, message_instance_id, flow_source_id, flow_node_id, flow_state, created_at, expires_at, last_used_at, resume_at, interaction_token, wait_type, wait_channel_id, wait_user_id, wait_message_id, wait_until, wait_after_id
 `
 
 type LeaseDueTimerResumePointsParams struct {
@@ -191,6 +222,12 @@ func (q *Queries) LeaseDueTimerResumePoints(ctx context.Context, arg LeaseDueTim
 			&i.LastUsedAt,
 			&i.ResumeAt,
 			&i.InteractionToken,
+			&i.WaitType,
+			&i.WaitChannelID,
+			&i.WaitUserID,
+			&i.WaitMessageID,
+			&i.WaitUntil,
+			&i.WaitAfterID,
 		); err != nil {
 			return nil, err
 		}
@@ -203,7 +240,7 @@ func (q *Queries) LeaseDueTimerResumePoints(ctx context.Context, arg LeaseDueTim
 }
 
 const resumePoint = `-- name: ResumePoint :one
-SELECT id, type, app_id, command_id, event_listener_id, message_id, message_instance_id, flow_source_id, flow_node_id, flow_state, created_at, expires_at, last_used_at, resume_at, interaction_token FROM resume_points WHERE id = $1 AND app_id = $2
+SELECT id, type, app_id, command_id, event_listener_id, message_id, message_instance_id, flow_source_id, flow_node_id, flow_state, created_at, expires_at, last_used_at, resume_at, interaction_token, wait_type, wait_channel_id, wait_user_id, wait_message_id, wait_until, wait_after_id FROM resume_points WHERE id = $1 AND app_id = $2
 `
 
 type ResumePointParams struct {
@@ -231,6 +268,12 @@ func (q *Queries) ResumePoint(ctx context.Context, arg ResumePointParams) (Resum
 		&i.LastUsedAt,
 		&i.ResumeAt,
 		&i.InteractionToken,
+		&i.WaitType,
+		&i.WaitChannelID,
+		&i.WaitUserID,
+		&i.WaitMessageID,
+		&i.WaitUntil,
+		&i.WaitAfterID,
 	)
 	return i, err
 }
@@ -248,4 +291,72 @@ type TouchResumePointParams struct {
 func (q *Queries) TouchResumePoint(ctx context.Context, arg TouchResumePointParams) error {
 	_, err := q.db.Exec(ctx, touchResumePoint, arg.UsedAt, arg.ID, arg.AppID)
 	return err
+}
+
+const waitingResumePoints = `-- name: WaitingResumePoints :many
+SELECT id, type, app_id, command_id, event_listener_id, message_id, message_instance_id, flow_source_id, flow_node_id, flow_state, created_at, expires_at, last_used_at, resume_at, interaction_token, wait_type, wait_channel_id, wait_user_id, wait_message_id, wait_until, wait_after_id FROM resume_points
+WHERE app_id = $1
+    AND wait_channel_id = $2
+    AND wait_type = $3
+    AND wait_until > $4
+ORDER BY created_at
+LIMIT $5
+`
+
+type WaitingResumePointsParams struct {
+	AppID      string
+	ChannelID  pgtype.Text
+	WaitType   pgtype.Text
+	Now        pgtype.Timestamp
+	MaxResults int32
+}
+
+// Flows of the app that wait for a message or reaction in the channel, oldest
+// first.
+func (q *Queries) WaitingResumePoints(ctx context.Context, arg WaitingResumePointsParams) ([]ResumePoint, error) {
+	rows, err := q.db.Query(ctx, waitingResumePoints,
+		arg.AppID,
+		arg.ChannelID,
+		arg.WaitType,
+		arg.Now,
+		arg.MaxResults,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ResumePoint
+	for rows.Next() {
+		var i ResumePoint
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.AppID,
+			&i.CommandID,
+			&i.EventListenerID,
+			&i.MessageID,
+			&i.MessageInstanceID,
+			&i.FlowSourceID,
+			&i.FlowNodeID,
+			&i.FlowState,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.LastUsedAt,
+			&i.ResumeAt,
+			&i.InteractionToken,
+			&i.WaitType,
+			&i.WaitChannelID,
+			&i.WaitUserID,
+			&i.WaitMessageID,
+			&i.WaitUntil,
+			&i.WaitAfterID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
