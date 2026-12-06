@@ -203,6 +203,7 @@ import {
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { GuildChoiceSetting, guildChoiceSettings } from "@/lib/guildSettings";
 import FlowDialogTrigger from "./FlowDialogTrigger";
 import FlowJsonInput from "./FlowJsonInput";
 import FlowCodeInput from "./FlowCodeInput";
@@ -284,6 +285,12 @@ export const settingInputs: Record<string, any> = {
   audio_leave_after: AudioLeaveAfterInput,
   status_data: StatusDataInput,
   server_profile_data: ServerProfileDataInput,
+  verification_level: guildChoiceInput("verification_level"),
+  default_message_notifications: guildChoiceInput(
+    "default_message_notifications"
+  ),
+  explicit_content_filter: guildChoiceInput("explicit_content_filter"),
+  afk_timeout: guildChoiceInput("afk_timeout"),
   role_data: RoleDataInput,
   role_target: RoleTargetInput,
   variable_id: VariableIdInput,
@@ -4923,6 +4930,28 @@ function StatusDataInput({ data, updateData, errors }: InputProps) {
       )}
     </>
   );
+}
+
+// A server setting picked from a list, of the Edit server block. A function
+// declaration, as settingInputs calls it before this point of the file.
+function guildChoiceInput(setting: GuildChoiceSetting) {
+  const { title, description, options } = guildChoiceSettings[setting];
+
+  return function GuildChoiceInput({ data, updateData, errors }: InputProps) {
+    return (
+      <BaseInput
+        type="select"
+        field={setting}
+        title={title}
+        description={description}
+        options={options}
+        value={String(data[setting] ?? "")}
+        updateValue={(v) => updateData({ [setting]: v || undefined })}
+        errors={errors}
+        clearable
+      />
+    );
+  };
 }
 
 function ServerProfileDataInput({ data, updateData, errors }: InputProps) {

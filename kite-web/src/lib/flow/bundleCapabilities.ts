@@ -53,6 +53,10 @@ export const capabilityGroups = [
     ],
   },
   {
+    label: "Changes your server's name and settings",
+    types: ["action_guild_edit"],
+  },
+  {
     label: "Creates invites to your server",
     types: ["action_invite_create"],
   },

@@ -55,6 +55,7 @@ import { discordEntryCommand } from "./discordEntryCommand";
 import { discordEntryComponentButton } from "./discordEntryComponentButton";
 import { discordEntryEvent } from "./discordEntryEvent";
 import { discordForumPostCreate } from "./discordForumPostCreate";
+import { discordGuildEdit } from "./discordGuildEdit";
 import { discordGuildGet } from "./discordGuildGet";
 import { discordInviteCreate } from "./discordInviteCreate";
 import { discordMemberBan } from "./discordMemberBan";
@@ -175,6 +176,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordRoleEdit,
   discordRoleDelete,
   discordGuildGet,
+  discordGuildEdit,
   discordChannelCreate,
   discordChannelEdit,
   discordChannelDelete,
