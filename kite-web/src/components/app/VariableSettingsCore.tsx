@@ -7,7 +7,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Input } from "../ui/input";
 import { useForm } from "react-hook-form";
 import {
@@ -30,9 +29,9 @@ import { Switch } from "../ui/switch";
 import {
   defaultVariableMaxAgeSeconds,
   formatVariableMaxAge,
+  VariableMaxAgeAlert,
   VariableMaxAgeSelect,
 } from "./VariableCreateDialog";
-import { AlertTriangleIcon } from "lucide-react";
 
 interface FormFields {
   name: string;
@@ -56,6 +55,10 @@ export default function VariableSettingsCore() {
   const hasAutoDelete = form.watch("has_auto_delete");
   const maxAgeSeconds = form.watch("max_age_seconds");
   const maxAgeLabel = formatVariableMaxAge(maxAgeSeconds);
+  const newMaxAgeSeconds = hasAutoDelete ? maxAgeSeconds : 0;
+  const maxAgeChanged =
+    newMaxAgeSeconds > 0 &&
+    newMaxAgeSeconds !== (variable?.max_age_seconds ?? 0);
 
   useEffect(() => {
     if (variable) {
@@ -155,11 +158,11 @@ export default function VariableSettingsCore() {
                   <FormItem className="flex flex-row items-center justify-between space-y-0">
                     <div className="space-y-0.5">
                       <FormLabel className="text-sm">
-                        Auto-delete stored value
+                        Delete old values
                       </FormLabel>
                       <FormDescription>
-                        Automatically delete each stored value after it
-                        hasn&apos;t been updated for a set duration.
+                        Delete each value when it hasn&apos;t been changed for a
+                        while, like for cooldowns.
                       </FormDescription>
                     </div>
                     <FormControl>
@@ -174,15 +177,7 @@ export default function VariableSettingsCore() {
               />
               {hasAutoDelete && (
                 <div className="space-y-3 border-t pt-3">
-                  <Alert variant="destructive">
-                    <AlertTriangleIcon className="h-4 w-4" />
-                    <AlertTitle>Destructive setting</AlertTitle>
-                    <AlertDescription>
-                      Stored values will be permanently deleted {maxAgeLabel}{" "}
-                      after their last update. This action can and will cause
-                      irreversible data loss.
-                    </AlertDescription>
-                  </Alert>
+                  <VariableMaxAgeAlert maxAgeLabel={maxAgeLabel} />
                   <FormField
                     control={form.control}
                     name="max_age_seconds"
@@ -194,10 +189,6 @@ export default function VariableSettingsCore() {
                           value={field.value || defaultVariableMaxAgeSeconds}
                           onChange={field.onChange}
                         />
-                        <FormDescription>
-                          Delete each stored value after it hasn&apos;t been
-                          updated for this long (1 minute to 365 days).
-                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -211,9 +202,10 @@ export default function VariableSettingsCore() {
             <ConfirmDialog
               title="Are you sure that you want to update the variable settings?"
               description={
-                hasAutoDelete
-                  ? `Auto-deleting stored values is a destructive action. Any stored value not updated for ${maxAgeLabel} (including existing values already older than ${maxAgeLabel}) can and will be permanently deleted and cannot be undone.`
-                  : "Changing if the variable is scoped or not will delete all associated data and cannot be undone."
+                "Changing if the variable is scoped or not will delete all associated data and cannot be undone." +
+                (maxAgeChanged
+                  ? ` Values that haven't been changed for ${maxAgeLabel} will be deleted, also the ones you already have.`
+                  : "")
               }
               onConfirm={saveSettings}
             >

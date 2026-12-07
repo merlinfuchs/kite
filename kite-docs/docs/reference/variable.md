@@ -14,7 +14,7 @@ Blocks that use a scoped variable need a scope. They fail when it's empty, like 
 
 Each value can be up to 64 KB, about 60,000 characters of text. A block that would make a value larger fails, and the value stays as it was. For text that grows on every run, like a chat history for an AI block, keep only the latest part, like the last 20 messages.
 
-You can enable **Auto-delete stored value** when creating a variable or in its settings to automatically delete each stored value after it hasn't been updated for a set duration (from 1 minute up to 365 days, using presets like `5 minutes`, `15 minutes`, `30 minutes`, `1 hour`, `6 hours`, `24 hours`, `3 days`, `7 days`, `30 days`, `90 days`, or a custom duration). Updating a value resets its timer.
+Turn on `Delete old values` when you create a variable, or later in its settings, to delete each value once it hasn't been changed for a set time, like 5 minutes or 30 days. The time can be 1 minute to 365 days. Changing a value starts its time again, reading it doesn't. Flows and the dashboard stop seeing an old value right away, and it's deleted for good within an hour.
 
 ![Example Variable](./img/example-variable.webp)
 

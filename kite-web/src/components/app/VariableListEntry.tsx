@@ -63,7 +63,7 @@ export default function VariableListEntry({
             ? "multiple values scoped by a specific key."
             : "one value."}
           {maxAgeLabel &&
-            ` Values are deleted after ${maxAgeLabel} without an update.`}
+            ` Values are deleted when they haven't been changed for ${maxAgeLabel}.`}
         </CardDescription>
       </CardHeader>
       <CardFooter className="flex space-x-3">

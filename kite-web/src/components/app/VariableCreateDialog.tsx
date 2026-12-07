@@ -7,17 +7,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AlertTriangleIcon } from "lucide-react";
 import { ReactNode, useState } from "react";
@@ -232,6 +222,24 @@ export function VariableMaxAgeSelect({
   );
 }
 
+export function VariableMaxAgeAlert({
+  maxAgeLabel,
+}: {
+  maxAgeLabel: string | null;
+}) {
+  return (
+    <Alert variant="destructive">
+      <AlertTriangleIcon className="h-4 w-4" />
+      <AlertTitle>Values are deleted on their own</AlertTitle>
+      <AlertDescription>
+        Your flows and the dashboard stop seeing a value once it hasn&apos;t
+        been changed for {maxAgeLabel}. It&apos;s deleted for good within an
+        hour. Reading a value doesn&apos;t count as a change.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 interface FormFields {
   name: string;
   scoped: boolean;
@@ -247,7 +255,6 @@ export default function VariableCreateDialog({
   onVariableCreated?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const appId = useAppId();
 
@@ -265,7 +272,7 @@ export default function VariableCreateDialog({
   const maxAgeSeconds = form.watch("max_age_seconds");
   const maxAgeLabel = formatVariableMaxAge(maxAgeSeconds);
 
-  function createVariable(data: FormFields) {
+  function onSubmit(data: FormFields) {
     if (createMutation.isPending) return;
 
     const effectiveMaxAge = data.has_auto_delete ? data.max_age_seconds : 0;
@@ -284,14 +291,12 @@ export default function VariableCreateDialog({
               max_age_seconds: effectiveMaxAge,
             });
             toast.success("Variable created.");
-            setConfirmOpen(false);
             setOpen(false);
 
             if (onVariableCreated) {
               onVariableCreated(res.data.id);
             }
           } else {
-            setConfirmOpen(false);
             if (res.error.code === "validation_failed") {
               setValidationErrors(form, res.error.data);
             } else {
@@ -303,17 +308,6 @@ export default function VariableCreateDialog({
         },
       }
     );
-  }
-
-  function onSubmit(data: FormFields) {
-    if (createMutation.isPending) return;
-
-    if (data.has_auto_delete && data.max_age_seconds > 0) {
-      setConfirmOpen(true);
-      return;
-    }
-
-    createVariable(data);
   }
 
   return (
@@ -371,11 +365,11 @@ export default function VariableCreateDialog({
                   <FormItem className="flex flex-row items-center justify-between space-y-0">
                     <div className="space-y-0.5">
                       <FormLabel className="text-sm">
-                        Auto-delete stored value
+                        Delete old values
                       </FormLabel>
                       <FormDescription>
-                        Automatically delete each stored value after it
-                        hasn&apos;t been updated for a set duration.
+                        Delete each value when it hasn&apos;t been changed for a
+                        while, like for cooldowns.
                       </FormDescription>
                     </div>
                     <FormControl>
@@ -390,15 +384,7 @@ export default function VariableCreateDialog({
               />
               {hasAutoDelete && (
                 <div className="space-y-3 border-t pt-3">
-                  <Alert variant="destructive">
-                    <AlertTriangleIcon className="h-4 w-4" />
-                    <AlertTitle>Destructive setting</AlertTitle>
-                    <AlertDescription>
-                      Stored values will be permanently deleted {maxAgeLabel}{" "}
-                      after their last update. This action can and will cause
-                      irreversible data loss.
-                    </AlertDescription>
-                  </Alert>
+                  <VariableMaxAgeAlert maxAgeLabel={maxAgeLabel} />
                   <FormField
                     control={form.control}
                     name="max_age_seconds"
@@ -409,10 +395,6 @@ export default function VariableCreateDialog({
                           value={field.value || defaultVariableMaxAgeSeconds}
                           onChange={field.onChange}
                         />
-                        <FormDescription>
-                          Delete each stored value after it hasn&apos;t been
-                          updated for this long (1 minute to 365 days).
-                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -428,35 +410,6 @@ export default function VariableCreateDialog({
           </form>
         </Form>
       </DialogContent>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Enable auto-deletion of stored values?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Auto-deleting stored values is a destructive action. Any stored
-              value that hasn&apos;t been updated for{" "}
-              <span className="font-semibold text-foreground">
-                {maxAgeLabel}
-              </span>{" "}
-              can and will be permanently deleted and cannot be recovered.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setConfirmOpen(false)}>
-              Cancel
-            </AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => createVariable(form.getValues())}
-            >
-              Confirm
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Dialog>
   );
 }
