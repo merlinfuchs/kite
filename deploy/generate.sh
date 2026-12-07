@@ -72,6 +72,7 @@ render() {
   out="${out//@OPENPANEL_PATH@/$openpanel_path}"
   out="${out//@CADDY_DIR@/$CADDY_DIR}"
   out="${out//@CADDY_CONF_PATH@/$CADDY_CONF_PATH}"
+  out="${out//@CADDY_MEMORY_MAX@/$CADDY_MEMORY_MAX}"
   out="${out//@UPSTREAMS@/$upstreams}"
   out="${out//@SUPPORT_DIR@/$SUPPORT_DIR}"
   out="${out//@HARDENING@/$hardening}"
@@ -101,20 +102,24 @@ read -r -d '' caddy_template <<'EOF' || true
 }
 
 # One file a day, deleted after 14 days in total, which the privacy policy
-# promises. Caddy leaves out the Authorization and Cookie headers.
+# promises. The size limit is only there so a day never needs two files.
+# Caddy leaves out the Authorization and Cookie headers.
 (access_log) {
 	log {
 		output file /var/log/caddy/access.log {
 			roll_interval 24h
+			roll_size 10GiB
 			roll_keep 13
 			roll_keep_for 13d
 		}
 	}
 }
 
-# Rate limits count events in a sliding window and reject requests over them,
-# with a Retry-After. Each allows its rate plus a burst of requests at once.
-# Zones of the same name share their counts.
+# Rate limits allow at most `events` requests in any `window` and reject the
+# ones over it, with a Retry-After. The windows are about as long as the burst
+# nginx allowed took to refill. Zones of the same name share their counts.
+# Each key holds a slot for every event of its zone, so keys are swept soon
+# after their window passes.
 (api) {
 	encode zstd gzip
 	request_body {
@@ -141,6 +146,7 @@ read -r -d '' caddy_template <<'EOF' || true
 	@webhook path /v1/webhooks/* /v1/billing/webhook
 	handle @webhook {
 		rate_limit {
+			sweep_interval 10s
 			zone kite_webhook {
 				key {client_ip}
 				events 120
@@ -155,6 +161,7 @@ read -r -d '' caddy_template <<'EOF' || true
 	# outage.
 	handle /v1/oauth/token {
 		rate_limit {
+			sweep_interval 10s
 			zone kite_oauth_token {
 				key {client_ip}
 				events 120
@@ -168,6 +175,8 @@ read -r -d '' caddy_template <<'EOF' || true
 	# they make keys in the others.
 	handle {
 		rate_limit {
+			sweep_interval 10s
+
 			# Caddy can't tell real tokens from made up ones, so every IP has
 			# a limit too, high enough for all users of a client like Claude
 			# together.
@@ -239,7 +248,9 @@ read -r -d '' caddy_template <<'EOF' || true
 # Paths of pages have no trailing slash, so /tools/ redirects to /tools, the
 # canonical URL.
 (no_trailing_slash) {
-	@trailing_slash path_regexp trailing_slash ^/(.+)/$
+	# The path can't start with a backslash or whitespace after the slash.
+	# Browsers would read /\evil.com as //evil.com, another site.
+	@trailing_slash path_regexp trailing_slash `^/([^/\\\s].*)/$`
 	redir @trailing_slash /{re.trailing_slash.1}{?query} 301
 }
 
@@ -318,6 +329,7 @@ www.@WEB_DOMAIN@ {
 		# Each client IP gets a limit, so one can't use up the web server's
 		# limit for the API for everyone.
 		rate_limit {
+			sweep_interval 10s
 			zone kite_web {
 				key {client_ip}
 				events 120
@@ -390,6 +402,7 @@ StateDirectory=caddy
 LogsDirectory=caddy
 RuntimeDirectory=caddy
 LimitNOFILE=1048576
+MemoryMax=@CADDY_MEMORY_MAX@
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 @HARDENING@
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE

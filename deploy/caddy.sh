@@ -43,9 +43,17 @@ ssh -t "$DEPLOY_HOST" "set -e
   $REMOTE_SUDO
   \$S install -d -m 755 '$CADDY_DIR'
   cd '$CADDY_DIR'
-  if [ -f caddy ]; then \$S cp -p caddy caddy.prev; fi
   \$S install -m 755 /tmp/kite-caddy caddy.new
-  \$S mv caddy.new caddy
   rm -f /tmp/kite-caddy
+  # A new version could reject the installed config, which deploy/server.sh
+  # checked with the old one. Checked like there, as the user Caddy runs as.
+  if [ -f '$CADDY_CONF_PATH' ] && ! \$S runuser -u caddy -- env XDG_DATA_HOME=/var/lib XDG_CONFIG_HOME=/var/lib/caddy/config \\
+    ./caddy.new validate --adapter caddyfile --config '$CADDY_CONF_PATH'; then
+    echo 'The new Caddy rejects the installed config, keeping the previous one'
+    \$S rm caddy.new
+    exit 1
+  fi
+  if [ -f caddy ]; then \$S cp -p caddy caddy.prev; fi
+  \$S mv caddy.new caddy
   ./caddy version
   $restart"

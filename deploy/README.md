@@ -43,9 +43,10 @@ The access logs roll over once a day and are deleted after 14 days, which the pr
 
 kite.onl used to be served by nginx, with a certificate from certbot. To switch:
 
-1. Run `./deploy/caddy.sh`, then `./deploy/server.sh`. They install Caddy and its config without starting it, nginx keeps serving.
-2. On the server, `ufw allow 443/udp` for HTTP/3, then `systemctl disable --now nginx && systemctl enable --now caddy`. Requests fail for the few seconds until Caddy has its certificates.
-3. Check that requests for apps go to the cluster that runs them. Each answer has the cluster's index in `X-Cluster-Index`, which should be 3, 2, 1 and 0 for these, with 4 clusters:
+1. On the server, check that `/etc/nginx/sites-enabled` only has `kite`. Sites in other files would go down with nginx, add them to the Caddyfile first.
+2. Run `./deploy/caddy.sh`, then `./deploy/server.sh`. They install Caddy and its config without starting it, nginx keeps serving.
+3. On the server, `ufw allow 443/udp` for HTTP/3, then `systemctl disable --now nginx && systemctl enable --now caddy`. Requests fail for the few seconds until Caddy has its certificates.
+4. Check that requests for apps go to the cluster that runs them. Each answer has the cluster's index in `X-Cluster-Index`, which should be 3, 2, 1 and 0 for these, with 4 clusters:
 
    ```shell
    for id in 1234567890123456789 1300000000000000002 1300000000000000004 1300000000000000003; do
