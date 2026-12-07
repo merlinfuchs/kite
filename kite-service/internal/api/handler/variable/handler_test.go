@@ -174,3 +174,12 @@ func TestVariableDefaultValue(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, res)
 	assert.False(t, s.saved.DefaultValue.Valid)
 }
+
+// A default has to fit in a stored value, or changes that start from it fail.
+func TestVariableDefaultValueTooLarge(t *testing.T) {
+	h := NewVariableHandler(&captureVariableStore{}, &memoryValueStore{})
+	def := strings.Repeat("a", 70_000)
+
+	code, res := request(t, nil, http.MethodPost, "/variables", `{"name":"xp","scoped":true,"default_value":"`+def+`"}`, handler.TypedWithBody(h.HandleVariableCreate))
+	assert.Equal(t, http.StatusBadRequest, code, res)
+}

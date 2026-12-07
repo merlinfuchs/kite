@@ -13,6 +13,7 @@ import (
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"gopkg.in/guregu/null.v4"
 )
@@ -50,10 +51,7 @@ func (req VariableCreateRequest) Validate() error {
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
 		),
-		validation.Field(
-			&req.DefaultValue,
-			validation.Length(0, MaxVariableValueLength),
-		),
+		validation.Field(&req.DefaultValue, validation.By(validateVariableDefaultValue)),
 	)
 }
 
@@ -86,10 +84,7 @@ func (req VariableUpdateRequest) Validate() error {
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
 		),
-		validation.Field(
-			&req.DefaultValue,
-			validation.Length(0, MaxVariableValueLength),
-		),
+		validation.Field(&req.DefaultValue, validation.By(validateVariableDefaultValue)),
 	)
 }
 
@@ -113,6 +108,23 @@ func VariableToWire(variable *model.Variable) *Variable {
 		UpdatedAt:       variable.UpdatedAt,
 		TotalValues:     variable.TotalValues,
 	}
+}
+
+// validateVariableDefaultValue checks that a default fits in a stored value,
+// so changes that start from it can be stored.
+func validateVariableDefaultValue(value any) error {
+	def := value.(null.String)
+	if !def.Valid {
+		return nil
+	}
+	data, err := json.Marshal(def.String)
+	if err != nil {
+		return err
+	}
+	if len(data) > provider.MaxVariableValueSize {
+		return errors.New("must be at most 64 KB")
+	}
+	return nil
 }
 
 // MaxVariableValueLength is the maximum size of a value entered in the
