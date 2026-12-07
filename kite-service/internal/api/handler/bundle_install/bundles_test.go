@@ -230,6 +230,28 @@ func TestBundleCreateAndPublish(t *testing.T) {
 	assert.Equal(t, "cmd1", content.Commands[0].ID)
 }
 
+// Every app adding it would get the error saving gives, so publishing does.
+func TestBundleCreateChecksBlocks(t *testing.T) {
+	commands := &memoryCommandStore{commands: []*model.Command{{
+		ID:   "cmd0",
+		Name: "ping",
+		FlowSource: flow.FlowData{Nodes: []flow.FlowNode{
+			{ID: "entry", Type: flow.FlowNodeTypeEntryCommand, Data: flow.FlowNodeData{Name: "ping"}},
+			{ID: "filter", Type: flow.FlowNodeTypeOptionEventFilter},
+		}},
+	}}}
+	bundles := &userBundleStore{bundles: map[string]*model.Bundle{}, versions: map[string]map[int][]byte{}}
+	h := NewBundleInstallHandler(
+		nil, bundles, commands, &appEventListenerStore{}, &appMessageStore{}, &memoryVariableStore{},
+		&bannedUserStore{bans: map[string]string{}}, nil, nil, nil, nil, 2, nil, nil,
+	)
+
+	code, res := callAs(t, handler.TypedWithBody(h.HandleBundleCreate), "user", "app", "", createRequest("Mod", "cmd0"))
+	assert.Equal(t, "invalid_flow", errorCode(res), code)
+	assert.Contains(t, res["error"].(map[string]any)["message"], "command ping: 'Event Filter' can't be used in commands")
+	assert.Empty(t, bundles.bundles)
+}
+
 func TestBundleCreateLimits(t *testing.T) {
 	h, _ := bundlesHandler(maxBundleItems + 1)
 	create := handler.TypedWithBody(h.HandleBundleCreate)
