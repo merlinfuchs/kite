@@ -75,15 +75,28 @@ func flowContextName(context FlowContextType) string {
 // Saving checks it, not compiling, so flows saved before keep running.
 func CheckBlocks(data FlowData, entry *CompiledFlowNode) error {
 	context := entry.FlowContext()
-	for _, node := range data.Nodes {
-		if !blockAllowedIn(node.Type, context) {
-			return fmt.Errorf("'%s' can't be used in %s", blockTitle(node.Type), flowContextName(context))
-		}
+	if err := checkBlockContexts(data, context); err != nil {
+		return err
 	}
 
 	if entry.IsEventListenerEntry() {
 		if node := firstWithoutInteraction(entry, blockNeedsInteraction); node != nil {
 			return fmt.Errorf("'%s' can only be used after a button or select menu in %s", blockTitle(node.Type), flowContextName(context))
+		}
+	}
+	return nil
+}
+
+// CheckComponentBlocks is CheckBlocks for the flows of the buttons and select
+// menus of a message template. They always have an interaction to respond to.
+func CheckComponentBlocks(data FlowData) error {
+	return checkBlockContexts(data, FlowContextComponentButton)
+}
+
+func checkBlockContexts(data FlowData, context FlowContextType) error {
+	for _, node := range data.Nodes {
+		if !blockAllowedIn(node.Type, context) {
+			return fmt.Errorf("'%s' can't be used in %s", blockTitle(node.Type), flowContextName(context))
 		}
 	}
 	return nil

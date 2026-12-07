@@ -550,6 +550,9 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 		if err := msgReq.Validate(); err != nil {
 			return nil, err
 		}
+		if err := messagehandler.CheckFlowSources(msgReq.FlowSources); err != nil {
+			return nil, err
+		}
 		if err := ids.remapAll(msgReq.FlowSources); err != nil {
 			return nil, err
 		}

@@ -10,6 +10,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
 	"github.com/kitecloud/kite/kite-service/internal/util"
+	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/message"
 )
 
@@ -62,6 +63,10 @@ func (h *MessageHandler) HandleMessageCreate(c *handler.Context, req wire.Messag
 		if messageCount >= c.Features.MaxMessages {
 			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("maximum number of messages (%d) reached", c.Features.MaxMessages))
 		}
+	}
+
+	if err := CheckFlowSources(req.FlowSources); err != nil {
+		return nil, err
 	}
 
 	message, err := h.messageStore.CreateMessage(c.Context(), &model.Message{
@@ -122,6 +127,9 @@ func (h *MessageHandler) PrepareImport(c *handler.Context, reqs []wire.MessageCr
 
 	messages := make([]*model.Message, len(reqs))
 	for i, msg := range reqs {
+		if err := CheckFlowSources(msg.FlowSources); err != nil {
+			return nil, err
+		}
 		messages[i] = &model.Message{
 			ID:            util.UniqueID(),
 			Name:          msg.Name,
@@ -138,6 +146,17 @@ func (h *MessageHandler) PrepareImport(c *handler.Context, reqs []wire.MessageCr
 	return messages, nil
 }
 
+// CheckFlowSources rejects flows of buttons and select menus with blocks they
+// can't use. Saving checks it, so messages saved before keep working.
+func CheckFlowSources(flowSources map[string]flow.FlowData) error {
+	for _, flowSource := range flowSources {
+		if err := flow.CheckComponentBlocks(flowSource); err != nil {
+			return handler.ErrBadRequest("invalid_flow", err.Error())
+		}
+	}
+	return nil
+}
+
 // CreateMessages saves the messages from PrepareImport.
 func (h *MessageHandler) CreateMessages(c *handler.Context, messages []*model.Message) error {
 	for i, message := range messages {
@@ -152,6 +171,10 @@ func (h *MessageHandler) CreateMessages(c *handler.Context, messages []*model.Me
 }
 
 func (h *MessageHandler) HandleMessageUpdate(c *handler.Context, req wire.MessageUpdateRequest) (*wire.MessageUpdateResponse, error) {
+	if err := CheckFlowSources(req.FlowSources); err != nil {
+		return nil, err
+	}
+
 	change := c.ItemChange(req.EditorSession)
 	change.BaseVersion = req.BaseVersion
 	message, err := h.messageStore.UpdateMessage(c.Context(), &model.Message{
