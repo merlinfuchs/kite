@@ -33,7 +33,7 @@ After deploying, `web.sh` sends the pages in `sitemap-pages.xml` whose text chan
 
 ## Caddy
 
-Caddy serves all domains, gets their certificates from Let's Encrypt and renews them itself. It offers post-quantum key exchange (X25519MLKEM768) to clients that support it. Let's Encrypt checks the domains over plain HTTP or TLS, so the firewall has to allow port 80 as well as 443. HTTP/3 also needs UDP on port 443.
+Caddy serves all domains, gets their certificates from Let's Encrypt and renews them itself. It offers post-quantum key exchange (X25519MLKEM768) to clients that support it. Let's Encrypt checks the domains over plain HTTP or TLS, so the firewall has to allow port 80 as well as 443. HTTP/3 also needs UDP on port 443, and larger UDP buffers than Ubuntu's default, which `server.sh` sets from `sysctl.conf`.
 
 `caddy.sh` builds Caddy on your machine with [xcaddy](https://github.com/caddyserver/xcaddy), at the versions in `config.env`. It adds two plugins: [caddy-ratelimit](https://github.com/mholt/caddy-ratelimit) for the rate limits, and the one in `caddy/`, which sends requests for an app to the cluster that runs it. That plugin has a copy of `util.CluserForKey` and its tests, so change both or neither. Replacing the binary restarts Caddy, which drops open connections. `server.sh` checks the config with the installed binary, as the `caddy` user, before reloading.
 
