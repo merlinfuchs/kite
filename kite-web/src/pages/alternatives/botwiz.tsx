@@ -1,21 +1,17 @@
 import ComparisonPage, {
   ComparisonPageContent,
 } from "@/components/landing/ComparisonPage";
-import {
-  aiBuilderPoint,
-  freeFaq,
-  openSourcePoint,
-} from "@/components/landing/copy";
+import { freeFaq, openSourcePoint } from "@/components/landing/copy";
 
 const content: ComparisonPageContent = {
   title: "Free BotWiz alternative",
   description:
     "Looking for a BotWiz alternative? Kite is a free, open source Discord bot maker with a visual editor and 24/7 hosting. No trial and no credit card.",
   competitor: "BotWiz",
-  lastChecked: "October 2026",
+  lastChecked: "December 2026",
   heading: "A free BotWiz alternative",
   intro:
-    "Kite and BotWiz both let you build a Discord bot with blocks instead of code. BotWiz has a free trial and then needs a subscription. Kite has a free plan that doesn't run out, and Kite is open source.",
+    "BotWiz has a 7-day trial and then needs a subscription. Kite has a free plan that doesn't run out. Both let you build a Discord bot with blocks instead of code. Kite is also open source.",
   chooseKite: [
     "You want a free plan with no time limit",
     "You want up to 10 bots without paying",
@@ -63,7 +59,6 @@ const content: ComparisonPageContent = {
       description:
         "You can make up to 10 bots on Kite without paying. Each one gets 24/7 hosting.",
     },
-    aiBuilderPoint,
     openSourcePoint,
   ],
   faqs: [

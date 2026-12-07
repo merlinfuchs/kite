@@ -16,7 +16,7 @@ const content: ComparisonPageContent = {
   lastChecked: "December 2026",
   heading: "A free BotGhost alternative",
   intro:
-    "Kite and BotGhost both let you make a Discord bot by connecting blocks. Kite's free plan has higher limits, keeps several bots online, and lets you replace Kite's status with your own. Kite is also open source.",
+    "Kite's free plan gives each bot 100 servers and 15 commands, and keeps up to 10 bots online. You can also replace Kite's status with your own for free. BotGhost's free plan allows 5 servers and 3 commands, with one bot online at a time. Both let you build a Discord bot by connecting blocks. Kite is also open source.",
   chooseKite: [
     "You need more than 5 servers or 3 commands without paying",
     "You want more than one bot online on the free plan",
