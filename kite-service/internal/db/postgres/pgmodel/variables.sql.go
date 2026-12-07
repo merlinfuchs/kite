@@ -132,12 +132,12 @@ WHERE id IN (
 `
 
 type DeleteExpiredVariableValuesParams struct {
-	Column1 pgtype.Timestamp
-	Limit   int32
+	Now      pgtype.Timestamp
+	RowLimit int32
 }
 
 func (q *Queries) DeleteExpiredVariableValues(ctx context.Context, arg DeleteExpiredVariableValuesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteExpiredVariableValues, arg.Column1, arg.Limit)
+	result, err := q.db.Exec(ctx, deleteExpiredVariableValues, arg.Now, arg.RowLimit)
 	if err != nil {
 		return 0, err
 	}
@@ -298,7 +298,11 @@ func (q *Queries) GetVariableValue(ctx context.Context, arg GetVariableValuePara
 }
 
 const getVariableValueForUpdate = `-- name: GetVariableValueForUpdate :one
-SELECT variable_values.id, variable_values.variable_id, variable_values.scope, variable_values.value, variable_values.created_at, variable_values.updated_at, variables.max_age_seconds FROM variable_values
+SELECT variable_values.id, variable_values.variable_id, variable_values.scope, variable_values.value, variable_values.created_at, variable_values.updated_at, (
+    variables.max_age_seconds > 0
+    AND variable_values.updated_at <= timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )::boolean AS expired
+FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
@@ -314,10 +318,12 @@ type GetVariableValueForUpdateParams struct {
 
 type GetVariableValueForUpdateRow struct {
 	VariableValue VariableValue
-	MaxAgeSeconds int32
+	Expired       bool
 }
 
-// FOR UPDATE OF so the joined variables row isn't locked too
+// FOR UPDATE OF so the joined variables row isn't locked too. Expired values
+// are returned too, so the row is locked, and expired says to treat it as
+// missing.
 func (q *Queries) GetVariableValueForUpdate(ctx context.Context, arg GetVariableValueForUpdateParams) (GetVariableValueForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getVariableValueForUpdate, arg.VariableID, arg.Scope, arg.AppID)
 	var i GetVariableValueForUpdateRow
@@ -328,7 +334,7 @@ func (q *Queries) GetVariableValueForUpdate(ctx context.Context, arg GetVariable
 		&i.VariableValue.Value,
 		&i.VariableValue.CreatedAt,
 		&i.VariableValue.UpdatedAt,
-		&i.MaxAgeSeconds,
+		&i.Expired,
 	)
 	return i, err
 }

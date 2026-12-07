@@ -74,8 +74,14 @@ WHERE variable_values.variable_id = $1
   );
 
 -- name: GetVariableValueForUpdate :one
--- FOR UPDATE OF so the joined variables row isn't locked too
-SELECT sqlc.embed(variable_values), variables.max_age_seconds FROM variable_values
+-- FOR UPDATE OF so the joined variables row isn't locked too. Expired values
+-- are returned too, so the row is locked, and expired says to treat it as
+-- missing.
+SELECT sqlc.embed(variable_values), (
+    variables.max_age_seconds > 0
+    AND variable_values.updated_at <= timezone('UTC', now()) - variables.max_age_seconds * '1 second'::interval
+  )::boolean AS expired
+FROM variable_values
 JOIN variables ON variables.id = variable_values.variable_id
 WHERE variable_values.variable_id = $1
   AND variable_values.scope IS NOT DISTINCT FROM $2
@@ -236,8 +242,8 @@ WHERE id IN (
     FROM variable_values
     JOIN variables ON variables.id = variable_values.variable_id
     WHERE variables.max_age_seconds > 0
-      AND variable_values.updated_at <= $1::timestamp - variables.max_age_seconds * '1 second'::interval
-    LIMIT $2
+      AND variable_values.updated_at <= sqlc.arg(now)::timestamp - variables.max_age_seconds * '1 second'::interval
+    LIMIT @row_limit
 );
 
 -- name: DeleteVariablesByBundleInstall :exec
