@@ -161,6 +161,63 @@ func TestPaddleCheckout(t *testing.T) {
 		assert.NotContains(t, server.requests[1], `discount_id`)
 	})
 
+	t.Run("rejects apps that still have a paid plan", func(t *testing.T) {
+		for name, tt := range map[string]struct {
+			sub     model.Subscription
+			message string
+		}{
+			"active": {
+				model.Subscription{Status: model.SubscriptionStatusActive, DisplayName: "Kite Plus"},
+				"This app already has Kite Plus. Switch plans instead of buying a second one.",
+			},
+			"past due": {
+				model.Subscription{Status: model.SubscriptionStatusPastDue, DisplayName: "Kite Plus"},
+				"This app already has Kite Plus. Switch plans instead of buying a second one.",
+			},
+			"cancelled with time left": {
+				model.Subscription{
+					Status:      model.SubscriptionStatusCancelled,
+					DisplayName: "Kite Plus",
+					EndsAt:      null.TimeFrom(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)),
+				},
+				"This app has Kite Plus until January 1, 2099. You can buy a plan again once it ends.",
+			},
+			"cancelled on Paddle with time left": {
+				model.Subscription{
+					Source:      model.SubscriptionSourcePaddle,
+					Status:      model.SubscriptionStatusCancelled,
+					DisplayName: "Kite Plus",
+					EndsAt:      null.TimeFrom(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)),
+				},
+				"This app has Kite Plus until January 1, 2099. Click Resume plan to keep it and switch plans.",
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				server := newTestBillingServer(t, cfg)
+				server.subStore.byApp = []*model.Subscription{&tt.sub}
+
+				code, resp := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/checkout", `{"plan_id": "plus", "interval": "monthly"}`)
+				assert.Equal(t, http.StatusBadRequest, code)
+				assert.Equal(t, tt.message, resp.Error.Message)
+				assert.Empty(t, server.requests)
+			})
+		}
+	})
+
+	t.Run("allows apps whose plan ended", func(t *testing.T) {
+		for _, sub := range []model.Subscription{
+			{Status: model.SubscriptionStatusExpired, EndsAt: null.TimeFrom(time.Now().Add(-time.Hour))},
+			{Status: model.SubscriptionStatusCancelled, EndsAt: null.TimeFrom(time.Now().Add(-time.Hour))},
+		} {
+			server := newTestBillingServer(t, cfg)
+			server.subStore.byApp = []*model.Subscription{&sub}
+			server.response = `{"id": "txn_1"}`
+
+			code, _ := request[wire.BillingCheckoutResponse](t, server, http.MethodPost, "/v1/checkout", `{"plan_id": "plus", "interval": "monthly"}`)
+			assert.Equal(t, http.StatusOK, code, sub.Status)
+		}
+	})
+
 	t.Run("rejects plans Paddle doesn't sell", func(t *testing.T) {
 		server := newTestBillingServer(t, cfg)
 
