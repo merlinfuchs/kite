@@ -151,6 +151,13 @@ export default function CreatorPage({ creatorId, listed }: Props) {
               value={installs}
               label={installs === 1 ? "bot added them" : "bots added them"}
             />
+            {activeInstalls > 0 && (
+              <Stat
+                value={activeInstalls}
+                label={activeInstalls === 1 ? "active bot" : "active bots"}
+                title={activeInstallsTitle}
+              />
+            )}
             {otherUsers > 0 && (
               <Stat
                 value={otherUsers}
@@ -160,13 +167,6 @@ export default function CreatorPage({ creatorId, listed }: Props) {
                     : "other users added them"
                 }
                 title={otherUsersTitle}
-              />
-            )}
-            {activeInstalls > 0 && (
-              <Stat
-                value={activeInstalls}
-                label={activeInstalls === 1 ? "active bot" : "active bots"}
-                title={activeInstallsTitle}
               />
             )}
             {stars >= minShownStars && <Stat value={stars} label="stars" />}
