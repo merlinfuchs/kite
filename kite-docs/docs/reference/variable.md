@@ -14,7 +14,7 @@ Blocks that use a scoped variable need a scope. They fail when it's empty, like 
 
 Each value can be up to 64 KB, about 60,000 characters of text. A block that would make a value larger fails, and the value stays as it was. For text that grows on every run, like a chat history for an AI block, keep only the latest part, like the last 20 messages.
 
-You can toggle on an optional **Default value** when creating a variable or in its settings. When a variable has no stored value for a scope, getting it returns the default value instead of nothing, and relative changes like increment or append start from it.
+Turn on **Default value** when you create a variable, or later in its settings, to give it a value before anything is stored. When a scope has no stored value, the Get stored variable block and code get the default instead of nothing. Increment, append, and the other changes start from it too. The default is text, so a default of 0 comes back as the text "0" until a change stores a number.
 
 ![Example Variable](./img/example-variable.webp)
 
@@ -26,7 +26,7 @@ From there you can:
 
 - **Add** a value for a new scope, or set the value of a variable that isn't scoped.
 - **Edit** a value. Pick the type that matches how your flows use it: Text, Number, True / False, or JSON for lists and objects.
-- **Delete** a value. Flows will then find the variable empty for that scope.
+- **Delete** a value. Flows will then find the variable empty for that scope, or get its default value if it has one.
 
 Changes apply to flows that run after you save. A flow that changes the same value afterwards overwrites your edit.
 
