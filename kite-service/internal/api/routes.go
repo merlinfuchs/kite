@@ -405,7 +405,7 @@ func (s *APIServer) RegisterRoutes(
 	)
 
 	// Public, and not in the apps group because the sender has no session.
-	// nginx routes the request to the cluster that runs the app by the app ID
+	// Caddy routes the request to the cluster that runs the app by the app ID
 	// that follows /webhooks/, like it does for routes of that group.
 	v1Group.Post("/webhooks/{appID}/{listenerID}/{secret}", eventListenerHandler.HandleEventListenerWebhook)
 
