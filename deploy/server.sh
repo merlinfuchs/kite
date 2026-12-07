@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Regenerates the Caddy config and the systemd units, installs them on the
-# server and reloads Caddy. When the number of clusters changed, all clusters
+# Regenerates the Caddy config and the systemd units, installs them and the
+# kernel settings in deploy/sysctl.conf on the server and reloads Caddy. When the number of clusters changed, all clusters
 # are restarted at once, since apps move between them. Otherwise unit changes
 # take effect with the next deploy/service.sh, deploy/support.sh or
 # deploy/caddy.sh. The web server is restarted every time.
@@ -14,6 +14,7 @@ scp "$ROOT/deploy/kite-service@.service" "$DEPLOY_HOST:/tmp/kite-service@.servic
 scp "$ROOT/deploy/kite-shared.service" "$DEPLOY_HOST:/tmp/kite-shared.service"
 scp "$ROOT/deploy/kite-web.service" "$DEPLOY_HOST:/tmp/kite-web.service"
 scp "$ROOT/deploy/kite-support.service" "$DEPLOY_HOST:/tmp/kite-support.service"
+scp "$ROOT/deploy/sysctl.conf" "$DEPLOY_HOST:/tmp/kite-sysctl.conf"
 ssh -t "$DEPLOY_HOST" "set -e
   $REMOTE_SUDO
 
@@ -39,6 +40,8 @@ ssh -t "$DEPLOY_HOST" "set -e
   \$S install -m 644 /tmp/kite-support.service /etc/systemd/system/kite-support.service
   \$S install -m 644 /tmp/kite-caddy.service /etc/systemd/system/caddy.service
   \$S systemctl daemon-reload
+  \$S install -m 644 /tmp/kite-sysctl.conf /etc/sysctl.d/60-kite.conf
+  \$S sysctl -q -p /etc/sysctl.d/60-kite.conf
 
   # Running before Caddy sends pages to it, and checked before anything else
   # changes, so a broken web server doesn't stop this halfway.
@@ -80,4 +83,4 @@ ssh -t "$DEPLOY_HOST" "set -e
     \$S systemctl enable --now caddy
   fi
 
-  rm -f /tmp/kite-Caddyfile /tmp/kite-Caddyfile.prev /tmp/kite-caddy.service /tmp/kite-service@.service /tmp/kite-shared.service /tmp/kite-web.service /tmp/kite-support.service"
+  rm -f /tmp/kite-Caddyfile /tmp/kite-Caddyfile.prev /tmp/kite-caddy.service /tmp/kite-service@.service /tmp/kite-shared.service /tmp/kite-web.service /tmp/kite-support.service /tmp/kite-sysctl.conf"
