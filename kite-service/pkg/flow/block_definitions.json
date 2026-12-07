@@ -741,6 +741,8 @@
       "title": "End poll",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
