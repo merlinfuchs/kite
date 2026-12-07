@@ -46,6 +46,47 @@ jobs:
             exit 1
           fi
 
+  caddy:
+    name: Caddy
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy/caddy
+    env:
+      # The repo's go.work doesn't include the plugin, it would pull Caddy's
+      # dependencies into the other modules.
+      GOWORK: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: kite-service/go.mod
+          cache-dependency-path: deploy/caddy/go.sum
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::Run gofmt -w on these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Check the Caddyfile
+        working-directory: .
+        run: |
+          source deploy/config.env
+          go install "github.com/caddyserver/xcaddy/cmd/xcaddy@$XCADDY_VERSION"
+          xcaddy build "$CADDY_VERSION" \
+            --with "github.com/mholt/caddy-ratelimit@$CADDY_RATELIMIT_VERSION" \
+            --with "github.com/kitecloud/kite/deploy/caddy=$PWD/deploy/caddy" \
+            --output "$RUNNER_TEMP/caddy"
+          # Caddy opens the log file while checking.
+          sudo install -d -o "$USER" /var/log/caddy
+          "$RUNNER_TEMP/caddy" validate --adapter caddyfile --config deploy/Caddyfile
+
   generated:
     name: Generated files
     if: github.event.pull_request.draft != true
