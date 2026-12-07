@@ -17,6 +17,7 @@ const botLinks = [
 
 const compareLinks = [
   { label: "vs. BotGhost", href: "/alternatives/botghost" },
+  { label: "vs. MEE6 Bot Maker", href: "/alternatives/mee6-bot-maker" },
   { label: "vs. inventor.bot", href: "/alternatives/inventor" },
   { label: "vs. BotWiz", href: "/alternatives/botwiz" },
   { label: "vs. BDFD", href: "/alternatives/bdfd" },

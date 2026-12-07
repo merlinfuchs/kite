@@ -434,6 +434,7 @@ export interface SubscriptionPlanUpdateRequest {
   interval: BillingInterval;
 }
 export type SubscriptionPlanUpdateResponse = Subscription;
+export type SubscriptionResumeResponse = Subscription;
 export interface SubscriptionManageResponse {
   update_payment_method_url: string;
   customer_portal_url: string;
@@ -467,6 +468,28 @@ export interface Subscription {
    */
   active: boolean;
   manageable: boolean;
+  /**
+   * Movable is whether the subscription can move from Lemon Squeezy to
+   * Paddle now, keeping its plan and billing date.
+   */
+  movable: boolean;
+  /**
+   * Resumable is whether the subscription is cancelled at the end of its
+   * period and can renew again instead.
+   */
+  resumable: boolean;
+  /**
+   * CreditAddonQuantity is how many units of extra credits it pays for.
+   */
+  credit_addon_quantity: number /* int */;
+}
+export type SubscriptionMoveResponse = BillingCheckoutResponse;
+/**
+ * SubscriptionMoveLinkRequest opens the move checkout from the token of a
+ * link sent to the owner, without logging in.
+ */
+export interface SubscriptionMoveLinkRequest {
+  token: string;
 }
 export type SubscriptionListResponse = (Subscription | undefined)[];
 export interface BillingPlan {
@@ -520,6 +543,35 @@ export interface BillingSale {
  */
 export interface BillingSaleGetResponse {
   sale?: BillingSale;
+}
+/**
+ * BillingCreditAddon is extra credits sold on top of the plans in PlanIDs,
+ * which is empty if none are sold. Each unit adds Credits every month.
+ */
+export interface BillingCreditAddon {
+  credits: number /* int */;
+  price: number /* float32 */;
+  yearly_price: number /* float32 */;
+  max_quantity: number /* int */;
+  plan_ids: string[];
+}
+export type BillingCreditAddonGetResponse = BillingCreditAddon;
+export interface SubscriptionCreditAddonUpdateRequest {
+  quantity: number /* int */;
+}
+export type SubscriptionCreditAddonUpdateResponse = Subscription;
+export type SubscriptionCreditAddonPreviewRequest = SubscriptionCreditAddonUpdateRequest;
+/**
+ * SubscriptionCreditAddonPreviewResponse is what a change of extra credits
+ * costs right away. Action is "charge", "credit" toward future payments, or
+ * "none". RecurringAmount is what the subscription costs each period after.
+ * Amounts are in the smallest unit of the customer's currency, like cents.
+ */
+export interface SubscriptionCreditAddonPreviewResponse {
+  action: string;
+  amount: string;
+  recurring_amount: string;
+  currency_code: string;
 }
 
 //////////

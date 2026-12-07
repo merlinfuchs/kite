@@ -14,6 +14,7 @@ import {
   useAppSubscriptionsQuery,
   useBillingPlansQuery,
   useBillingSaleQuery,
+  useBillingCreditAddonQuery,
   useCommandQuery,
   useCommandsQuery,
   useEventListenerQuery,
@@ -440,6 +441,11 @@ export function useBillingPlans(
 // useBillingSale is the sale that runs now, if there is one.
 export function useBillingSale() {
   return useResponseData(useBillingSaleQuery())?.sale ?? undefined;
+}
+
+// useBillingCreditAddon is the extra credits sold on top of plans.
+export function useBillingCreditAddon() {
+  return useResponseData(useBillingCreditAddonQuery());
 }
 
 export function useFlowAIUsage(

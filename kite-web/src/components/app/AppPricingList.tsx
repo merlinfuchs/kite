@@ -4,6 +4,7 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
   useAppSubscriptions,
+  useBillingCreditAddon,
   useBillingPlans,
   useBillingSale,
   useSharedBot,
@@ -72,6 +73,14 @@ export default function AppPricingList() {
   const checkout = useCheckout();
   const switchPlan = useSubscriptionPlanSwitch(switchableSubscription?.id);
 
+  // Extra credits only stay on a switch to a plan that has them at the
+  // interval.
+  const creditAddon = useBillingCreditAddon();
+  const losesExtraCredits = (planId: string) =>
+    !!switchableSubscription?.credit_addon_quantity &&
+    (!creditAddon?.plan_ids.includes(planId) ||
+      (interval === "yearly" && !creditAddon.yearly_price));
+
   return (
     <div>
       {sale && yearlyAvailable && (
@@ -122,6 +131,7 @@ export default function AppPricingList() {
             interval={yearlyAvailable ? interval : undefined}
             blockedByOtherOwner={blockedByOtherOwner}
             canSwitch={!!switchableSubscription && !pricing.current}
+            losesExtraCredits={losesExtraCredits(pricing.id)}
             onCheckout={() => checkout(pricing, interval)}
             onSwitch={() => switchPlan(pricing, interval)}
           />
@@ -147,6 +157,7 @@ function PricingButton({
   pricing,
   interval,
   canSwitch,
+  losesExtraCredits,
   blockedByOtherOwner,
   onCheckout,
   onSwitch,
@@ -160,6 +171,7 @@ function PricingButton({
   // Only named in the confirmation when there's a choice of interval.
   interval?: BillingInterval;
   canSwitch: boolean;
+  losesExtraCredits: boolean;
   blockedByOtherOwner: boolean;
   onCheckout: () => void;
   onSwitch: () => void;
@@ -191,7 +203,10 @@ function PricingButton({
       title={`Switch to ${pricing.title}${interval ? ` (${interval})` : ""}?`}
       description={
         "Your subscription changes to this plan straight away. " +
-        "Our payment provider charges or credits you the prorated difference for the rest of the current billing period."
+        "Our payment provider charges or credits you the prorated difference for the rest of the current billing period." +
+        (losesExtraCredits
+          ? " Your extra credits end with your current plan, since the new one doesn't have them."
+          : "")
       }
       onConfirm={onSwitch}
     >

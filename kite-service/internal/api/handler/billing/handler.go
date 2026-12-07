@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"log"
 	"time"
 
 	"github.com/NdoleStudio/lemonsqueezy-go"
@@ -10,6 +11,8 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/core/plan"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
+	"github.com/sethvargo/go-limiter"
+	"github.com/sethvargo/go-limiter/memorystore"
 )
 
 type BillingHandlerConfig struct {
@@ -22,6 +25,9 @@ type BillingHandlerConfig struct {
 
 	// CheckoutProvider is where new subscriptions are bought.
 	CheckoutProvider model.SubscriptionSource
+	// MoveLinks signs the links that move subscriptions to Paddle without
+	// logging in.
+	MoveLinks *billing.MoveLinkSigner
 }
 
 type BillingHandler struct {
@@ -36,7 +42,10 @@ type BillingHandler struct {
 	paddle *paddle.SDK
 	// paddleVerifier is nil without a Paddle webhook secret.
 	paddleVerifier *paddle.WebhookVerifier
-	now            func() time.Time
+	// moveLinkLimit limits the checkouts each move link opens. They need no
+	// login, and each one creates a transaction on Paddle.
+	moveLinkLimit limiter.Store
+	now           func() time.Time
 }
 
 func NewBillingHandler(
@@ -56,6 +65,11 @@ func NewBillingHandler(
 		)
 	}
 
+	moveLinkLimit, err := memorystore.New(&memorystore.Config{Tokens: 10, Interval: time.Hour})
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	return &BillingHandler{
 		config:              config,
 		userStore:           userStore,
@@ -66,6 +80,7 @@ func NewBillingHandler(
 		client:         client,
 		paddle:         paddleClient,
 		paddleVerifier: paddleVerifier,
+		moveLinkLimit:  moveLinkLimit,
 		now:            time.Now,
 	}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 const getAllSubscriptions = `-- name: GetAllSubscriptions :many
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions ORDER BY created_at DESC
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions ORDER BY created_at DESC
 `
 
 func (q *Queries) GetAllSubscriptions(ctx context.Context) ([]Subscription, error) {
@@ -45,6 +45,7 @@ func (q *Queries) GetAllSubscriptions(ctx context.Context) ([]Subscription, erro
 			&i.PaddleCustomerID,
 			&i.PaddleProductID,
 			&i.PaddlePriceID,
+			&i.CreditAddonQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -57,7 +58,7 @@ func (q *Queries) GetAllSubscriptions(ctx context.Context) ([]Subscription, erro
 }
 
 const getSubscription = `-- name: GetSubscription :one
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions WHERE id = $1
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions WHERE id = $1
 `
 
 func (q *Queries) GetSubscription(ctx context.Context, id string) (Subscription, error) {
@@ -84,12 +85,13 @@ func (q *Queries) GetSubscription(ctx context.Context, id string) (Subscription,
 		&i.PaddleCustomerID,
 		&i.PaddleProductID,
 		&i.PaddlePriceID,
+		&i.CreditAddonQuantity,
 	)
 	return i, err
 }
 
 const getSubscriptionByLemonSqueezyID = `-- name: GetSubscriptionByLemonSqueezyID :one
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions WHERE lemonsqueezy_subscription_id = $1
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions WHERE lemonsqueezy_subscription_id = $1
 `
 
 func (q *Queries) GetSubscriptionByLemonSqueezyID(ctx context.Context, lemonsqueezySubscriptionID pgtype.Text) (Subscription, error) {
@@ -116,12 +118,13 @@ func (q *Queries) GetSubscriptionByLemonSqueezyID(ctx context.Context, lemonsque
 		&i.PaddleCustomerID,
 		&i.PaddleProductID,
 		&i.PaddlePriceID,
+		&i.CreditAddonQuantity,
 	)
 	return i, err
 }
 
 const getSubscriptionByPaddleID = `-- name: GetSubscriptionByPaddleID :one
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions WHERE paddle_subscription_id = $1
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions WHERE paddle_subscription_id = $1
 `
 
 func (q *Queries) GetSubscriptionByPaddleID(ctx context.Context, paddleSubscriptionID pgtype.Text) (Subscription, error) {
@@ -148,12 +151,13 @@ func (q *Queries) GetSubscriptionByPaddleID(ctx context.Context, paddleSubscript
 		&i.PaddleCustomerID,
 		&i.PaddleProductID,
 		&i.PaddlePriceID,
+		&i.CreditAddonQuantity,
 	)
 	return i, err
 }
 
 const getSubscriptions = `-- name: GetSubscriptions :many
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions WHERE user_id = $1 ORDER BY created_at DESC
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions WHERE user_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetSubscriptions(ctx context.Context, userID string) ([]Subscription, error) {
@@ -186,6 +190,7 @@ func (q *Queries) GetSubscriptions(ctx context.Context, userID string) ([]Subscr
 			&i.PaddleCustomerID,
 			&i.PaddleProductID,
 			&i.PaddlePriceID,
+			&i.CreditAddonQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -198,7 +203,7 @@ func (q *Queries) GetSubscriptions(ctx context.Context, userID string) ([]Subscr
 }
 
 const getSubscriptionsByAppID = `-- name: GetSubscriptionsByAppID :many
-SELECT subscriptions.id, subscriptions.display_name, subscriptions.source, subscriptions.status, subscriptions.status_formatted, subscriptions.created_at, subscriptions.updated_at, subscriptions.renews_at, subscriptions.trial_ends_at, subscriptions.ends_at, subscriptions.user_id, subscriptions.lemonsqueezy_subscription_id, subscriptions.lemonsqueezy_customer_id, subscriptions.lemonsqueezy_order_id, subscriptions.lemonsqueezy_product_id, subscriptions.lemonsqueezy_variant_id, subscriptions.paddle_subscription_id, subscriptions.paddle_customer_id, subscriptions.paddle_product_id, subscriptions.paddle_price_id FROM subscriptions LEFT JOIN entitlements ON subscriptions.id = entitlements.subscription_id WHERE entitlements.app_id = $1 ORDER BY subscriptions.created_at DESC
+SELECT subscriptions.id, subscriptions.display_name, subscriptions.source, subscriptions.status, subscriptions.status_formatted, subscriptions.created_at, subscriptions.updated_at, subscriptions.renews_at, subscriptions.trial_ends_at, subscriptions.ends_at, subscriptions.user_id, subscriptions.lemonsqueezy_subscription_id, subscriptions.lemonsqueezy_customer_id, subscriptions.lemonsqueezy_order_id, subscriptions.lemonsqueezy_product_id, subscriptions.lemonsqueezy_variant_id, subscriptions.paddle_subscription_id, subscriptions.paddle_customer_id, subscriptions.paddle_product_id, subscriptions.paddle_price_id, subscriptions.credit_addon_quantity FROM subscriptions LEFT JOIN entitlements ON subscriptions.id = entitlements.subscription_id WHERE entitlements.app_id = $1 ORDER BY subscriptions.created_at DESC
 `
 
 func (q *Queries) GetSubscriptionsByAppID(ctx context.Context, appID string) ([]Subscription, error) {
@@ -231,6 +236,7 @@ func (q *Queries) GetSubscriptionsByAppID(ctx context.Context, appID string) ([]
 			&i.PaddleCustomerID,
 			&i.PaddleProductID,
 			&i.PaddlePriceID,
+			&i.CreditAddonQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -243,7 +249,7 @@ func (q *Queries) GetSubscriptionsByAppID(ctx context.Context, appID string) ([]
 }
 
 const getSubscriptionsByUserIDs = `-- name: GetSubscriptionsByUserIDs :many
-SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id FROM subscriptions WHERE user_id = ANY($1::text[]) ORDER BY created_at DESC
+SELECT id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity FROM subscriptions WHERE user_id = ANY($1::text[]) ORDER BY created_at DESC
 `
 
 func (q *Queries) GetSubscriptionsByUserIDs(ctx context.Context, userIds []string) ([]Subscription, error) {
@@ -276,6 +282,7 @@ func (q *Queries) GetSubscriptionsByUserIDs(ctx context.Context, userIds []strin
 			&i.PaddleCustomerID,
 			&i.PaddleProductID,
 			&i.PaddlePriceID,
+			&i.CreditAddonQuantity,
 		); err != nil {
 			return nil, err
 		}
@@ -320,7 +327,7 @@ ON CONFLICT (lemonsqueezy_subscription_id) DO UPDATE SET
     lemonsqueezy_product_id = EXCLUDED.lemonsqueezy_product_id,
     lemonsqueezy_variant_id = EXCLUDED.lemonsqueezy_variant_id
 WHERE subscriptions.updated_at <= EXCLUDED.updated_at
-RETURNING id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id
+RETURNING id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity
 `
 
 type UpsertLemonSqueezySubscriptionParams struct {
@@ -384,6 +391,7 @@ func (q *Queries) UpsertLemonSqueezySubscription(ctx context.Context, arg Upsert
 		&i.PaddleCustomerID,
 		&i.PaddleProductID,
 		&i.PaddlePriceID,
+		&i.CreditAddonQuantity,
 	)
 	return i, err
 }
@@ -404,9 +412,10 @@ INSERT INTO subscriptions (
     paddle_subscription_id,
     paddle_customer_id,
     paddle_product_id,
-    paddle_price_id
+    paddle_price_id,
+    credit_addon_quantity
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 ON CONFLICT (paddle_subscription_id) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     status = EXCLUDED.status,
@@ -417,9 +426,10 @@ ON CONFLICT (paddle_subscription_id) DO UPDATE SET
     updated_at = EXCLUDED.updated_at,
     paddle_customer_id = EXCLUDED.paddle_customer_id,
     paddle_product_id = EXCLUDED.paddle_product_id,
-    paddle_price_id = EXCLUDED.paddle_price_id
+    paddle_price_id = EXCLUDED.paddle_price_id,
+    credit_addon_quantity = EXCLUDED.credit_addon_quantity
 WHERE subscriptions.updated_at <= EXCLUDED.updated_at
-RETURNING id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id
+RETURNING id, display_name, source, status, status_formatted, created_at, updated_at, renews_at, trial_ends_at, ends_at, user_id, lemonsqueezy_subscription_id, lemonsqueezy_customer_id, lemonsqueezy_order_id, lemonsqueezy_product_id, lemonsqueezy_variant_id, paddle_subscription_id, paddle_customer_id, paddle_product_id, paddle_price_id, credit_addon_quantity
 `
 
 type UpsertPaddleSubscriptionParams struct {
@@ -438,6 +448,7 @@ type UpsertPaddleSubscriptionParams struct {
 	PaddleCustomerID     pgtype.Text
 	PaddleProductID      pgtype.Text
 	PaddlePriceID        pgtype.Text
+	CreditAddonQuantity  int32
 }
 
 // Webhooks can arrive out of order, an older state must not overwrite a newer one
@@ -458,6 +469,7 @@ func (q *Queries) UpsertPaddleSubscription(ctx context.Context, arg UpsertPaddle
 		arg.PaddleCustomerID,
 		arg.PaddleProductID,
 		arg.PaddlePriceID,
+		arg.CreditAddonQuantity,
 	)
 	var i Subscription
 	err := row.Scan(
@@ -481,6 +493,7 @@ func (q *Queries) UpsertPaddleSubscription(ctx context.Context, arg UpsertPaddle
 		&i.PaddleCustomerID,
 		&i.PaddleProductID,
 		&i.PaddlePriceID,
+		&i.CreditAddonQuantity,
 	)
 	return i, err
 }

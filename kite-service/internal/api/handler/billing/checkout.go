@@ -1,6 +1,8 @@
 package billing
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strconv"
@@ -24,6 +26,10 @@ func (h *BillingHandler) HandleAppCheckout(c *handler.Context, req wire.BillingC
 	priceID := plan.PriceID(provider, yearly)
 	if priceID == "" {
 		return nil, handler.ErrBadRequest("unknown_plan", fmt.Sprintf("The plan can't be bought %s", req.Interval))
+	}
+
+	if err := h.checkNotPaid(c.Context(), c.App.ID); err != nil {
+		return nil, err
 	}
 
 	user, err := h.userStore.User(c.Context(), c.Session.UserID)
@@ -86,9 +92,38 @@ func (h *BillingHandler) HandleAppCheckout(c *handler.Context, req wire.BillingC
 	}, nil
 }
 
+// checkNotPaid returns an error if the app has a subscription that's still
+// paid for, or will be once a failed payment is recovered. Another checkout
+// would charge for the same time twice, like when the checkout was opened
+// twice, or a cancelled subscription has time left. Plans are switched on the
+// subscription instead, see HandleSubscriptionPlanUpdate.
+func (h *BillingHandler) checkNotPaid(ctx context.Context, appID string) error {
+	subscriptions, err := h.subscriptionStore.SubscriptionsByAppID(ctx, appID)
+	if err != nil {
+		return fmt.Errorf("failed to get subscriptions: %w", err)
+	}
+
+	for _, s := range subscriptions {
+		if s.IsActive() {
+			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
+				"This app already has %s. Switch plans instead of buying a second one.", s.DisplayName,
+			))
+		}
+		if h.resumable(s) {
+			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
+				"This app has %s until %s. Click Resume plan to keep it and switch plans.", s.DisplayName, s.EndsAt.Time.Format("January 2, 2006"),
+			))
+		}
+		if paidUntil := s.PaidUntil(); s.Status == model.SubscriptionStatusCancelled && paidUntil.Valid && paidUntil.Time.After(h.now()) {
+			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
+				"This app has %s until %s. You can buy a plan again once it ends.", s.DisplayName, paidUntil.Time.Format("January 2, 2006"),
+			))
+		}
+	}
+	return nil
+}
+
 // paddleCheckout creates the transaction that Paddle.js opens the checkout of.
-// The user and app are set here rather than in the browser, so they can't be
-// changed, and Paddle keeps them on the subscription.
 func (h *BillingHandler) paddleCheckout(
 	c *handler.Context,
 	user *model.User,
@@ -96,10 +131,6 @@ func (h *BillingHandler) paddleCheckout(
 	yearly bool,
 	successURL string,
 ) (*wire.BillingCheckoutResponse, error) {
-	if h.paddle == nil {
-		return nil, fmt.Errorf("checkout goes to Paddle, but Paddle is not configured")
-	}
-
 	req := &paddle.CreateTransactionRequest{
 		Items: []paddle.CreateTransactionItems{
 			*paddle.NewCreateTransactionItemsTransactionItemFromCatalog(&paddle.TransactionItemFromCatalog{
@@ -107,20 +138,41 @@ func (h *BillingHandler) paddleCheckout(
 				Quantity: 1,
 			}),
 		},
-		CustomData: paddle.CustomData{
-			"user_id": c.Session.UserID,
-			"app_id":  c.App.ID,
-		},
 	}
 	if yearly && h.config.Sale.Active(h.now()) {
 		req.DiscountID = ptr(h.config.Sale.PaddleDiscountID)
 	}
 
+	return h.openPaddleTransaction(c, user, c.App.ID, req, successURL)
+}
+
+// openPaddleTransaction creates the transaction of req for Paddle.js to open
+// the checkout of. The user and app are set here rather than in the browser,
+// so they can't be changed, and Paddle keeps them on the subscription.
+func (h *BillingHandler) openPaddleTransaction(
+	c *handler.Context,
+	user *model.User,
+	appID string,
+	req *paddle.CreateTransactionRequest,
+	successURL string,
+) (*wire.BillingCheckoutResponse, error) {
+	if h.paddle == nil {
+		return nil, fmt.Errorf("checkout goes to Paddle, but Paddle is not configured")
+	}
+
+	if req.CustomData == nil {
+		req.CustomData = paddle.CustomData{}
+	}
+	req.CustomData["user_id"] = user.ID
+	req.CustomData["app_id"] = appID
+
 	txn, err := h.paddle.CreateTransaction(c.Context(), req)
 	if err != nil {
+		items, _ := json.Marshal(req.Items)
 		slog.Error(
 			"Failed to create Paddle transaction",
-			slog.String("price_id", priceID),
+			slog.String("items", string(items)),
+			slog.Any("custom_data", req.CustomData),
 			slog.String("error", err.Error()),
 		)
 		return nil, handler.ErrInternal("Failed to reach our payment provider, please try again")

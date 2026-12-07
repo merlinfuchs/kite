@@ -80,6 +80,13 @@ import {
   SubscriptionManageResponse,
   SubscriptionPlanUpdateRequest,
   SubscriptionPlanUpdateResponse,
+  SubscriptionCreditAddonUpdateRequest,
+  SubscriptionCreditAddonUpdateResponse,
+  SubscriptionCreditAddonPreviewRequest,
+  SubscriptionCreditAddonPreviewResponse,
+  SubscriptionMoveLinkRequest,
+  SubscriptionMoveResponse,
+  SubscriptionResumeResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
   AppIntegrationRemoveResponse,
@@ -1813,6 +1820,105 @@ export function useAppSubscriptionPlanUpdateMutation(
         queryKey: ["apps", appId, "billing", "features"],
       });
     },
+  });
+}
+
+export function useAppSubscriptionCreditAddonUpdateMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonUpdateRequest) =>
+      apiRequest<SubscriptionCreditAddonUpdateResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+export function useAppSubscriptionCreditAddonPreviewMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonPreviewRequest) =>
+      apiRequest<SubscriptionCreditAddonPreviewResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon/preview`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionMoveMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionMoveResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/move`,
+        {
+          method: "POST",
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionResumeMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionResumeResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/resume`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+// useSubscriptionMoveLinkMutation opens the move checkout from a link sent to
+// the owner, without logging in.
+export function useSubscriptionMoveLinkMutation() {
+  return useMutation({
+    mutationFn: (req: SubscriptionMoveLinkRequest) =>
+      apiRequest<SubscriptionMoveResponse>(`/v1/billing/move-link`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
   });
 }
 

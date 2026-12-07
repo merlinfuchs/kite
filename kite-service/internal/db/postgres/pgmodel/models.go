@@ -236,6 +236,7 @@ type Entitlement struct {
 	CreatedAt      pgtype.Timestamp
 	UpdatedAt      pgtype.Timestamp
 	EndsAt         pgtype.Timestamp
+	ExtraCredits   int32
 }
 
 type EventListener struct {
@@ -416,6 +417,7 @@ type Subscription struct {
 	PaddleCustomerID           pgtype.Text
 	PaddleProductID            pgtype.Text
 	PaddlePriceID              pgtype.Text
+	CreditAddonQuantity        int32
 }
 
 type UsageRecord struct {
