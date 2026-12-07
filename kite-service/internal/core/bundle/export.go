@@ -102,6 +102,7 @@ func (b *Bundle) addParameter(p flow.FlowParameter, shared bool) {
 			Description: p.Description,
 			Type:        p.Type,
 			Required:    p.Required,
+			Options:     slices.Clone(p.Options),
 		})
 	}
 	if bp := &b.Parameters[i]; shared && bp.Default == "" && !bp.Type.Picked() && strings.TrimSpace(p.Value) != "" {

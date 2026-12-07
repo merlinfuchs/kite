@@ -230,18 +230,81 @@ const flowSourceSchema = z.object({
   ),
 });
 
-export const templateParameterSchema = z.object({
+const templateParameterShape = z.object({
   key: z.string().regex(parameterKeyPattern),
   label: z.string().min(1),
   description: z.string().min(1),
   // channel, category and role are picked from a server the app is in, and
   // their ID is the value. boolean is yes or no, picked from a menu, as true or false.
-  type: z.enum(["text", "textarea", "channel", "category", "role", "boolean"]),
+  type: z.enum([
+    "text",
+    "textarea",
+    "channel",
+    "category",
+    "role",
+    "boolean",
+    "dropdown",
+  ]),
   required: z.boolean(),
+  options: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(100),
+        value: z.string().trim().min(1).max(100),
+      })
+    )
+    .optional(),
   // The value it starts with when the template is added. Channels, categories
   // and roles don't have one.
   default: z.string().optional(),
 });
+
+function validateParameterOptions(
+  parameter: Pick<
+    z.infer<typeof templateParameterShape>,
+    "type" | "options" | "default"
+  >,
+  ctx: z.RefinementCtx
+) {
+  if (parameter.type === "dropdown") {
+    if (!parameter.options?.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A dropdown must have at least one option",
+        path: ["options"],
+      });
+    } else if (
+      new Set(parameter.options.map((option) => option.value)).size !==
+      parameter.options.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Dropdown option values must be unique",
+        path: ["options"],
+      });
+    }
+    if (
+      parameter.default &&
+      !parameter.options?.some((option) => option.value === parameter.default)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "The default must be one of the dropdown option values",
+        path: ["default"],
+      });
+    }
+  } else if (parameter.options?.length) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Options are only allowed for a dropdown",
+      path: ["options"],
+    });
+  }
+}
+
+export const templateParameterSchema = templateParameterShape.superRefine(
+  validateParameterOptions
+);
 
 export type TemplateParameter = z.infer<typeof templateParameterSchema>;
 
@@ -252,6 +315,7 @@ export const parameterTypeLabels: Record<TemplateParameter["type"], string> = {
   category: "Category",
   role: "Role",
   boolean: "Yes/No",
+  dropdown: "Dropdown",
 };
 
 const isBooleanValue = (value: string) => value === "true" || value === "false";
@@ -274,9 +338,12 @@ export function parameterDefaults(
 
 // Parameters of exported flows can be without a description, unlike the ones
 // of the templates.
-const bundleParameterSchema = templateParameterSchema.extend({
+const bundleParameterShape = templateParameterShape.safeExtend({
   description: z.string(),
 });
+const bundleParameterSchema = bundleParameterShape.superRefine(
+  validateParameterOptions
+);
 
 // The commands, event listeners and messages have the shape of the editor's
 // JSON export. Their blocks use {{params.<key>}}, and flows that use the same
@@ -418,9 +485,10 @@ const handleSchema = z
 const bundleFlowSchema = z.object({
   parameters: z
     .array(
-      bundleParameterSchema
+      bundleParameterShape
         .partial({ label: true, description: true, required: true })
         .extend({ value: z.string() })
+        .superRefine(validateParameterOptions)
     )
     .optional(),
   nodes: z.array(flowNodeSchema),

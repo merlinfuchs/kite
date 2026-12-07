@@ -28,6 +28,14 @@ export const FlowParameterTypeCategory: FlowParameterType = "category";
  */
 export const FlowParameterTypeBoolean: FlowParameterType = "boolean";
 /**
+ * A value picked from a list of options.
+ */
+export const FlowParameterTypeDropdown: FlowParameterType = "dropdown";
+export interface FlowParameterOption {
+  label: string;
+  value: string;
+}
+/**
  * FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
  */
 export interface FlowParameter {
@@ -36,8 +44,10 @@ export interface FlowParameter {
   description?: string;
   type: FlowParameterType;
   required?: boolean;
+  options?: FlowParameterOption[];
   /**
-   * Value is the ID of the channel, category or role for those types.
+   * Value is the selected option, boolean, or channel/category/role ID,
+   * depending on the type.
    */
   value: string;
 }

@@ -139,6 +139,40 @@ func TestSelectOptionalParameter(t *testing.T) {
 	assert.Equal(t, "", params[0].Value)
 }
 
+func TestSelectDropdownParameter(t *testing.T) {
+	raw, err := json.Marshal(flow.FlowData{
+		Nodes: []flow.FlowNode{{
+			ID:   "node",
+			Data: flow.FlowNodeData{AuditLogReason: "{{params.mode}}"},
+		}},
+	})
+	require.NoError(t, err)
+	b := &Bundle{
+		Parameters: []Parameter{{
+			Key:      "mode",
+			Label:    "Mode",
+			Type:     flow.FlowParameterTypeDropdown,
+			Required: true,
+			Options: []flow.FlowParameterOption{
+				{Label: "Fast mode", Value: "fast"},
+				{Label: "Safe mode", Value: "safe"},
+			},
+		}},
+		Commands: []Command{{ID: "command", FlowSource: raw}},
+	}
+
+	_, err = b.Select([]string{"command"}, map[string]string{"mode": "Other"})
+	assert.ErrorContains(t, err, "must be one of the dropdown options")
+
+	selected, err := b.Select([]string{"command"}, map[string]string{"mode": "fast"})
+	require.NoError(t, err)
+	require.Len(t, selected.Commands[0].FlowSource.Parameters, 1)
+	assert.Equal(t, []flow.FlowParameterOption{
+		{Label: "Fast mode", Value: "fast"},
+		{Label: "Safe mode", Value: "safe"},
+	}, selected.Commands[0].FlowSource.Parameters[0].Options)
+}
+
 // The changelog of official templates goes with them into the store.
 func TestOfficialChangelog(t *testing.T) {
 	for _, o := range official {

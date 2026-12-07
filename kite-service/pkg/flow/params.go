@@ -129,6 +129,17 @@ func (p FlowParameter) CheckValue(value string) error {
 		if value != "true" && value != "false" {
 			return fmt.Errorf("%s must be true or false", p.DisplayLabel())
 		}
+	case p.Type == FlowParameterTypeDropdown:
+		found := false
+		for _, option := range p.Options {
+			if option.Value == value {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return fmt.Errorf("%s must be one of the dropdown options", p.DisplayLabel())
+		}
 	case p.Type.Picked():
 		if id, err := discord.ParseSnowflake(value); err != nil || !id.IsValid() {
 			return fmt.Errorf("%s must be the ID of a %s", p.DisplayLabel(), p.Type)

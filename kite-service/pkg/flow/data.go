@@ -125,7 +125,14 @@ const (
 	FlowParameterTypeCategory FlowParameterType = "category"
 	// Yes or no, picked from a menu. The value is true or false.
 	FlowParameterTypeBoolean FlowParameterType = "boolean"
+	// A value picked from a list of options.
+	FlowParameterTypeDropdown FlowParameterType = "dropdown"
 )
+
+type FlowParameterOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
 
 // Picked is whether the value is picked from a server, as the ID of a channel,
 // category or role.
@@ -135,12 +142,14 @@ func (t FlowParameterType) Picked() bool {
 
 // FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
 type FlowParameter struct {
-	Key         string            `json:"key"`
-	Label       string            `json:"label,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Type        FlowParameterType `json:"type"`
-	Required    bool              `json:"required,omitempty"`
-	// Value is the ID of the channel, category or role for those types.
+	Key         string                `json:"key"`
+	Label       string                `json:"label,omitempty"`
+	Description string                `json:"description,omitempty"`
+	Type        FlowParameterType     `json:"type"`
+	Required    bool                  `json:"required,omitempty"`
+	Options     []FlowParameterOption `json:"options,omitempty"`
+	// Value is the selected option, boolean, or channel/category/role ID,
+	// depending on the type.
 	Value string `json:"value"`
 }
 
@@ -156,7 +165,33 @@ func (p FlowParameter) Validate() error {
 			FlowParameterTypeRole,
 			FlowParameterTypeCategory,
 			FlowParameterTypeBoolean,
+			FlowParameterTypeDropdown,
 		)),
+		validation.Field(&p.Options, validation.By(func(any) error {
+			if p.Type != FlowParameterTypeDropdown {
+				if len(p.Options) > 0 {
+					return errors.New("options are only allowed for a dropdown")
+				}
+				return nil
+			}
+			if len(p.Options) == 0 {
+				return errors.New("a dropdown must have at least one option")
+			}
+			seen := make(map[string]bool, len(p.Options))
+			for _, option := range p.Options {
+				if strings.TrimSpace(option.Label) == "" || strings.TrimSpace(option.Value) == "" {
+					return errors.New("dropdown option labels and values can't be blank")
+				}
+				if utf8.RuneCountInString(option.Label) > 100 || utf8.RuneCountInString(option.Value) > 100 {
+					return errors.New("dropdown option labels and values can't be longer than 100 characters")
+				}
+				if seen[option.Value] {
+					return errors.New("dropdown option values must be unique")
+				}
+				seen[option.Value] = true
+			}
+			return nil
+		})),
 		validation.Field(&p.Value, validation.Length(0, 4000), validation.By(func(any) error {
 			return p.CheckValue(p.Value)
 		})),

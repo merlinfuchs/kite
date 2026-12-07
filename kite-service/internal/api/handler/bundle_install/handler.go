@@ -605,7 +605,7 @@ func (ic *installedContents) nextFlow(item *model.BundleInstallItem, next, curre
 		return next, false, fmt.Errorf("failed to hash flow: %w", err)
 	}
 	item.Hash = hash
-	return next, ic.items[item.ID].hash != hash || !slices.Equal(next.Parameters, current.Parameters), nil
+	return next, ic.items[item.ID].hash != hash || !sameFlowParameters(next.Parameters, current.Parameters), nil
 }
 
 // HandleBundleInstallDelete deletes the install with everything it created
@@ -708,12 +708,31 @@ func keepParameterValues(updated flow.FlowData, current flow.FlowData, set map[s
 	return updated
 }
 
+func sameFlowParameters(a, b []flow.FlowParameter) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i, p := range a {
+		q := b[i]
+		if p.Key != q.Key ||
+			p.Label != q.Label ||
+			p.Description != q.Description ||
+			p.Type != q.Type ||
+			p.Required != q.Required ||
+			!slices.Equal(p.Options, q.Options) ||
+			p.Value != q.Value {
+			return false
+		}
+	}
+	return true
+}
+
 // sameParameters reports whether the flows of two versions of a message have
 // the same parameters. The content hash leaves them out, so a new label or
 // type alone is still an update.
 func sameParameters(a map[string]flow.FlowData, b map[string]flow.FlowData) bool {
 	for key, flowSource := range a {
-		if !slices.Equal(flowSource.Parameters, b[key].Parameters) {
+		if !sameFlowParameters(flowSource.Parameters, b[key].Parameters) {
 			return false
 		}
 	}
