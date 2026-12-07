@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/diamondburned/arikawa/v3/discord"
@@ -130,14 +131,7 @@ func (p FlowParameter) CheckValue(value string) error {
 			return fmt.Errorf("%s must be true or false", p.DisplayLabel())
 		}
 	case p.Type == FlowParameterTypeDropdown:
-		found := false
-		for _, option := range p.Options {
-			if option.Value == value {
-				found = true
-				break
-			}
-		}
-		if !found {
+		if !slices.ContainsFunc(p.Options, func(o FlowParameterOption) bool { return o.Value == value }) {
 			return fmt.Errorf("%s must be one of the dropdown options", p.DisplayLabel())
 		}
 	case p.Type.Picked():

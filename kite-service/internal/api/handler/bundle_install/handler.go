@@ -709,22 +709,15 @@ func keepParameterValues(updated flow.FlowData, current flow.FlowData, set map[s
 }
 
 func sameFlowParameters(a, b []flow.FlowParameter) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i, p := range a {
-		q := b[i]
-		if p.Key != q.Key ||
-			p.Label != q.Label ||
-			p.Description != q.Description ||
-			p.Type != q.Type ||
-			p.Required != q.Required ||
-			!slices.Equal(p.Options, q.Options) ||
-			p.Value != q.Value {
-			return false
-		}
-	}
-	return true
+	return slices.EqualFunc(a, b, func(p, q flow.FlowParameter) bool {
+		return p.Key == q.Key &&
+			p.Label == q.Label &&
+			p.Description == q.Description &&
+			p.Type == q.Type &&
+			p.Required == q.Required &&
+			slices.Equal(p.Options, q.Options) &&
+			p.Value == q.Value
+	})
 }
 
 // sameParameters reports whether the flows of two versions of a message have
