@@ -620,6 +620,26 @@ func TestFlowTestWebhook(t *testing.T) {
 	}
 }
 
+// Blocks saving rejects aren't run either.
+func TestFlowTestBlocksSavingRejects(t *testing.T) {
+	r := NewRunner(engine.Env{}, testRunSessions{session: testRunState(t)})
+	_, err := r.Run(context.Background(), "app", Test{
+		Kind: KindEventListener,
+		Flow: testFlow(t, `{
+			"nodes": [
+				{"id": "entry", "type": "entry_event", "data": {"event_type": "webhook", "description": "Webhook"}},
+				{"id": "reply", "type": "action_response_create", "data": {"message_data": {"content": "hi"}}}
+			],
+			"edges": [{"id": "1", "source": "entry", "target": "reply"}]
+		}`),
+		Webhook: &Webhook{Body: "{}"},
+	})
+	var testErr *TestError
+	if !errors.As(err, &testErr) || !strings.Contains(err.Error(), "'Create response message' can only be used after a button or select menu in webhooks") {
+		t.Errorf("got %v, want a TestError about the response", err)
+	}
+}
+
 // The request is answered when the flow waits, so responding after a long
 // wait fails like it would.
 func TestFlowTestWebhookResponseAfterWait(t *testing.T) {
