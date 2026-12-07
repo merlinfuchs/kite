@@ -28,8 +28,21 @@ type ResumePointStore interface {
 	// LatestWaitUntil is when the last flow of the app that waits for a
 	// message or reaction stops waiting, null if none ever did.
 	LatestWaitUntil(ctx context.Context, appID string) (null.Time, error)
-	// WaitingResumePoints returns up to limit flows of the app that wait for
-	// a message or reaction of waitType in the channel at now, oldest first.
-	// They're claimed with DeleteTimerResumePoint.
-	WaitingResumePoints(ctx context.Context, appID string, channelID string, waitType string, now time.Time, limit int) ([]*model.ResumePoint, error)
+	// WaitingResumePoints returns up to limit flows of the app that wait at
+	// now for the message or reaction of reply, oldest first. They're claimed
+	// with DeleteTimerResumePoint.
+	WaitingResumePoints(ctx context.Context, appID string, reply WaitReply, now time.Time, limit int) ([]*model.ResumePoint, error)
+}
+
+// WaitReply is a message or reaction that waiting flows may continue with.
+type WaitReply struct {
+	Type      string
+	ChannelID string
+	UserID    string
+	// MessageID is the message a reaction was added to. Only waits for a
+	// reaction on any message or on this one match.
+	MessageID string
+	// IsBot is set for bots and webhooks, which only match waits for them by
+	// ID.
+	IsBot bool
 }

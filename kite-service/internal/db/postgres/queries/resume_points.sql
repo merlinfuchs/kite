@@ -71,12 +71,15 @@ DELETE FROM resume_points WHERE id = $1 AND app_id = $2 AND resume_at IS NOT NUL
 SELECT MAX(wait_until)::TIMESTAMP FROM resume_points WHERE app_id = @app_id AND wait_channel_id IS NOT NULL;
 
 -- name: WaitingResumePoints :many
--- Flows of the app that wait for a message or reaction in the channel, oldest
--- first.
+-- Flows of the app that wait for a message or reaction of the user in the
+-- channel, oldest first. The user and message are filtered here, so the limit
+-- only counts waits that can match. Bots only count for waits for them by ID.
 SELECT * FROM resume_points
 WHERE app_id = @app_id
     AND wait_channel_id = @channel_id
     AND wait_type = @wait_type
     AND wait_until > @now
+    AND (wait_user_id = @user_id::TEXT OR (wait_user_id IS NULL AND NOT @is_bot::BOOLEAN))
+    AND (wait_message_id IS NULL OR wait_message_id = @message_id::TEXT)
 ORDER BY created_at
 LIMIT @max_results;

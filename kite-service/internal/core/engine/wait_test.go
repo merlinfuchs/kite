@@ -9,6 +9,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/gateway"
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"github.com/kitecloud/kite/kite-service/internal/store"
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"gopkg.in/guregu/null.v4"
@@ -34,13 +35,13 @@ func (f *fakeWaitStore) LatestWaitUntil(ctx context.Context, appID string) (null
 	return res, nil
 }
 
-func (f *fakeWaitStore) WaitingResumePoints(ctx context.Context, appID string, channelID string, waitType string, now time.Time, limit int) ([]*model.ResumePoint, error) {
+func (f *fakeWaitStore) WaitingResumePoints(ctx context.Context, appID string, reply store.WaitReply, now time.Time, limit int) ([]*model.ResumePoint, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	var res []*model.ResumePoint
 	for _, rp := range f.timers {
-		if rp.WaitChannelID.String == channelID && rp.WaitType.String == waitType && rp.WaitUntil.Time.After(now) {
+		if rp.WaitChannelID.String == reply.ChannelID && rp.WaitType.String == reply.Type && rp.WaitUntil.Time.After(now) {
 			waiting := *rp
 			res = append(res, &waiting)
 		}
@@ -202,6 +203,52 @@ func TestWaitTrackerSkipsAppsWithoutWaits(t *testing.T) {
 	}
 }
 
+// racingWaitStore stores a wait while the first lookup runs, after the lookup
+// already missed it.
+type racingWaitStore struct {
+	fakeWaitStore
+	during func()
+}
+
+func (f *racingWaitStore) LatestWaitUntil(ctx context.Context, appID string) (null.Time, error) {
+	res, err := f.fakeWaitStore.LatestWaitUntil(ctx, appID)
+	if f.during != nil {
+		f.during()
+		f.during = nil
+	}
+	return res, err
+}
+
+func TestWaitTrackerKeepsWaitsAddedDuringTheFirstLookup(t *testing.T) {
+	waits := &racingWaitStore{}
+	tracker := NewWaitTracker(waits)
+	now := time.Now().UTC()
+
+	waits.during = func() { tracker.Add("app", now.Add(time.Minute)) }
+	tracker.Active(context.Background(), "app", now)
+	if !tracker.Active(context.Background(), "app", now.Add(time.Second)) {
+		t.Fatal("app with a wait added during the lookup isn't active")
+	}
+}
+
+func TestWaitTrackerForgetsAnsweredWaits(t *testing.T) {
+	waits := &fakeWaitStore{}
+	tracker := NewWaitTracker(waits)
+	now := time.Now().UTC()
+
+	waits.timers = append(waits.timers, &model.ResumePoint{ID: "wait", WaitUntil: null.TimeFrom(now.Add(time.Hour))})
+	tracker.Add("app", now.Add(time.Hour))
+	if !tracker.Active(context.Background(), "app", now) {
+		t.Fatal("app with a wait isn't active")
+	}
+
+	// Answered, so its row is gone long before its timeout.
+	waits.timers = nil
+	if tracker.Active(context.Background(), "app", now.Add(waitRecheckInterval)) {
+		t.Fatal("app is still active after its wait was answered")
+	}
+}
+
 func TestWaitReplyMatches(t *testing.T) {
 	reaction := &gateway.MessageReactionAddEvent{UserID: 5, ChannelID: 10, MessageID: 20, Emoji: discord.Emoji{Name: "✅"}}
 	received := time.Now().UTC()
@@ -243,6 +290,10 @@ func TestWaitReplyMatches(t *testing.T) {
 	}
 	if !reply.matches(&model.ResumePoint{WaitAfterID: null.StringFrom("200")}) {
 		t.Error("message created after the question doesn't continue the wait")
+	}
+	// Sent after the question, but in before the wait was stored.
+	if !reply.matches(&model.ResumePoint{WaitAfterID: null.StringFrom("200"), CreatedAt: received.Add(time.Millisecond)}) {
+		t.Error("message that came in before the wait was stored doesn't continue it")
 	}
 
 	if _, ok := waitReplyOf(&gateway.MessageReactionAddEvent{UserID: 1, ChannelID: 10}, 1, received); ok {

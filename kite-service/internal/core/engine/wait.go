@@ -56,18 +56,19 @@ func (t *WaitTracker) Add(appID string, until time.Time) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	// An app that wasn't looked up yet is, which finds this wait too.
-	tracked, ok := t.apps[appID]
-	if !ok {
-		return
-	}
+	// Also for apps that weren't looked up yet, so a lookup that runs right
+	// now and misses the wait can't record that the app has none.
+	tracked := t.apps[appID]
 	if until.After(tracked.until) {
 		tracked.until = until
 	}
 	t.apps[appID] = tracked
 }
 
-// Active reports whether the app may have flows that wait at now.
+// Active reports whether the app may have flows that wait at now. It looks
+// the app up again after waitRecheckInterval, also while it has waiting
+// flows, so a wait that was answered early doesn't keep the app looking up
+// every message until its timeout.
 func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time) bool {
 	if t == nil || t.store == nil {
 		return false
@@ -77,7 +78,7 @@ func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time) b
 	tracked, ok := t.apps[appID]
 	t.mu.Unlock()
 
-	if ok && (now.Before(tracked.until) || now.Sub(tracked.checkedAt) < waitRecheckInterval) {
+	if ok && now.Sub(tracked.checkedAt) < waitRecheckInterval {
 		return now.Before(tracked.until)
 	}
 
@@ -88,18 +89,18 @@ func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time) b
 			slog.String("app_id", appID),
 			slog.String("error", err.Error()),
 		)
-		return false
+		return now.Before(tracked.until)
 	}
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	tracked = t.apps[appID]
-	if until.Time.After(tracked.until) {
-		tracked.until = until.Time
+	next := trackedWaits{until: until.Time, checkedAt: now}
+	// A wait added during the lookup may be missing from its result.
+	if latest := t.apps[appID]; latest.until.After(tracked.until) && latest.until.After(next.until) {
+		next.until = latest.until
 	}
-	tracked.checkedAt = now
-	t.apps[appID] = tracked
-	return now.Before(tracked.until)
+	t.apps[appID] = next
+	return now.Before(next.until)
 }
 
 // waitReply is a message or reaction that waiting flows may continue with.
@@ -112,9 +113,10 @@ type waitReply struct {
 	// wait for them by ID.
 	isBot  bool
 	result thing.Thing
-	// receivedAt is when the event came in. Only waits that started before
-	// it count, otherwise a quick answer to the previous question would also
-	// answer the next one, which the flow asks right after it.
+	// receivedAt is when the event came in. Reactions only count for waits
+	// that started before it, otherwise a quick answer to the previous
+	// question would also answer the next one, which the flow asks right
+	// after it. Messages use the wait's WaitAfterID instead.
 	receivedAt time.Time
 }
 
@@ -159,7 +161,9 @@ func waitReplyOf(event gateway.Event, botID discord.UserID, receivedAt time.Time
 
 // matches reports whether the waiting flow continues with the reply.
 func (r waitReply) matches(resumePoint *model.ResumePoint) bool {
-	if r.receivedAt.Before(resumePoint.CreatedAt) {
+	// A message can come in before the wait is stored and still be sent after
+	// the question, like while the flow adds reactions to it.
+	if r.waitType == flow.WaitTypeReaction && r.receivedAt.Before(resumePoint.CreatedAt) {
 		return false
 	}
 
@@ -203,7 +207,13 @@ func (a *App) resumeWaitingFlows(session *state.State, event gateway.Event, botI
 		return
 	}
 
-	resumePoints, err := a.env.ResumePointStore.WaitingResumePoints(ctx, a.id, reply.channelID.String(), string(reply.waitType), now, maxWaitsPerEvent)
+	resumePoints, err := a.env.ResumePointStore.WaitingResumePoints(ctx, a.id, store.WaitReply{
+		Type:      string(reply.waitType),
+		ChannelID: reply.channelID.String(),
+		UserID:    reply.userID.String(),
+		MessageID: reply.messageID.String(),
+		IsBot:     reply.isBot,
+	}, now, maxWaitsPerEvent)
 	if err != nil {
 		slog.Error(
 			"Failed to get waiting resume points",

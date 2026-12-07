@@ -115,12 +115,15 @@ func (c *Client) LatestWaitUntil(ctx context.Context, appID string) (null.Time, 
 	return null.NewTime(res.Time, res.Valid), nil
 }
 
-func (c *Client) WaitingResumePoints(ctx context.Context, appID string, channelID string, waitType string, now time.Time, limit int) ([]*model.ResumePoint, error) {
+func (c *Client) WaitingResumePoints(ctx context.Context, appID string, reply store.WaitReply, now time.Time, limit int) ([]*model.ResumePoint, error) {
 	rows, err := c.Q.WaitingResumePoints(ctx, pgmodel.WaitingResumePointsParams{
 		AppID:      appID,
-		ChannelID:  pgtype.Text{String: channelID, Valid: true},
-		WaitType:   pgtype.Text{String: waitType, Valid: true},
+		ChannelID:  pgtype.Text{String: reply.ChannelID, Valid: true},
+		WaitType:   pgtype.Text{String: reply.Type, Valid: true},
 		Now:        pgtype.Timestamp{Time: now.UTC(), Valid: true},
+		UserID:     reply.UserID,
+		IsBot:      reply.IsBot,
+		MessageID:  reply.MessageID,
 		MaxResults: int32(limit),
 	})
 	if err != nil {

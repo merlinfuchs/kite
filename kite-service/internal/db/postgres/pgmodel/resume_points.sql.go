@@ -299,8 +299,10 @@ WHERE app_id = $1
     AND wait_channel_id = $2
     AND wait_type = $3
     AND wait_until > $4
+    AND (wait_user_id = $5::TEXT OR (wait_user_id IS NULL AND NOT $6::BOOLEAN))
+    AND (wait_message_id IS NULL OR wait_message_id = $7::TEXT)
 ORDER BY created_at
-LIMIT $5
+LIMIT $8
 `
 
 type WaitingResumePointsParams struct {
@@ -308,17 +310,24 @@ type WaitingResumePointsParams struct {
 	ChannelID  pgtype.Text
 	WaitType   pgtype.Text
 	Now        pgtype.Timestamp
+	UserID     string
+	IsBot      bool
+	MessageID  string
 	MaxResults int32
 }
 
-// Flows of the app that wait for a message or reaction in the channel, oldest
-// first.
+// Flows of the app that wait for a message or reaction of the user in the
+// channel, oldest first. The user and message are filtered here, so the limit
+// only counts waits that can match. Bots only count for waits for them by ID.
 func (q *Queries) WaitingResumePoints(ctx context.Context, arg WaitingResumePointsParams) ([]ResumePoint, error) {
 	rows, err := q.db.Query(ctx, waitingResumePoints,
 		arg.AppID,
 		arg.ChannelID,
 		arg.WaitType,
 		arg.Now,
+		arg.UserID,
+		arg.IsBot,
+		arg.MessageID,
 		arg.MaxResults,
 	)
 	if err != nil {
