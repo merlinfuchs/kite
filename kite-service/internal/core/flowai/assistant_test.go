@@ -17,6 +17,7 @@ import (
 	"github.com/openai/openai-go/v2/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/guregu/null.v4"
 )
 
 // fakeOpenAI answers every request with a response of the given status and
@@ -68,7 +69,7 @@ func TestRespond(t *testing.T) {
 	res, err := assistant.Respond(context.Background(), Request{
 		Flow:      "Flow type: command\n\nBlocks:\n- entry entry_command",
 		Messages:  messages,
-		Variables: []*model.Variable{{ID: "v1", Name: "uses", Scoped: true}},
+		Variables: []*model.Variable{{ID: "v1", Name: "uses", Scoped: true}, {ID: "v2", Name: "xp", DefaultValue: null.StringFrom("0")}},
 		UserID:    "user",
 	})
 	require.NoError(t, err)
@@ -99,7 +100,7 @@ func TestRespond(t *testing.T) {
 	last := input[7].(map[string]any)["content"].(string)
 	assert.Contains(t, last, "Flow type: command")
 	assert.Contains(t, last, "- entry entry_command")
-	assert.Contains(t, last, "Stored variables:\n- v1 \"uses\" (scoped)")
+	assert.Contains(t, last, "Stored variables:\n- v1 \"uses\" (scoped)\n- v2 \"xp\", text \"0\" when no value is stored")
 	assert.True(t, strings.HasSuffix(last, "Add a log"))
 }
 

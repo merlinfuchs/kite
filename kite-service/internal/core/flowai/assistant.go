@@ -257,6 +257,9 @@ func describeVariables(variables []*model.Variable) string {
 		if v.Scoped {
 			b.WriteString(" (scoped)")
 		}
+		if v.DefaultValue.Valid {
+			fmt.Fprintf(&b, ", text %q when no value is stored", truncate(v.DefaultValue.String, 100))
+		}
 	}
 	return b.String()
 }

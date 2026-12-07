@@ -25,12 +25,12 @@ import { setValidationErrors } from "@/lib/form";
 import LoadingButton from "../common/LoadingButton";
 import { useAppId } from "@/lib/hooks/params";
 import { Switch } from "../ui/switch";
+import VariableDefaultValueField, {
+  VariableFormFields,
+} from "./VariableDefaultValueField";
 import { track } from "@/lib/analytics";
 
-interface FormFields {
-  name: string;
-  scoped: boolean;
-}
+type FormFields = VariableFormFields;
 
 export default function VariableCreateDialog({
   children,
@@ -48,6 +48,8 @@ export default function VariableCreateDialog({
     defaultValues: {
       name: "",
       scoped: false,
+      has_default_value: false,
+      default_value: "",
     },
   });
 
@@ -58,11 +60,15 @@ export default function VariableCreateDialog({
       {
         name: data.name,
         scoped: data.scoped,
+        default_value: data.has_default_value ? data.default_value : null,
       },
       {
         onSuccess(res) {
           if (res.success) {
-            track("variable_created", { scoped: data.scoped });
+            track("variable_created", {
+              scoped: data.scoped,
+              has_default_value: data.has_default_value,
+            });
             toast.success("Variable created.");
             setOpen(false);
 
@@ -130,6 +136,7 @@ export default function VariableCreateDialog({
                 </FormItem>
               )}
             />
+            <VariableDefaultValueField control={form.control} />
             <DialogFooter>
               <LoadingButton type="submit" loading={createMutation.isPending}>
                 Create variable

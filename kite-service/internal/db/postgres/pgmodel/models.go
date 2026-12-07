@@ -465,6 +465,7 @@ type Variable struct {
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	DefaultValue    pgtype.Text
 }
 
 type VariableValue struct {

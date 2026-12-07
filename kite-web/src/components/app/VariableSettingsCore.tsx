@@ -26,11 +26,11 @@ import { toast } from "sonner";
 import { setValidationErrors } from "@/lib/form";
 import ConfirmDialog from "../common/ConfirmDialog";
 import { Switch } from "../ui/switch";
+import VariableDefaultValueField, {
+  VariableFormFields,
+} from "./VariableDefaultValueField";
 
-interface FormFields {
-  name: string;
-  scoped: boolean;
-}
+type FormFields = VariableFormFields;
 
 export default function VariableSettingsCore() {
   const variable = useVariable();
@@ -39,6 +39,8 @@ export default function VariableSettingsCore() {
     defaultValues: {
       name: "",
       scoped: false,
+      has_default_value: false,
+      default_value: "",
     },
   });
 
@@ -47,6 +49,8 @@ export default function VariableSettingsCore() {
       form.reset({
         name: variable.name,
         scoped: variable.scoped,
+        has_default_value: variable.default_value != null,
+        default_value: variable.default_value ?? "",
       });
     }
   }, [variable, form]);
@@ -60,6 +64,7 @@ export default function VariableSettingsCore() {
       {
         name: data.name,
         scoped: data.scoped,
+        default_value: data.has_default_value ? data.default_value : null,
       },
       {
         onSuccess(res) {
@@ -126,6 +131,7 @@ export default function VariableSettingsCore() {
                 </FormItem>
               )}
             />
+            <VariableDefaultValueField control={form.control} />
           </CardContent>
 
           <CardFooter className="border-t px-6 py-4">

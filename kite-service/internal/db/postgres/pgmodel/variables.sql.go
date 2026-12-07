@@ -51,19 +51,21 @@ INSERT INTO variables (
     id,
     name,
     scoped,
+    default_value,
     app_id,
     bundle_install_id,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7
-) RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at
+    $1, $2, $3, $4, $5, $6, $7, $8
+) RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at, default_value
 `
 
 type CreateVariableParams struct {
 	ID              string
 	Name            string
 	Scoped          bool
+	DefaultValue    pgtype.Text
 	AppID           string
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
@@ -75,6 +77,7 @@ func (q *Queries) CreateVariable(ctx context.Context, arg CreateVariableParams) 
 		arg.ID,
 		arg.Name,
 		arg.Scoped,
+		arg.DefaultValue,
 		arg.AppID,
 		arg.BundleInstallID,
 		arg.CreatedAt,
@@ -89,6 +92,7 @@ func (q *Queries) CreateVariable(ctx context.Context, arg CreateVariableParams) 
 		&i.BundleInstallID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DefaultValue,
 	)
 	return i, err
 }
@@ -160,7 +164,7 @@ func (q *Queries) DeleteVariablesByBundleInstall(ctx context.Context, arg Delete
 }
 
 const getVariable = `-- name: GetVariable :one
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.default_value, COUNT(variable_values.*) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
 WHERE variables.id = $1
 GROUP BY variables.id
@@ -182,13 +186,14 @@ func (q *Queries) GetVariable(ctx context.Context, id string) (GetVariableRow, e
 		&i.Variable.BundleInstallID,
 		&i.Variable.CreatedAt,
 		&i.Variable.UpdatedAt,
+		&i.Variable.DefaultValue,
 		&i.TotalValues,
 	)
 	return i, err
 }
 
 const getVariableByName = `-- name: GetVariableByName :one
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.default_value, COUNT(variable_values.*) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
 WHERE app_id = $1 AND name = $2
 GROUP BY variables.id
@@ -215,9 +220,27 @@ func (q *Queries) GetVariableByName(ctx context.Context, arg GetVariableByNamePa
 		&i.Variable.BundleInstallID,
 		&i.Variable.CreatedAt,
 		&i.Variable.UpdatedAt,
+		&i.Variable.DefaultValue,
 		&i.TotalValues,
 	)
 	return i, err
+}
+
+const getVariableDefaultValue = `-- name: GetVariableDefaultValue :one
+SELECT default_value FROM variables
+WHERE id = $1 AND app_id = $2
+`
+
+type GetVariableDefaultValueParams struct {
+	ID    string
+	AppID string
+}
+
+func (q *Queries) GetVariableDefaultValue(ctx context.Context, arg GetVariableDefaultValueParams) (pgtype.Text, error) {
+	row := q.db.QueryRow(ctx, getVariableDefaultValue, arg.ID, arg.AppID)
+	var default_value pgtype.Text
+	err := row.Scan(&default_value)
+	return default_value, err
 }
 
 const getVariableValue = `-- name: GetVariableValue :one
@@ -319,7 +342,7 @@ func (q *Queries) GetVariableValues(ctx context.Context, arg GetVariableValuesPa
 }
 
 const getVariablesByApp = `-- name: GetVariablesByApp :many
-SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, COUNT(variable_values.*) as total_values FROM variables 
+SELECT variables.id, variables.name, variables.scoped, variables.app_id, variables.bundle_install_id, variables.created_at, variables.updated_at, variables.default_value, COUNT(variable_values.*) as total_values FROM variables 
 LEFT JOIN variable_values ON variables.id = variable_values.variable_id
 WHERE variables.app_id = $1 
 GROUP BY variables.id
@@ -348,6 +371,7 @@ func (q *Queries) GetVariablesByApp(ctx context.Context, appID string) ([]GetVar
 			&i.Variable.BundleInstallID,
 			&i.Variable.CreatedAt,
 			&i.Variable.UpdatedAt,
+			&i.Variable.DefaultValue,
 			&i.TotalValues,
 		); err != nil {
 			return nil, err
@@ -361,7 +385,7 @@ func (q *Queries) GetVariablesByApp(ctx context.Context, appID string) ([]GetVar
 }
 
 const getVariablesByAppWithoutTotals = `-- name: GetVariablesByAppWithoutTotals :many
-SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at FROM variables WHERE app_id = $1 ORDER BY created_at DESC
+SELECT id, name, scoped, app_id, bundle_install_id, created_at, updated_at, default_value FROM variables WHERE app_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetVariablesByAppWithoutTotals(ctx context.Context, appID string) ([]Variable, error) {
@@ -381,6 +405,7 @@ func (q *Queries) GetVariablesByAppWithoutTotals(ctx context.Context, appID stri
 			&i.BundleInstallID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.DefaultValue,
 		); err != nil {
 			return nil, err
 		}
@@ -647,15 +672,17 @@ const updateVariable = `-- name: UpdateVariable :one
 UPDATE variables SET
     name = $2,
     scoped = $3,
-    updated_at = $4
-WHERE id = $1 RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at
+    default_value = $4,
+    updated_at = $5
+WHERE id = $1 RETURNING id, name, scoped, app_id, bundle_install_id, created_at, updated_at, default_value
 `
 
 type UpdateVariableParams struct {
-	ID        string
-	Name      string
-	Scoped    bool
-	UpdatedAt pgtype.Timestamp
+	ID           string
+	Name         string
+	Scoped       bool
+	DefaultValue pgtype.Text
+	UpdatedAt    pgtype.Timestamp
 }
 
 func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) (Variable, error) {
@@ -663,6 +690,7 @@ func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) 
 		arg.ID,
 		arg.Name,
 		arg.Scoped,
+		arg.DefaultValue,
 		arg.UpdatedAt,
 	)
 	var i Variable
@@ -674,6 +702,7 @@ func (q *Queries) UpdateVariable(ctx context.Context, arg UpdateVariableParams) 
 		&i.BundleInstallID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DefaultValue,
 	)
 	return i, err
 }

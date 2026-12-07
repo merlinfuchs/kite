@@ -464,6 +464,11 @@ func (p *testVariableProvider) VariableScoped(ctx context.Context, id string) (b
 func (p *testVariableProvider) Variable(ctx context.Context, id string, scope null.String) (thing.Thing, error) {
 	if value, deleted, ok := p.s.variable(id, scope); ok {
 		if deleted {
+			if def, hasDef, err := p.s.variableDefault(ctx, id); err != nil {
+				return thing.Null, err
+			} else if hasDef {
+				return def, nil
+			}
 			return thing.Null, provider.ErrNotFound
 		}
 		return value, nil

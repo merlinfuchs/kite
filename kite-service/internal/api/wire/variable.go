@@ -13,6 +13,7 @@ import (
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"gopkg.in/guregu/null.v4"
 )
@@ -23,6 +24,7 @@ type Variable struct {
 	ID              string      `json:"id"`
 	Name            string      `json:"name"`
 	Scoped          bool        `json:"scoped"`
+	DefaultValue    null.String `json:"default_value"`
 	AppID           string      `json:"app_id"`
 	BundleInstallID null.String `json:"bundle_install_id"`
 	TotalValues     null.Int    `json:"total_values"`
@@ -35,8 +37,9 @@ type VariableGetResponse = Variable
 type VariableListResponse = []*Variable
 
 type VariableCreateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name         string      `json:"name"`
+	Scoped       bool        `json:"scoped"`
+	DefaultValue null.String `json:"default_value,omitempty"`
 }
 
 func (req VariableCreateRequest) Validate() error {
@@ -48,6 +51,7 @@ func (req VariableCreateRequest) Validate() error {
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
 		),
+		validation.Field(&req.DefaultValue, validation.By(validateVariableDefaultValue)),
 	)
 }
 
@@ -66,8 +70,9 @@ func (req VariablesImportRequest) Validate() error {
 type VariablesImportResponse = []*Variable
 
 type VariableUpdateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name         string      `json:"name"`
+	Scoped       bool        `json:"scoped"`
+	DefaultValue null.String `json:"default_value,omitempty"`
 }
 
 func (req VariableUpdateRequest) Validate() error {
@@ -79,6 +84,7 @@ func (req VariableUpdateRequest) Validate() error {
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
 		),
+		validation.Field(&req.DefaultValue, validation.By(validateVariableDefaultValue)),
 	)
 }
 
@@ -95,12 +101,30 @@ func VariableToWire(variable *model.Variable) *Variable {
 		ID:              variable.ID,
 		Name:            variable.Name,
 		Scoped:          variable.Scoped,
+		DefaultValue:    variable.DefaultValue,
 		AppID:           variable.AppID,
 		BundleInstallID: variable.BundleInstallID,
 		CreatedAt:       variable.CreatedAt,
 		UpdatedAt:       variable.UpdatedAt,
 		TotalValues:     variable.TotalValues,
 	}
+}
+
+// validateVariableDefaultValue checks that a default fits in a stored value,
+// so changes that start from it can be stored.
+func validateVariableDefaultValue(value any) error {
+	def := value.(null.String)
+	if !def.Valid {
+		return nil
+	}
+	data, err := json.Marshal(def.String)
+	if err != nil {
+		return err
+	}
+	if len(data) > provider.MaxVariableValueSize {
+		return errors.New("must be at most 64 KB")
+	}
+	return nil
 }
 
 // MaxVariableValueLength is the maximum size of a value entered in the

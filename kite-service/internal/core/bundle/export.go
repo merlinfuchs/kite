@@ -82,7 +82,7 @@ func Export(name string, items ExportItems, shared []string) (*Bundle, error) {
 		})
 	}
 	for _, v := range items.Variables {
-		b.Variables = append(b.Variables, Variable{ID: v.ID, Name: v.Name, Scoped: v.Scoped})
+		b.Variables = append(b.Variables, Variable{ID: v.ID, Name: v.Name, Scoped: v.Scoped, DefaultValue: v.DefaultValue})
 	}
 
 	return b, nil

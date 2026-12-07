@@ -60,6 +60,12 @@ export default function VariableListEntry({
           {variable.scoped
             ? "multiple values scoped by a specific key."
             : "one value."}
+          {variable.default_value != null &&
+            ` Defaults to "${
+              variable.default_value.length > 50
+                ? `${variable.default_value.slice(0, 50)}...`
+                : variable.default_value
+            }".`}
         </CardDescription>
       </CardHeader>
       <CardFooter className="flex space-x-3">

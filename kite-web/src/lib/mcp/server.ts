@@ -234,7 +234,7 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
     {
       title: "List stored variables",
       description:
-        "Lists the stored variables of an app, which keep values between runs. Scoped ones keep a value per scope, like per user.",
+        "Lists the stored variables of an app, which keep values between runs. Scoped ones keep a value per scope, like per user. A variable with a default_value returns that text when no value is stored for a scope, and changes like increment start from it.",
       inputSchema: { app_id: appId },
       annotations: read,
     },
@@ -245,6 +245,7 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
           id: variable.id,
           name: variable.name,
           scoped: variable.scoped,
+          default_value: variable.default_value,
         }))
       );
     }

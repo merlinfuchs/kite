@@ -16,6 +16,8 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
+	"github.com/kitecloud/kite/kite-service/pkg/thing"
+	"gopkg.in/guregu/null.v4"
 )
 
 type fakeMessageStore struct {
@@ -77,6 +79,44 @@ func TestVariableProviderVariableScoped(t *testing.T) {
 	}
 	if variables.loads != 1 {
 		t.Errorf("loaded variables %d times, want 1", variables.loads)
+	}
+}
+
+type fakeVariableValueStore struct {
+	store.VariableValueStore
+	values map[string]*model.VariableValue
+}
+
+func (f *fakeVariableValueStore) VariableValue(ctx context.Context, appID string, variableID string, scope null.String) (*model.VariableValue, error) {
+	if v, ok := f.values[variableID+":"+scope.String]; ok {
+		return v, nil
+	}
+	return nil, store.ErrNotFound
+}
+
+func TestVariableProviderDefaultValue(t *testing.T) {
+	variables := &fakeVariableStore{variables: []*model.Variable{
+		{ID: "with_default", Scoped: true, DefaultValue: null.StringFrom("fallback")},
+		{ID: "no_default", Scoped: true},
+	}}
+	values := &fakeVariableValueStore{values: map[string]*model.VariableValue{
+		"with_default:stored": {VariableID: "with_default", Scope: null.StringFrom("stored"), Data: thing.NewString("actual")},
+	}}
+	p := NewVariableProvider("app", variables, values)
+
+	got, err := p.Variable(context.Background(), "with_default", null.StringFrom("stored"))
+	if err != nil || got.String() != "actual" {
+		t.Fatalf("stored scope: got %v, %v", got, err)
+	}
+
+	got, err = p.Variable(context.Background(), "with_default", null.StringFrom("missing"))
+	if err != nil || got.String() != "fallback" {
+		t.Fatalf("missing scope with default: got %v, %v", got, err)
+	}
+
+	_, err = p.Variable(context.Background(), "no_default", null.StringFrom("missing"))
+	if !errors.Is(err, provider.ErrNotFound) {
+		t.Fatalf("missing scope without default: got %v, want ErrNotFound", err)
 	}
 }
 

@@ -229,6 +229,28 @@ func (s *testSession) setVariable(id string, scope null.String, value thing.Thin
 	s.variables[testVariableKey{id: id, scope: scope}] = testVariableValue{value: value, deleted: deleted, updatedAt: time.Now()}
 }
 
+// variableDefault returns the variable's default value, if it has one.
+func (s *testSession) variableDefault(ctx context.Context, id string) (thing.Thing, bool, error) {
+	s.mu.Lock()
+	if s.defaultValues == nil {
+		existing, err := s.env.VariableStore.VariablesByAppWithoutTotals(ctx, s.appID)
+		if err != nil {
+			s.mu.Unlock()
+			return thing.Null, false, fmt.Errorf("failed to get variables: %w", err)
+		}
+		s.defaultValues = make(map[string]null.String, len(existing))
+		for _, v := range existing {
+			s.defaultValues[v.ID] = v.DefaultValue
+		}
+	}
+	def := s.defaultValues[id]
+	s.mu.Unlock()
+	if !def.Valid {
+		return thing.Null, false, nil
+	}
+	return thing.NewString(def.String), true, nil
+}
+
 // setVariables sets the values of stored variables the test starts with.
 func (s *testSession) setVariables(ctx context.Context, variables []Variable) error {
 	if len(variables) == 0 {
