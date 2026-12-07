@@ -109,6 +109,11 @@ func (h *BillingHandler) checkNotPaid(ctx context.Context, appID string) error {
 				"This app already has %s. Switch plans instead of buying a second one.", s.DisplayName,
 			))
 		}
+		if h.resumable(s) {
+			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
+				"This app has %s until %s. Click Resume plan to keep it and switch plans.", s.DisplayName, s.EndsAt.Time.Format("January 2, 2006"),
+			))
+		}
 		if paidUntil := s.PaidUntil(); s.Status == model.SubscriptionStatusCancelled && paidUntil.Valid && paidUntil.Time.After(h.now()) {
 			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
 				"This app has %s until %s. You can buy a plan again once it ends.", s.DisplayName, paidUntil.Time.Format("January 2, 2006"),

@@ -182,6 +182,15 @@ func TestPaddleCheckout(t *testing.T) {
 				},
 				"This app has Kite Plus until January 1, 2099. You can buy a plan again once it ends.",
 			},
+			"cancelled on Paddle with time left": {
+				model.Subscription{
+					Source:      model.SubscriptionSourcePaddle,
+					Status:      model.SubscriptionStatusCancelled,
+					DisplayName: "Kite Plus",
+					EndsAt:      null.TimeFrom(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)),
+				},
+				"This app has Kite Plus until January 1, 2099. Click Resume plan to keep it and switch plans.",
+			},
 		} {
 			t.Run(name, func(t *testing.T) {
 				server := newTestBillingServer(t, cfg)
