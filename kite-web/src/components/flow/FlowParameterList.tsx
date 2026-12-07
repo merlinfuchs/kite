@@ -271,7 +271,8 @@ export default function FlowParameterList({
                               };
                               update(parameter.key, {
                                 options,
-                                ...(parameter.value === previous.value
+                                ...(previous.value &&
+                                parameter.value === previous.value
                                   ? { value: e.target.value }
                                   : {}),
                               });

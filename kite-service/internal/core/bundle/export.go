@@ -105,7 +105,9 @@ func (b *Bundle) addParameter(p flow.FlowParameter, shared bool) {
 			Options:     slices.Clone(p.Options),
 		})
 	}
-	if bp := &b.Parameters[i]; shared && bp.Default == "" && !bp.Type.Picked() && strings.TrimSpace(p.Value) != "" {
+	// A flow can have other dropdown options than the first one with the key,
+	// so its value has to fit the parameter of the bundle.
+	if bp := &b.Parameters[i]; shared && bp.Default == "" && !bp.Type.Picked() && strings.TrimSpace(p.Value) != "" && bp.flowParameter().CheckValue(p.Value) == nil {
 		bp.Default = p.Value
 	}
 }

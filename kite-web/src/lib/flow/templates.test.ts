@@ -126,6 +126,20 @@ describe("templates", () => {
         default: "missing",
       }).success
     ).toBe(false);
+    // The service compares values as they are, so they aren't trimmed.
+    expect(
+      templateParameterSchema.parse({
+        ...parameter,
+        options: [{ label: "Fast", value: "fast " }],
+        default: "fast ",
+      }).options
+    ).toEqual([{ label: "Fast", value: "fast " }]);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [{ label: "Blank", value: "  " }],
+      }).success
+    ).toBe(false);
   });
 
   // Apps see the notes when they update, so every new version needs some.

@@ -249,8 +249,15 @@ const templateParameterShape = z.object({
   options: z
     .array(
       z.object({
-        label: z.string().trim().min(1).max(100),
-        value: z.string().trim().min(1).max(100),
+        // Checked without trimming, the service compares values as they are.
+        label: z
+          .string()
+          .max(100)
+          .refine((s) => s.trim() !== ""),
+        value: z
+          .string()
+          .max(100)
+          .refine((s) => s.trim() !== ""),
       })
     )
     .optional(),
