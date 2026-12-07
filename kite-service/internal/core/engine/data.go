@@ -112,6 +112,8 @@ func (d *EventData) GuildID() discord.GuildID {
 		return data.GuildID
 	case *gateway.MessageUpdateEvent:
 		return data.GuildID
+	case *guildevent.MessageEdit:
+		return data.GuildID
 	case *gateway.GuildMemberAddEvent:
 		return data.GuildID
 	case *gateway.GuildMemberRemoveEvent:
