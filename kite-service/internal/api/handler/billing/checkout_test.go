@@ -55,6 +55,8 @@ type testBillingServer struct {
 	requests []string
 	// response is what the stubbed Paddle API answers.
 	response string
+	// responses, if set, are answered in turn instead of response.
+	responses []string
 }
 
 func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingServer {
@@ -63,7 +65,11 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		s.requests = append(s.requests, r.Method+" "+r.URL.Path+" "+string(bytes.TrimSpace(body)))
-		_, _ = w.Write([]byte(`{"data": ` + s.response + `}`))
+		response := s.response
+		if len(s.responses) > 0 {
+			response, s.responses = s.responses[0], s.responses[1:]
+		}
+		_, _ = w.Write([]byte(`{"data": ` + response + `}`))
 	}))
 	t.Cleanup(api.Close)
 
@@ -93,6 +99,7 @@ func newTestBillingServer(t *testing.T, cfg BillingHandlerConfig) *testBillingSe
 	group.Post("/checkout", withApp(handler.TypedWithBody(h.HandleAppCheckout)))
 	group.Put("/subscriptions/{subscriptionID}/plan", withApp(handler.TypedWithBody(h.HandleSubscriptionPlanUpdate)))
 	group.Post("/subscriptions/{subscriptionID}/move", withApp(handler.Typed(h.HandleSubscriptionMove)))
+	group.Post("/subscriptions/{subscriptionID}/resume", withApp(handler.Typed(h.HandleSubscriptionResume)))
 	group.Get("/subscriptions", withApp(handler.Typed(h.HandleAppSubscriptionList)))
 	group.Post("/billing/move-link", handler.TypedWithBody(h.HandleSubscriptionMoveLink))
 	group.Get("/billing/credit-addon", handler.Typed(h.HandleBillingCreditAddonGet))
