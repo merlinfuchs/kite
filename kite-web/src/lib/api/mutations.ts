@@ -86,6 +86,7 @@ import {
   SubscriptionCreditAddonPreviewResponse,
   SubscriptionMoveLinkRequest,
   SubscriptionMoveResponse,
+  SubscriptionResumeResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
   AppIntegrationRemoveResponse,
@@ -1880,6 +1881,29 @@ export function useAppSubscriptionMoveMutation(
           method: "POST",
         }
       ),
+  });
+}
+
+export function useAppSubscriptionResumeMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionResumeResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/resume`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
   });
 }
 

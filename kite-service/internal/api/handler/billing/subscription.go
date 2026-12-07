@@ -30,7 +30,16 @@ func (h *BillingHandler) HandleAppSubscriptionList(c *handler.Context) (*wire.Su
 func (h *BillingHandler) subscriptionToWire(subscription *model.Subscription, userID string) *wire.Subscription {
 	res := wire.SubscriptionToWire(subscription, userID, h.planManager.PlanBySubscription(subscription))
 	res.Movable = subscription.UserID == userID && h.moveTarget(subscription) != nil
+	res.Resumable = subscription.UserID == userID && h.resumable(subscription)
 	return res
+}
+
+// resumable is whether the subscription is cancelled with time left. Only
+// Paddle ones resume, as Lemon Squeezy ones are also cancelled by a move.
+func (h *BillingHandler) resumable(subscription *model.Subscription) bool {
+	return subscription.Source == model.SubscriptionSourcePaddle &&
+		subscription.Status == model.SubscriptionStatusCancelled &&
+		subscription.EndsAt.Valid && subscription.EndsAt.Time.After(h.now())
 }
 
 // appSubscription is the subscription of the app with the ID, scoped to the
@@ -107,6 +116,37 @@ func (h *BillingHandler) HandleSubscriptionPlanUpdate(c *handler.Context, req wi
 			slog.String("error", err.Error()),
 		)
 		return nil, handler.ErrInternal("Failed to switch plan with our payment provider, please try again")
+	}
+
+	return h.subscriptionToWire(updated, c.Session.UserID), nil
+}
+
+func (h *BillingHandler) HandleSubscriptionResume(c *handler.Context) (*wire.SubscriptionResumeResponse, error) {
+	subscription, err := h.appSubscription(c.Context(), c.App.ID, c.Param("subscriptionID"))
+	if err != nil {
+		return nil, err
+	}
+
+	if subscription.UserID != c.Session.UserID {
+		return nil, handler.ErrForbidden("missing_access", "You do not have access to this subscription")
+	}
+
+	if !h.resumable(subscription) {
+		return nil, handler.ErrBadRequest("not_resumable", "Only a cancelled plan that hasn't ended yet can be resumed.")
+	}
+
+	updated, err := h.subscriptionManager.Resume(c.Context(), subscription, c.App.ID)
+	if errors.Is(err, corebilling.ErrNotResumable) {
+		return nil, handler.ErrBadRequest("not_resumable", "Only a cancelled plan that hasn't ended yet can be resumed.")
+	}
+	if err != nil {
+		slog.Error(
+			"Failed to resume subscription",
+			slog.String("subscription_id", subscription.ID),
+			slog.String("provider_subscription_id", subscription.ProviderID()),
+			slog.String("error", err.Error()),
+		)
+		return nil, handler.ErrInternal("Failed to resume your plan with our payment provider, please try again")
 	}
 
 	return h.subscriptionToWire(updated, c.Session.UserID), nil

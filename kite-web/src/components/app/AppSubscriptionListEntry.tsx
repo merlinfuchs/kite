@@ -12,6 +12,7 @@ import {
 import {
   useSubscriptionCustomerPortal,
   useSubscriptionMove,
+  useSubscriptionResume,
   useSubscriptionUpdatePaymentMethod,
 } from "@/lib/hooks/billing";
 import { formatDate } from "@/lib/utils";
@@ -24,6 +25,7 @@ export default function AppSubscriptionListEntry({
   const updatePaymentMethod = useSubscriptionUpdatePaymentMethod(subscription);
   const openCustomerPortal = useSubscriptionCustomerPortal(subscription.id);
   const { move, isPending: moving } = useSubscriptionMove(subscription);
+  const { resume, isPending: resuming } = useSubscriptionResume(subscription);
 
   return (
     <Card>
@@ -58,11 +60,22 @@ export default function AppSubscriptionListEntry({
           Squeezy subscription for you.
         </CardContent>
       )}
+      {subscription.resumable && subscription.ends_at && (
+        <CardContent className="text-sm text-muted-foreground">
+          Your plan ends on {formatDate(new Date(subscription.ends_at))}. Resume
+          it to keep it, or to switch to another plan before then.
+        </CardContent>
+      )}
       {subscription.manageable && (
         <CardFooter className="gap-3 flex-wrap">
           {subscription.movable && (
             <Button onClick={() => move()} disabled={moving}>
               Move to Paddle
+            </Button>
+          )}
+          {subscription.resumable && (
+            <Button onClick={() => resume()} disabled={resuming}>
+              Resume plan
             </Button>
           )}
           <Button variant="outline" onClick={() => updatePaymentMethod()}>

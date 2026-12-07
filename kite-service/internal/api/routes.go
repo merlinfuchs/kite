@@ -324,6 +324,7 @@ func (s *APIServer) RegisterRoutes(
 	appBillingGroup.Post("/checkout", handler.TypedWithBody(billingHandler.HandleAppCheckout))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/plan", handler.TypedWithBody(billingHandler.HandleSubscriptionPlanUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/move", handler.Typed(billingHandler.HandleSubscriptionMove))
+	appBillingGroup.Post("/subscriptions/{subscriptionID}/resume", handler.Typed(billingHandler.HandleSubscriptionResume))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/credit-addon", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/credit-addon/preview", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonPreview))
 	// MCP clients read the plan's limits, like its monthly credits.

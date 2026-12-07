@@ -434,6 +434,7 @@ export interface SubscriptionPlanUpdateRequest {
   interval: BillingInterval;
 }
 export type SubscriptionPlanUpdateResponse = Subscription;
+export type SubscriptionResumeResponse = Subscription;
 export interface SubscriptionManageResponse {
   update_payment_method_url: string;
   customer_portal_url: string;
@@ -472,6 +473,11 @@ export interface Subscription {
    * Paddle now, keeping its plan and billing date.
    */
   movable: boolean;
+  /**
+   * Resumable is whether the subscription is cancelled at the end of its
+   * period and can renew again instead.
+   */
+  resumable: boolean;
   /**
    * CreditAddonQuantity is how many units of extra credits it pays for.
    */

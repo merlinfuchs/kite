@@ -10,6 +10,7 @@ import {
   useAppSubscriptionManageMutation,
   useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
+  useAppSubscriptionResumeMutation,
   useCheckoutCreateMutation,
   useSubscriptionMoveLinkMutation,
 } from "../api/mutations";
@@ -22,6 +23,7 @@ import {
   Subscription,
 } from "../types/wire.gen";
 import { BillingInterval } from "../billing";
+import { formatDate } from "../utils";
 
 // useCheckout opens the checkout of the plan, of Lemon Squeezy or Paddle,
 // whichever the service sells new subscriptions through.
@@ -292,6 +294,37 @@ export function useSubscriptionCustomerPortal(subscriptionId: string) {
       },
     });
   }, [manageMutation]);
+}
+
+export function useSubscriptionResume(subscription: Subscription) {
+  const appId = useAppId();
+  const resumeMutation = useAppSubscriptionResumeMutation(
+    appId,
+    subscription.id
+  );
+
+  const resume = useCallback(() => {
+    resumeMutation.mutate(undefined, {
+      onSuccess(res) {
+        if (!res.success) {
+          toast.error(
+            `Failed to resume plan: ${res.error.message} ${res.error.code}`
+          );
+          return;
+        }
+
+        toast.success(
+          res.data.renews_at
+            ? `Your plan renews again on ${formatDate(
+                new Date(res.data.renews_at)
+              )}.`
+            : "Your plan renews again."
+        );
+      },
+    });
+  }, [resumeMutation]);
+
+  return { resume, isPending: resumeMutation.isPending };
 }
 
 export function useSubscriptionUpdatePaymentMethod(subscription: Subscription) {
