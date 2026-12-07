@@ -26,13 +26,11 @@ import { toast } from "sonner";
 import { setValidationErrors } from "@/lib/form";
 import ConfirmDialog from "../common/ConfirmDialog";
 import { Switch } from "../ui/switch";
+import VariableDefaultValueField, {
+  VariableFormFields,
+} from "./VariableDefaultValueField";
 
-interface FormFields {
-  name: string;
-  scoped: boolean;
-  has_default_value: boolean;
-  default_value: string;
-}
+type FormFields = VariableFormFields;
 
 export default function VariableSettingsCore() {
   const variable = useVariable();
@@ -45,8 +43,6 @@ export default function VariableSettingsCore() {
       default_value: "",
     },
   });
-
-  const hasDefaultValue = form.watch("has_default_value");
 
   useEffect(() => {
     if (variable) {
@@ -135,50 +131,7 @@ export default function VariableSettingsCore() {
                 </FormItem>
               )}
             />
-            <div className="rounded-lg border px-4 py-3 space-y-3">
-              <FormField
-                control={form.control}
-                name="has_default_value"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-center justify-between space-y-0">
-                    <div className="space-y-0.5">
-                      <FormLabel className="text-sm">Default value</FormLabel>
-                      <FormDescription>
-                        Use a fallback value when no runtime value exists.
-                      </FormDescription>
-                    </div>
-                    <FormControl>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        aria-readonly
-                      />
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              {hasDefaultValue && (
-                <div className="border-t pt-3">
-                  <FormField
-                    control={form.control}
-                    name="default_value"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Default value</FormLabel>
-                        <FormControl>
-                          <Input type="text" {...field} />
-                        </FormControl>
-                        <FormDescription>
-                          Used when no stored value exists for the current
-                          scope.
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              )}
-            </div>
+            <VariableDefaultValueField control={form.control} />
           </CardContent>
 
           <CardFooter className="border-t px-6 py-4">
