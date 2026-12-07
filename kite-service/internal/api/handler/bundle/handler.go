@@ -24,7 +24,7 @@ type BundleHandler struct {
 
 // BadgeSource works out the badges of users, see plan.PlanManager.
 type BadgeSource interface {
-	UserBadges(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, error)
+	UserBadgesWithStats(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, []*model.CreatorStats, error)
 }
 
 func NewBundleHandler(bundleStore store.BundleStore, userStore store.UserStore, badges BadgeSource) *BundleHandler {
@@ -52,13 +52,9 @@ func (h *BundleHandler) HandleBundleList(c *handler.Context) (*wire.BundleListRe
 			ownerIDs = append(ownerIDs, b.Owner.ID)
 		}
 	}
-	badges, err := h.badges.UserBadges(c.Context(), ownerIDs)
+	badges, stats, err := h.badges.UserBadgesWithStats(c.Context(), ownerIDs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get badges: %w", err)
-	}
-	stats, err := h.bundleStore.CreatorStats(c.Context(), ownerIDs)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get creator stats: %w", err)
 	}
 	installerCounts := make(map[string]int, len(stats))
 	for _, s := range stats {
