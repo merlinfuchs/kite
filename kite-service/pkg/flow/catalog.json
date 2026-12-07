@@ -3476,7 +3476,8 @@
             "maxLength": 32
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Set at least one of name, description, verification_level, default_message_notifications, explicit_content_filter, afk_channel_id, afk_timeout, system_channel_id, rules_channel_id, public_updates_channel_id, preferred_locale, premium_progress_bar_enabled."
       },
       "result_schema": {
         "$ref": "#/types/guild"

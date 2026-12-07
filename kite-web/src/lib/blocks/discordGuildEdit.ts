@@ -124,9 +124,11 @@ export const discordGuildEdit: BlockDefinition = {
   // Discord accepts a request that changes nothing, which would only cost
   // credits.
   refine: (schema) =>
-    schema.refine(
-      (data) => settingNames.some((n) => (data[n] ?? "") !== ""),
-      "Set at least one thing to change"
-    ),
+    schema
+      .refine(
+        (data) => settingNames.some((n) => (data[n] ?? "") !== ""),
+        "Set at least one thing to change"
+      )
+      .describe(`Set at least one of ${settingNames.join(", ")}.`),
   result: { thing: "discord_guild" },
 };
