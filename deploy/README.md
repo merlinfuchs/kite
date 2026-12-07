@@ -37,21 +37,12 @@ Caddy serves all domains, gets their certificates from Let's Encrypt and renews 
 
 `caddy.sh` builds Caddy on your machine with [xcaddy](https://github.com/caddyserver/xcaddy), at the versions in `config.env`. It adds two plugins: [caddy-ratelimit](https://github.com/mholt/caddy-ratelimit) for the rate limits, and the one in `caddy/`, which sends requests for an app to the cluster that runs it. That plugin has a copy of `util.CluserForKey` and its tests, so change both or neither. Replacing the binary restarts Caddy, which drops open connections. `server.sh` checks the config with the installed binary, as the `caddy` user, before reloading.
 
+To check that requests for apps go to the cluster that runs them, look at `X-Cluster-Index` in the answers. It should be 3, 2, 1 and 0 for these, with 4 clusters:
+
+```shell
+for id in 1234567890123456789 1300000000000000002 1300000000000000004 1300000000000000003; do
+  curl -s -o /dev/null -D - "https://api.kite.onl/v1/apps/$id/commands" | grep -i x-cluster-index
+done
+```
+
 The access logs roll over once a day and are deleted after 14 days, which the privacy policy promises.
-
-## Moving from nginx
-
-kite.onl used to be served by nginx, with a certificate from certbot. To switch:
-
-1. On the server, check that `/etc/nginx/sites-enabled` only has `kite`. Sites in other files would go down with nginx, add them to the Caddyfile first.
-2. Run `./deploy/caddy.sh`, then `./deploy/server.sh`. They install Caddy and its config without starting it, nginx keeps serving.
-3. On the server, `ufw allow 443/udp` for HTTP/3, then `systemctl disable --now nginx && systemctl enable --now caddy`. Requests fail for the few seconds until Caddy has its certificates.
-4. Check that requests for apps go to the cluster that runs them. Each answer has the cluster's index in `X-Cluster-Index`, which should be 3, 2, 1 and 0 for these, with 4 clusters:
-
-   ```shell
-   for id in 1234567890123456789 1300000000000000002 1300000000000000004 1300000000000000003; do
-     curl -s -o /dev/null -D - "https://api.kite.onl/v1/apps/$id/commands" | grep -i x-cluster-index
-   done
-   ```
-
-To go back, `systemctl disable --now caddy && systemctl enable --now nginx`, which uses its old config and certificate. certbot can't renew that one while Caddy holds port 80, it expires on 2027-02-21. Once Caddy has run for a while, `apt remove nginx certbot` and delete `/etc/nginx/kite-tls`, `/var/www/acme` and `/etc/letsencrypt/renewal-hooks/deploy/kite-nginx`.

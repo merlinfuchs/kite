@@ -76,8 +76,6 @@ ssh -t "$DEPLOY_HOST" "set -e
       \$S cp /tmp/kite-Caddyfile.prev '$CADDY_CONF_PATH'
       exit 1
     fi
-  elif systemctl is-active --quiet nginx; then
-    echo 'nginx still serves the domains, see \"Moving from nginx\" in deploy/README.md to switch to Caddy'
   else
     \$S systemctl enable --now caddy
   fi
