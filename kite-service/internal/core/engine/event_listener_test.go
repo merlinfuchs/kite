@@ -297,14 +297,20 @@ func TestBoostRemoveEventData(t *testing.T) {
 }
 
 func TestGuildMemberUpdateEventData(t *testing.T) {
-	l := &EventListener{}
+	listener := &model.EventListener{
+		Source: model.EventSourceDiscord,
+		Type:   model.EventListenerTypeDiscordGuildMemberUpdate,
+	}
 	event := &gateway.GuildMemberUpdateEvent{
 		GuildID: 2,
 		User:    discord.User{ID: 1},
 		Nick:    "updated",
 	}
-	if !l.shouldHandleEvent(event, 0) {
+	if !ShouldHandleEvent(listener, event, 99) {
 		t.Error("ignored guild member update")
+	}
+	if ShouldHandleEvent(listener, event, 1) {
+		t.Error("handled update of the bot's own member")
 	}
 
 	data := &EventData{event: event}
