@@ -33,6 +33,11 @@ const content: ComparisonPageContent = {
       competitor: "Yes",
     },
     {
+      feature: "Build with AI",
+      kite: "Yes, with a monthly limit on the free plan",
+      competitor: "Yes",
+    },
+    {
       feature: "Commands per bot",
       kite: "15 free, up to 100 on paid plans",
       competitor: "100 on paid plans",
