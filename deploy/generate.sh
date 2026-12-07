@@ -98,6 +98,11 @@ read -r -d '' caddy_template <<'EOF' || true
 		# elsewhere can't set it.
 		trusted_proxies static 127.0.0.1/32 ::1/128
 		client_ip_headers X-Real-IP
+		# Requests sent in 0-RTT over HTTP/3, before the handshake is done,
+		# could be replayed and have no verified client IP yet. Caddy answers
+		# them with a 425 at every IP check, like those of the API's rate
+		# limits, and not every client tries again.
+		0rtt off
 	}
 }
 
