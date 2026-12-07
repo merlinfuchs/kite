@@ -100,6 +100,10 @@
       "title": "Command Argument",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "command"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -114,6 +118,10 @@
       "title": "Command Permissions",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "command"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -128,6 +136,10 @@
       "title": "Command Contexts",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "command"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -142,6 +154,10 @@
       "title": "Command Cooldown",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "command"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -156,6 +172,10 @@
       "title": "Event Filter",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "event_discord"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -170,6 +190,8 @@
       "title": "Create response message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": true,
       "requires": [
         "discord"
       ],
@@ -187,6 +209,8 @@
       "title": "Edit response message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": true,
       "requires": [
         "discord"
       ],
@@ -204,6 +228,8 @@
       "title": "Delete response message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": true,
       "requires": [
         "discord"
       ],
@@ -218,6 +244,8 @@
       "title": "Defer response",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": true,
       "requires": [
         "discord"
       ],
@@ -232,6 +260,8 @@
       "title": "Show Modal",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": true,
       "requires": [
         "discord"
       ],
@@ -246,6 +276,10 @@
       "title": "Respond to webhook",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": [
+        "event_webhook"
+      ],
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -258,6 +292,8 @@
       "title": "Create channel message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -275,6 +311,8 @@
       "title": "Send message as",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -292,6 +330,8 @@
       "title": "Edit channel message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -309,6 +349,8 @@
       "title": "Delete channel message",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -350,6 +392,8 @@
       "title": "Get channel message",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -367,6 +411,8 @@
       "title": "Forward message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -384,6 +430,8 @@
       "title": "Send direct message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -401,6 +449,8 @@
       "title": "Show typing",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -430,6 +480,8 @@
       "title": "Create message reaction",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -483,6 +535,8 @@
       "title": "Delete message reaction",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -536,6 +590,8 @@
       "title": "Pin channel message",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -577,6 +633,8 @@
       "title": "Unpin channel message",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -618,6 +676,8 @@
       "title": "Publish message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -662,6 +722,8 @@
       "title": "Create poll",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -679,6 +741,8 @@
       "title": "List channel messages",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -747,6 +811,8 @@
       "title": "Bulk delete messages",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -788,6 +854,8 @@
       "title": "Ban member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -841,6 +909,8 @@
       "title": "Unban member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -882,6 +952,8 @@
       "title": "Kick member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -923,6 +995,8 @@
       "title": "Timeout member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -977,6 +1051,8 @@
       "title": "Edit member nickname",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -991,6 +1067,8 @@
       "title": "Get member",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1008,6 +1086,8 @@
       "title": "Get user",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1025,6 +1105,8 @@
       "title": "Add role to member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1078,6 +1160,8 @@
       "title": "Remove role from member",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1131,6 +1215,8 @@
       "title": "Get role",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1148,6 +1234,8 @@
       "title": "Create role",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1240,6 +1328,8 @@
       "title": "Edit role",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1344,6 +1434,8 @@
       "title": "Delete role",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1385,6 +1477,8 @@
       "title": "Get server",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1402,6 +1496,8 @@
       "title": "Create channel",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1419,6 +1515,8 @@
       "title": "Edit channel",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1436,6 +1534,8 @@
       "title": "Delete channel",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1465,6 +1565,8 @@
       "title": "Get channel",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1482,6 +1584,8 @@
       "title": "Create thread",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1499,6 +1603,8 @@
       "title": "Create forum post",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1516,6 +1622,8 @@
       "title": "Add member to thread",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1557,6 +1665,8 @@
       "title": "Remove member from thread",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1598,6 +1708,8 @@
       "title": "Create invite",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1678,6 +1790,8 @@
       "title": "Join voice channel",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1692,6 +1806,8 @@
       "title": "Leave voice channel",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1706,6 +1822,8 @@
       "title": "Edit voice state",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1784,6 +1902,8 @@
       "title": "Play audio",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1798,6 +1918,8 @@
       "title": "Stop audio",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1812,6 +1934,8 @@
       "title": "Play soundboard sound",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1865,6 +1989,8 @@
       "title": "Set status",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1879,6 +2005,8 @@
       "title": "Edit server profile",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1893,6 +2021,13 @@
       "title": "Leave server",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": [
+        "command",
+        "component_button",
+        "component_select_menu",
+        "event_discord"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -1907,6 +2042,8 @@
       "title": "Set stored variable",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -1922,6 +2059,8 @@
       "title": "Delete stored variable",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -1934,6 +2073,8 @@
       "title": "Get stored variable",
       "credits": 0,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -1949,6 +2090,8 @@
       "title": "List stored variable values",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -1964,6 +2107,8 @@
       "title": "Get Roblox User",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "roblox"
       ],
@@ -1981,6 +2126,8 @@
       "title": "Get Bloxlink user",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "bloxlink",
         "roblox"
@@ -1999,6 +2146,8 @@
       "title": "Get Roblox group member",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "roblox_open_cloud",
         "roblox"
@@ -2017,6 +2166,8 @@
       "title": "Change Roblox group role",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "roblox_open_cloud",
         "roblox"
@@ -2035,6 +2186,8 @@
       "title": "Answer Roblox join request",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "roblox_open_cloud",
         "roblox"
@@ -2053,6 +2206,8 @@
       "title": "Create transcript",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api",
         "discord"
@@ -2129,6 +2284,8 @@
       "title": "Generate card",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api"
       ],
@@ -2161,6 +2318,8 @@
       "title": "Generate QR code",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api"
       ],
@@ -2232,6 +2391,8 @@
       "title": "Create captcha",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api"
       ],
@@ -2279,6 +2440,8 @@
       "title": "Check captcha",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api"
       ],
@@ -2311,6 +2474,8 @@
       "title": "Verify Minecraft player",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "cookie_api"
       ],
@@ -2343,6 +2508,8 @@
       "title": "Get ER:LC server",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "erlc"
       ],
@@ -2471,6 +2638,8 @@
       "title": "Run ER:LC command",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "erlc"
       ],
@@ -2500,6 +2669,8 @@
       "title": "Ask AI",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2515,6 +2686,8 @@
       "title": "Search the Web",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2530,6 +2703,8 @@
       "title": "AI Choice",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2545,6 +2720,8 @@
       "title": "AI Check",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2560,6 +2737,8 @@
       "title": "AI Score",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2575,6 +2754,8 @@
       "title": "AI Translate",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2590,6 +2771,8 @@
       "title": "Send API Request",
       "credits": 3,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2605,6 +2788,8 @@
       "title": "Discord API Request",
       "credits": 1,
       "audit_log_reason": true,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -2622,6 +2807,8 @@
       "title": "Calculate Value",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2637,6 +2824,8 @@
       "title": "Run JavaScript",
       "credits": 3,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2652,6 +2841,8 @@
       "title": "Generate Random Value",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2667,6 +2858,8 @@
       "title": "Lookup Value",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2682,6 +2875,8 @@
       "title": "Log Message",
       "credits": 1,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2694,6 +2889,8 @@
       "title": "If",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2706,6 +2903,8 @@
       "title": "Comparison Condition",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2718,6 +2917,8 @@
       "title": "User Condition",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2730,6 +2931,8 @@
       "title": "Channel Condition",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2742,6 +2945,8 @@
       "title": "Role Condition",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2754,6 +2959,10 @@
       "title": "Verify webhook signature",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "event_webhook"
+      ],
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2766,6 +2975,8 @@
       "title": "Run a loop",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2778,6 +2989,8 @@
       "title": "Exit loop",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2790,6 +3003,8 @@
       "title": "Handle Errors",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2805,6 +3020,8 @@
       "title": "Wait",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2817,6 +3034,8 @@
       "title": "End flow",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2829,6 +3048,10 @@
       "title": "Command",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "command"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -2843,6 +3066,12 @@
       "title": "Listen for Event",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "event_discord",
+        "event_schedule",
+        "event_webhook"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -2857,6 +3086,11 @@
       "title": "Button",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": [
+        "component_button",
+        "component_select_menu"
+      ],
+      "needs_interaction": false,
       "requires": [
         "discord"
       ],
@@ -2871,6 +3105,8 @@
       "title": "Match Condition",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2883,6 +3119,8 @@
       "title": "Match User",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2895,6 +3133,8 @@
       "title": "Match Channel",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2907,6 +3147,8 @@
       "title": "Match Role",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2919,6 +3161,8 @@
       "title": "Option",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2931,6 +3175,8 @@
       "title": "Else",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2943,6 +3189,8 @@
       "title": "Each loop iteration",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"
@@ -2955,6 +3203,8 @@
       "title": "After loop",
       "credits": null,
       "audit_log_reason": false,
+      "contexts": null,
+      "needs_interaction": false,
       "requires": [],
       "run": {
         "kind": "custom"

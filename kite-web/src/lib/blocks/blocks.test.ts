@@ -7,6 +7,8 @@ import {
   requestBlocks,
 } from ".";
 import { getNodeValues } from "../flow/nodes";
+import { isNodeTypeAvailable } from "../flow/categories";
+import { flowContextTypes } from "../flow/context";
 
 // What the service needs: how each block runs, which integrations it needs
 // and the fields of request blocks. Schemas are only for the editor and the
@@ -16,6 +18,10 @@ const serviceBlocks = blockDefinitions.map((block) => ({
   title: block.title,
   credits: typeof block.credits === "number" ? block.credits : null,
   audit_log_reason: !!block.audit_log_reason,
+  // The kinds of flows the block can be in, all if null. Saving a flow
+  // checks them, see CheckBlocks in kite-service/pkg/flow/contexts.go.
+  contexts: blockContexts(block.type),
+  needs_interaction: !!block.needs_interaction,
   requires: blockIntegrations(block),
   run: block.run,
   fields: (block.run.kind === "request" ? block.fields ?? [] : []).map((f) => ({
@@ -34,6 +40,11 @@ const serviceBlocks = blockDefinitions.map((block) => ({
     ? { thing: block.result.thing ?? "", list: !!block.result.list }
     : null,
 }));
+
+function blockContexts(type: string) {
+  const contexts = flowContextTypes.filter((c) => isNodeTypeAvailable(type, c));
+  return contexts.length === flowContextTypes.length ? null : contexts;
+}
 
 describe("block definitions", () => {
   it("match the file embedded in the service", async () => {

@@ -47,6 +47,7 @@ packages:
     exclude_files:
       - "compile.go"
       - "context.go"
+      - "contexts.go"
       - "discord_api.go"
       - "secrets.go"
       - "block_definitions.go"

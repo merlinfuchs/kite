@@ -39,7 +39,7 @@ export function buildFlowCatalog() {
               isNodeTypeAvailable(type, c)
             ),
             // Event listeners can only use these after a button or select
-            // menu is used. The service checks both on save, see blockRules
+            // menu is used. The service checks both on save, see CheckBlocks
             // in kite-service/pkg/flow/contexts.go.
             ...(values.needsInteraction ? { needs_interaction: true } : {}),
             outputs: getNodeOutputs({ type, data: {} }),

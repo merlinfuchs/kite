@@ -18,77 +18,19 @@ const (
 	FlowContextEventWebhook        FlowContextType = "event_webhook"
 )
 
-// FlowContextTypes are all kinds of flows.
-var FlowContextTypes = []FlowContextType{
-	FlowContextCommand,
-	FlowContextComponentButton,
-	FlowContextComponentSelectMenu,
-	FlowContextEventDiscord,
-	FlowContextEventSchedule,
-	FlowContextEventWebhook,
+// blockAllowedIn reports whether blocks of type t can be used in flows of the
+// given kind. The block definitions say where, the same as the editor offers
+// them.
+func blockAllowedIn(t FlowNodeType, context FlowContextType) bool {
+	contexts := blockDefinitions[t].Contexts
+	return contexts == nil || slices.Contains(contexts, context)
 }
 
-var (
-	componentContexts = []FlowContextType{FlowContextComponentButton, FlowContextComponentSelectMenu}
-	eventContexts     = []FlowContextType{FlowContextEventDiscord, FlowContextEventSchedule, FlowContextEventWebhook}
-)
-
-// blockRule says where a block can be used.
-type blockRule struct {
-	// Contexts are the kinds of flows the block can be in, all if nil.
-	Contexts []FlowContextType
-	// NeedsInteraction is true for blocks that respond to an interaction.
-	// Event listeners have none until a button or select menu on a message
-	// they sent is used, so they can only use them in component branches.
-	NeedsInteraction bool
-}
-
-// blockRules says where the blocks can be used that can't be used anywhere.
-// The editor offers blocks by the same rules: catalog.json, which is
-// generated from it, is tested against this in TestBlockRulesMatchCatalog.
-//
-// Saving a flow checks them, see CheckBlocks.
-var blockRules = map[FlowNodeType]blockRule{
-	FlowNodeTypeEntryCommand:         {Contexts: []FlowContextType{FlowContextCommand}},
-	FlowNodeTypeEntryComponentButton: {Contexts: componentContexts},
-	FlowNodeTypeEntryEvent:           {Contexts: eventContexts},
-
-	FlowNodeTypeOptionCommandArgument:    {Contexts: []FlowContextType{FlowContextCommand}},
-	FlowNodeTypeOptionCommandPermissions: {Contexts: []FlowContextType{FlowContextCommand}},
-	FlowNodeTypeOptionCommandContexts:    {Contexts: []FlowContextType{FlowContextCommand}},
-	FlowNodeTypeOptionCommandCooldown:    {Contexts: []FlowContextType{FlowContextCommand}},
-	// Only events from Discord have something to filter on.
-	FlowNodeTypeOptionEventFilter: {Contexts: []FlowContextType{FlowContextEventDiscord}},
-
-	FlowNodeTypeActionResponseCreate: {NeedsInteraction: true},
-	FlowNodeTypeActionResponseEdit:   {NeedsInteraction: true},
-	FlowNodeTypeActionResponseDelete: {NeedsInteraction: true},
-	FlowNodeTypeActionResponseDefer:  {NeedsInteraction: true},
-	FlowNodeTypeSuspendResponseModal: {NeedsInteraction: true},
-
-	FlowNodeTypeActionWebhookResponseCreate: {Contexts: []FlowContextType{FlowContextEventWebhook}},
-	FlowNodeTypeControlWebhookVerify:        {Contexts: []FlowContextType{FlowContextEventWebhook}},
-
-	// Scheduled and webhook runs aren't in a server.
-	FlowNodeTypeActionServerLeave: {Contexts: []FlowContextType{
-		FlowContextCommand,
-		FlowContextComponentButton,
-		FlowContextComponentSelectMenu,
-		FlowContextEventDiscord,
-	}},
-}
-
-// BlockAllowedIn reports whether blocks of type t can be used in flows of the
-// given kind.
-func BlockAllowedIn(t FlowNodeType, context FlowContextType) bool {
-	rule, ok := blockRules[t]
-	return !ok || rule.Contexts == nil || slices.Contains(rule.Contexts, context)
-}
-
-// BlockNeedsInteraction reports whether blocks of type t respond to an
-// interaction.
-func BlockNeedsInteraction(t FlowNodeType) bool {
-	return blockRules[t].NeedsInteraction
+// blockNeedsInteraction reports whether blocks of type t respond to an
+// interaction. Event listeners have none until a button or select menu on a
+// message they sent is used, so they can only use them in component branches.
+func blockNeedsInteraction(t FlowNodeType) bool {
+	return blockDefinitions[t].NeedsInteraction
 }
 
 // FlowContext returns the kind of flow n is the entry of. Flows of buttons and
@@ -133,13 +75,13 @@ func flowContextName(context FlowContextType) string {
 func CheckBlocks(data FlowData, entry *CompiledFlowNode) error {
 	context := entry.FlowContext()
 	for _, node := range data.Nodes {
-		if !BlockAllowedIn(node.Type, context) {
+		if !blockAllowedIn(node.Type, context) {
 			return fmt.Errorf("block %s can't be used in %s", node.Type, flowContextName(context))
 		}
 	}
 
 	if entry.IsEventListenerEntry() {
-		if node := firstWithoutInteraction(entry, BlockNeedsInteraction); node != nil {
+		if node := firstWithoutInteraction(entry, blockNeedsInteraction); node != nil {
 			return fmt.Errorf("block %s can't be used in %s outside of button branches", node.Type, flowContextName(context))
 		}
 	}
