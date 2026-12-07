@@ -277,6 +277,7 @@ func (n *CompiledFlowNode) callsExternalService() bool {
 	switch n.Type {
 	case FlowNodeTypeActionHTTPRequest,
 		FlowNodeTypeActionRobloxUserGet,
+		FlowNodeTypeActionBloxlinkMemberList,
 		FlowNodeTypeActionBloxlinkUserUpdate,
 		FlowNodeTypeActionAIChatCompletion,
 		FlowNodeTypeActionAISearchWeb,
