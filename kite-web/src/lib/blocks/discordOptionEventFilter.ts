@@ -3,8 +3,9 @@ import { BlockDefinition, SettingsSchema } from "./types";
 import {
   booleanEventFilterTargets,
   getEventFilterModes,
-  maxEventFilterValues,
+  isPickedEventFilterTarget,
 } from "../flow/eventFilterTargets";
+import { MaxEventFilterValues } from "../types/flow.gen";
 
 // Yes or no filters have no value, every other filter needs one, and some
 // targets only take some modes, see getEventFilterModes.
@@ -28,9 +29,19 @@ function refineEventFilter(schema: SettingsSchema) {
           path: ["event_filter_mode"],
         });
       }
+      if (
+        data.event_filter_values?.length &&
+        isPickedEventFilterTarget(data.event_filter_target)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "This filter target can't have more values",
+          path: ["event_filter_values"],
+        });
+      }
     })
     .describe(
-      "message_has_attachment, message_mentions_bot and user_is_bot have no value, equal means yes and not_equal no, so not_equal on user_is_bot ignores bots. They, role_id and emoji only take equal or not_equal, audit_log_action and voice_state_action only one_of or not_one_of, as the editor picks actions from a list. The targets available depend on the event type of the listener."
+      "message_has_attachment, message_mentions_bot and user_is_bot have no value, equal means yes and not_equal no, so not_equal on user_is_bot ignores bots. They, role_id and emoji only take equal or not_equal, audit_log_action and voice_state_action only one_of or not_one_of, as the editor picks actions from a list. They, emoji, audit_log_action and voice_state_action can't have event_filter_values. The targets available depend on the event type of the listener."
     );
 }
 
@@ -98,7 +109,7 @@ export const discordOptionEventFilter: BlockDefinition = {
       name: "event_filter_values",
       schema: z
         .array(z.string().max(1000).min(1))
-        .max(maxEventFilterValues - 1)
+        .max(MaxEventFilterValues - 1)
         .optional()
         .describe(
           "More values to compare against, like the value. The event passes if it matches any of the values, and with not_equal, not_one_of or role_id not_equal if it matches none of them. Use this to look for several words or links with one filter, since several filters all have to match."

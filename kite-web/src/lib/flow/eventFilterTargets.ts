@@ -1,5 +1,4 @@
 import generated from "./eventFilterTargets.gen.json";
-import { MaxEventFilterValues } from "../types/flow.gen";
 
 // What event filters can check for each event type, generated from
 // eventFilterTargets in the service with `go test ./pkg/flow -update`. A target
@@ -10,9 +9,18 @@ export const eventFilterTargets: Record<string, string[]> = generated.events;
 // Yes or no filters have no value, equal means yes and not_equal no.
 export const booleanEventFilterTargets: string[] = generated.boolean;
 
-// How many values one event filter can compare with, its value and its more
-// values together, from MaxEventFilterValues in the service.
-export const maxEventFilterValues = MaxEventFilterValues;
+// isPickedEventFilterTarget is whether the filter has no value typed in. Yes
+// or no filters have none, and emojis and actions are picked from a list, so
+// they can't have more values either.
+export function isPickedEventFilterTarget(target?: string): boolean {
+  return (
+    !!target &&
+    (booleanEventFilterTargets.includes(target) ||
+      target === "emoji" ||
+      target === "audit_log_action" ||
+      target === "voice_state_action")
+  );
+}
 
 const eventFilterModes: Record<string, string[]> = generated.modes;
 

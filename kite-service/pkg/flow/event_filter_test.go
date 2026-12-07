@@ -269,6 +269,12 @@ func TestValidateEventFilters(t *testing.T) {
 		{"content of deleted messages", "message_delete", filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), false},
 		{"voice state update channel", "voice_state_update", filter(EventFilterTypeChannelID, ComparsionModeEqual, "1"), false},
 		{"voice state update message content", "voice_state_update", filter(EventFilterTypeMessageContent, ComparsionModeEqual, "hi"), true},
+		{"content with more values", "message_create", withValues(filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), "hey"), false},
+		{"emoji with more values", "message_reaction_add", withValues(filter(EventFilterTypeEmoji, ComparsionModeEqual, "👍"), "👎"), true},
+		{"yes or no with more values", "message_create", withValues(filter(EventFilterTypeUserIsBot, ComparsionModeEqual, ""), "1"), true},
+		{"audit log action with more values", "guild_audit_log_entry_create", withValues(filter(EventFilterTypeAuditLogAction, ComparsionModeOneOf, "member_ban_add"), "member_kick"), true},
+		{"voice action with more values", "voice_state_update", withValues(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join"), "leave"), true},
+		{"too many values", "message_create", withValues(filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), make([]string, MaxEventFilterValues)...), true},
 	}
 
 	for _, tt := range tests {
@@ -284,6 +290,11 @@ func TestValidateEventFilters(t *testing.T) {
 			}
 		})
 	}
+}
+
+func withValues(f *FlowNodeData, values ...string) *FlowNodeData {
+	f.EventFilterValues = values
+	return f
 }
 
 var update = flag.Bool("update", false, "update the generated files")

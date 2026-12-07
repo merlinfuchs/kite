@@ -15,9 +15,9 @@ You can add several filters to the same event listener. The flow only runs when 
 
 ## Several values
 
-Click **Add value** under the filter value to compare with more than one value. The filter passes when the event matches **any** of its values, so one filter can look for several words or links, like `discord-gift`, `free nitro` and `steamcommunity.ru` with **Contains**. Use several filters when the event has to match all of them, and several values when it has to match one of them.
+Click **Add value** under the filter value to compare with more than one value. The filter passes when the event matches any of its values, so one filter can look for several words or links, like `discord-gift`, `free nitro` and `steamcommunity.ru` with **Contains**. Use several filters when the event has to match all of them, and several values when it has to match one of them.
 
-With **Not equal**, the filter passes when the event matches **none** of the values. For a Member role filter, **Has role** passes when the member has at least one of the roles, and **Doesn't have role** when they have none of them.
+With **Not equal**, the filter passes when the event matches none of the values. For a Member role filter, **Has role** passes when the member has at least one of the roles, and **Doesn't have role** when they have none of them.
 
 A filter can have up to 25 values, and every value can use [parameters](../../parameters.md). Yes or no filters have no value, and reaction emojis, audit log actions and voice actions have one value each, or a list to pick from.
 
@@ -42,7 +42,7 @@ The editor only offers the targets the event of your listener has. A filter on s
 
 Message Content filters are case-sensitive. Enable `Ignore Case` so that `!help` also matches `!Help`.
 
-**Is One Of** and **Is Not One Of** compare with several values separated by commas, for example a few channel IDs.
+**Is One Of** and **Is Not One Of** compare with several values separated by commas, for example a few channel IDs. They don't offer **Add value**, since the commas already list the values in one field.
 
 Values that aren't picked from a list can use [parameters](../../parameters.md), like `{{params.suggestion_channel}}` for a Channel ID or `{{params.staff_role}}` for a Member role. Other placeholders don't work in filters, because filters run before the flow starts.
 

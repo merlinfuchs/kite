@@ -84,6 +84,7 @@ import {
   EmojiData,
   HTTPRequestData,
   LookupRow,
+  MaxEventFilterValues,
   PermissionOverwriteData,
   PollAnswerData,
   PollData,
@@ -102,7 +103,7 @@ import {
   eventFilterTargetLabels,
   getEventFilterModes,
   getEventFilterTargets,
-  maxEventFilterValues,
+  isPickedEventFilterTarget,
 } from "@/lib/flow/eventFilterTargets";
 import {
   CheckIcon,
@@ -1231,11 +1232,8 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
         // Some targets only take some modes, and yes or no filters start as
         // "yes". Yes or no filters have no value, emojis and actions are
         // picked, so no other value carries over to or from them.
-        const isPicked = (t: string) =>
-          booleanEventFilterTargets.includes(t) ||
-          t === "emoji" ||
-          t === "audit_log_action" ||
-          t === "voice_state_action";
+        const picked =
+          isPickedEventFilterTarget(v) || isPickedEventFilterTarget(target);
 
         const modes = getEventFilterModes(v);
         const mode =
@@ -1246,14 +1244,8 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
         updateData({
           event_filter_target: v || undefined,
           event_filter_mode: mode,
-          event_filter_value:
-            isPicked(v) || isPicked(target)
-              ? undefined
-              : data.event_filter_value,
-          event_filter_values:
-            isPicked(v) || isPicked(target)
-              ? undefined
-              : data.event_filter_values,
+          event_filter_value: picked ? undefined : data.event_filter_value,
+          event_filter_values: picked ? undefined : data.event_filter_values,
           event_filter_ignore_case:
             v === "message_content" ? data.event_filter_ignore_case : undefined,
         });
@@ -1387,15 +1379,7 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="event_filter_value"
-      title={
-        isRole
-          ? several
-            ? "Role IDs"
-            : "Role ID"
-          : several
-          ? "Filter values"
-          : "Filter value"
-      }
+      title={(isRole ? "Role ID" : "Filter value") + (several ? "s" : "")}
       description={
         isRole
           ? "The ID of the role, or the role mention."
@@ -1423,21 +1407,15 @@ function EventFilterValuesInput({ data, updateData, errors }: InputProps) {
   const target = data.event_filter_target || "";
   const values = data.event_filter_values || [];
 
-  // Yes or no filters have no value, and the others are picked from a list.
-  if (
-    !target ||
-    booleanEventFilterTargets.includes(target) ||
-    target === "emoji" ||
-    target === "audit_log_action" ||
-    target === "voice_state_action"
-  )
-    return null;
+  if (!target || isPickedEventFilterTarget(target)) return null;
 
   const setValues = (v: string[]) =>
     updateData({ event_filter_values: v.length ? v : undefined });
 
   const mode = data.event_filter_mode;
   const negated = mode === "not_equal" || mode === "not_one_of";
+  // One of already takes several values separated by commas.
+  const oneOf = mode === "one_of" || mode === "not_one_of";
   const hint =
     target === "role_id"
       ? negated
@@ -1478,7 +1456,7 @@ function EventFilterValuesInput({ data, updateData, errors }: InputProps) {
           ))}
         </div>
       )}
-      {!readOnly && values.length < maxEventFilterValues - 1 && (
+      {!readOnly && !oneOf && values.length < MaxEventFilterValues - 1 && (
         <Button
           variant="outline"
           size="sm"

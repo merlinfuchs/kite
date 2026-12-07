@@ -113,6 +113,16 @@ func eventFilterModes(target EventFilterTarget) []ComparsionMode {
 // MaxEventFilterValues is how many values one event filter can compare with.
 const MaxEventFilterValues = 25
 
+// isPickedEventFilterTarget reports whether a filter has no value typed in.
+// Yes or no filters have none, and emojis and actions are picked from a list,
+// so they can't have more values either.
+func isPickedEventFilterTarget(target EventFilterTarget) bool {
+	return isBooleanEventFilterTarget(target) ||
+		target == EventFilterTypeEmoji ||
+		target == EventFilterTypeAuditLogAction ||
+		target == EventFilterTypeVoiceStateAction
+}
+
 // ValidateEventFilters checks that the event filters of an event listener fit
 // its event, so a filter can't silently stop the listener from ever running.
 func ValidateEventFilters(entry *CompiledFlowNode) error {
@@ -135,6 +145,9 @@ func ValidateEventFilters(entry *CompiledFlowNode) error {
 			return fmt.Errorf("event filter %s can only use the modes %v", target, modes)
 		}
 
+		if len(node.Data.EventFilterValues) > 0 && isPickedEventFilterTarget(target) {
+			return fmt.Errorf("event filter %s can't have more values", target)
+		}
 		if len(node.Data.EventFilterValues)+1 > MaxEventFilterValues {
 			return fmt.Errorf("event filters can compare with at most %d values", MaxEventFilterValues)
 		}
@@ -243,7 +256,10 @@ func eventFilterMatches(filter *FlowNodeData, data FlowContextData, botID discor
 // with an empty value, like before filters could have several values.
 func eventFilterValues(filter *FlowNodeData) []string {
 	values := make([]string, 0, len(filter.EventFilterValues)+1)
-	for _, v := range append([]string{filter.EventFilterValue}, filter.EventFilterValues...) {
+	if filter.EventFilterValue != "" {
+		values = append(values, filter.EventFilterValue)
+	}
+	for _, v := range filter.EventFilterValues {
 		if v != "" {
 			values = append(values, v)
 		}
