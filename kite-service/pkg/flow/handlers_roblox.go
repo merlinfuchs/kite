@@ -106,12 +106,9 @@ func executeActionBloxlinkUserGet(n *CompiledFlowNode, ctx *FlowContext) error {
 	if err != nil {
 		return err
 	}
-	guildID, err := n.targetGuildID(ctx)
+	guildID, err := bloxlinkGuildID(n, ctx)
 	if err != nil {
 		return err
-	}
-	if !guildID.IsValid() {
-		return errBloxlinkNoServer
 	}
 
 	var res struct {
