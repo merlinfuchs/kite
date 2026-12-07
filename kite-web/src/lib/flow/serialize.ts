@@ -40,7 +40,8 @@ export function serializeFlow(
   const selected = new Set(selectedIds);
   const lines = [`Flow type: ${context}`, "", "Blocks:"];
   for (const node of sortedNodes) {
-    const data = compact(node.data);
+    const { compact: _compact, ...restData } = node.data ?? {};
+    const data = compact(restData);
     const parts = [
       // The title is what the user knows the block by.
       `- ${node.id}: ${node.type} ${JSON.stringify(getNodeTitle(node))}`,

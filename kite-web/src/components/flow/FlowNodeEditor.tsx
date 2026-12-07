@@ -9,6 +9,7 @@ import {
 } from "@/lib/discord/permissions";
 import { getNodeCreditsCost, useNodeValues } from "@/lib/flow/nodes";
 import { duplicateFlowNodes } from "@/lib/flow/clipboard";
+import { setNodesCompact } from "@/lib/flow/layout";
 import { activityTypeOptions, statusOptions } from "@/lib/discord/presence";
 import {
   useAppFeature,
@@ -585,6 +586,17 @@ export default function FlowNodeEditor({
                 />
               );
             })}
+            <BaseCheckbox
+              field="compact"
+              title="Icon only"
+              description="Shrink this block to only show its icon in the editor."
+              errors={errors}
+              value={!!data.compact}
+              updateValue={(v) => {
+                if (readOnly) return;
+                setNodes((nodes) => setNodesCompact(nodes, [nodeId], v));
+              }}
+            />
           </div>
           <div className="flex-none space-y-3 mt-5">
             {!values.fixed && !readOnly && (
