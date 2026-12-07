@@ -28,3 +28,17 @@ func TestSubscriptionMoveMessage(t *testing.T) {
 	button := (*row)[0].(*discord.ButtonComponent)
 	assert.Equal(t, discord.LinkButtonStyle("https://kite.onl/billing/move?token=abc"), button.Style)
 }
+
+func TestSubscriptionMoveReminder(t *testing.T) {
+	msg := SubscriptionMoveNotice{
+		App:           &model.App{Name: "My Bot"},
+		Target:        &billing.MoveTarget{Plan: &model.Plan{Title: "Plus", Price: 2.99}},
+		NextPaymentAt: time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC),
+		URL:           "https://kite.onl/billing/move?token=abc",
+		Reminder:      true,
+	}.message()
+
+	assert.Contains(t, msg.Content, "**Reminder: your Kite Plus subscription for My Bot still needs to move by December 31.**")
+	assert.Contains(t, msg.Content, "$2.99 a month stays on December 20, 2026")
+	assert.Contains(t, msg.Content, "It can't renew your plan after that.")
+}

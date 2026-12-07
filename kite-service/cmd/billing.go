@@ -53,6 +53,10 @@ var billingCMD = cli.Command{
 					Name:  "subscription",
 					Usage: "Only DM about these subscriptions, by their Kite ID. Can be repeated.",
 				},
+				&cli.BoolFlag{
+					Name:  "reminder",
+					Usage: "Send the reminder for those who got a DM before and haven't moved yet.",
+				},
 				&cli.DurationFlag{
 					Name:  "delay",
 					Usage: "Wait this long between DMs.",
@@ -177,6 +181,7 @@ func billingMoveDMsCMD(c *cli.Context) error {
 			Target:        target,
 			NextPaymentAt: sub.PaidUntil().Time,
 			URL:           fmt.Sprintf("%s/billing/move?token=%s", cfg.App.PublicBaseURL, token),
+			Reminder:      c.Bool("reminder"),
 		}
 		log = log.With(slog.String("app_id", app.ID), slog.String("discord_user", payer.DiscordUsername))
 
