@@ -179,7 +179,7 @@ func TestFlowCompileSchedule(t *testing.T) {
 		// Listeners saved before the check still compile and run.
 		entry, err := CompileEventListener(data)
 		require.NoError(t, err)
-		assert.ErrorContains(t, CheckBlocks(data, entry), string(action), "%s should be rejected in scheduled flows", action)
+		assert.ErrorContains(t, CheckBlocks(data, entry), blockTitle(action), "%s should be rejected in scheduled flows", action)
 	}
 }
 
@@ -318,7 +318,7 @@ func TestFlowCompileWebhook(t *testing.T) {
 		data := webhookFlow(action)
 		entry, err := CompileEventListener(data)
 		require.NoError(t, err)
-		assert.ErrorContains(t, CheckBlocks(data, entry), string(action), "%s should be rejected in webhook flows", action)
+		assert.ErrorContains(t, CheckBlocks(data, entry), blockTitle(action), "%s should be rejected in webhook flows", action)
 	}
 }
 
@@ -353,7 +353,7 @@ func TestCheckBlocksInteractionsInDiscordEventListeners(t *testing.T) {
 	data.Edges[1].SourceHandle = null.String{}
 	entry, err = CompileEventListener(data)
 	require.NoError(t, err)
-	assert.ErrorContains(t, CheckBlocks(data, entry), "action_response_create")
+	assert.EqualError(t, CheckBlocks(data, entry), "'Create response message' can only be used after a button or select menu in event listeners")
 }
 
 func TestCheckBlocksRejectsBlocksOfOtherFlows(t *testing.T) {
@@ -369,7 +369,7 @@ func TestCheckBlocksRejectsBlocksOfOtherFlows(t *testing.T) {
 	assert.NoError(t, CheckBlocks(flowCommandInput, entry))
 	entry, err = CompileCommand(data)
 	require.NoError(t, err, "commands saved before the check still compile")
-	assert.EqualError(t, CheckBlocks(data, entry), "block option_event_filter can't be used in commands")
+	assert.EqualError(t, CheckBlocks(data, entry), "'Event Filter' can't be used in commands")
 
 	// Scheduled runs have no event either.
 	data = scheduleFlow(FlowNodeTypeActionMessageCreate)
@@ -377,7 +377,7 @@ func TestCheckBlocksRejectsBlocksOfOtherFlows(t *testing.T) {
 	data.Edges = append(data.Edges, filterEdge)
 	entry, err = CompileEventListener(data)
 	require.NoError(t, err)
-	assert.EqualError(t, CheckBlocks(data, entry), "block option_event_filter can't be used in scheduled event listeners")
+	assert.EqualError(t, CheckBlocks(data, entry), "'Event Filter' can't be used in scheduled tasks")
 
 	// Only webhook runs have a request to answer.
 	data = FlowData{
@@ -390,7 +390,7 @@ func TestCheckBlocksRejectsBlocksOfOtherFlows(t *testing.T) {
 	entry, err = CompileEventListener(data)
 	require.NoError(t, err)
 	assert.Equal(t, FlowContextEventDiscord, entry.FlowContext())
-	assert.EqualError(t, CheckBlocks(data, entry), "block action_webhook_response_create can't be used in Discord event listeners")
+	assert.EqualError(t, CheckBlocks(data, entry), "'Respond to webhook' can't be used in event listeners")
 
 	// Blocks that aren't connected are checked too.
 	data.Edges = nil

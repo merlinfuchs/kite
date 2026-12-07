@@ -50,18 +50,19 @@ func (n *CompiledFlowNode) FlowContext() FlowContextType {
 	}
 }
 
+// flowContextName is what the dashboard calls flows of the kind.
 func flowContextName(context FlowContextType) string {
 	switch context {
 	case FlowContextCommand:
 		return "commands"
 	case FlowContextComponentButton, FlowContextComponentSelectMenu:
-		return "button and select menu flows"
+		return "buttons and select menus"
 	case FlowContextEventDiscord:
-		return "Discord event listeners"
+		return "event listeners"
 	case FlowContextEventSchedule:
-		return "scheduled event listeners"
+		return "scheduled tasks"
 	case FlowContextEventWebhook:
-		return "webhook event listeners"
+		return "webhooks"
 	}
 	return string(context) + " flows"
 }
@@ -76,13 +77,13 @@ func CheckBlocks(data FlowData, entry *CompiledFlowNode) error {
 	context := entry.FlowContext()
 	for _, node := range data.Nodes {
 		if !blockAllowedIn(node.Type, context) {
-			return fmt.Errorf("block %s can't be used in %s", node.Type, flowContextName(context))
+			return fmt.Errorf("'%s' can't be used in %s", blockTitle(node.Type), flowContextName(context))
 		}
 	}
 
 	if entry.IsEventListenerEntry() {
 		if node := firstWithoutInteraction(entry, blockNeedsInteraction); node != nil {
-			return fmt.Errorf("block %s can't be used in %s outside of button branches", node.Type, flowContextName(context))
+			return fmt.Errorf("'%s' can only be used after a button or select menu in %s", blockTitle(node.Type), flowContextName(context))
 		}
 	}
 	return nil
