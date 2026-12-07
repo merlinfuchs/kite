@@ -14,7 +14,7 @@ const config: Config = {
   // For GitHub pages deployment, it is often '/<projectName>/'
   baseUrl: "/",
   // Pages are written as page.html and served without a trailing slash,
-  // which nginx redirects away, so links and canonical URLs match.
+  // which Caddy redirects away, so links and canonical URLs match.
   trailingSlash: false,
 
   // GitHub pages deployment config.

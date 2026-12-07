@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/diamondburned/arikawa/v3/api"
@@ -41,7 +40,7 @@ func NewAppOwnerNotifier(userStore store.UserStore, tokenCrypt *util.SymmetricCr
 func (n *AppOwnerNotifier) CreditsLow(app *model.App, used int, limit int, resetAt time.Time) {
 	n.dm(app, fmt.Sprintf(
 		"Your bot **%s** used %s of its %s credits this month. If it uses all of them, its commands and events pause until %s (UTC). See its usage: %s/apps/%s%s",
-		escape(app.Name), formatCredits(used), formatCredits(limit), resetAt.Format("January 2"), n.appBaseURL, app.ID, n.footer(app),
+		escape(app.Name), util.FormatNumber(used), util.FormatNumber(limit), resetAt.Format("January 2"), n.appBaseURL, app.ID, n.footer(app),
 	))
 }
 
@@ -50,7 +49,7 @@ func (n *AppOwnerNotifier) CreditsLow(app *model.App, used int, limit int, reset
 func (n *AppOwnerNotifier) CreditsUsedUp(app *model.App, limit int, resetAt time.Time) {
 	n.dm(app, fmt.Sprintf(
 		"Your bot **%s** used all of its %s credits this month, so its commands and events are paused. Anyone who uses it is told why. It starts again on %s (UTC), or a few minutes after you upgrade its plan: %s/apps/%s/premium%s",
-		escape(app.Name), formatCredits(limit), resetAt.Format("January 2"), n.appBaseURL, app.ID, n.footer(app),
+		escape(app.Name), util.FormatNumber(limit), resetAt.Format("January 2"), n.appBaseURL, app.ID, n.footer(app),
 	))
 }
 
@@ -62,9 +61,8 @@ func (n *AppOwnerNotifier) footer(app *model.App) string {
 func (n *AppOwnerNotifier) dm(app *model.App, content string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
-		defer cancel()
-
 		owner, err := n.userStore.User(ctx, app.OwnerUserID)
+		cancel()
 		if err != nil {
 			slog.Error(
 				"Failed to get owner of app for credits notice",
@@ -78,28 +76,9 @@ func (n *AppOwnerNotifier) dm(app *model.App, content string) {
 			return
 		}
 
-		token, err := n.tokenCrypt.DecryptString(app.DiscordToken)
-		if err == nil {
-			err = dm(api.NewClient("Bot "+token).WithContext(ctx), discord.UserID(ownerID), content)
+		_, err = dmFromAppBot(context.Background(), n.tokenCrypt, n.fallback, app, discord.UserID(ownerID), api.SendMessageData{Content: content})
+		if err != nil {
+			slog.Warn("Failed to send credits notice", slog.String("app_id", app.ID), slog.String("error", err.Error()))
 		}
-		if err == nil {
-			return
-		}
-
-		slog.Info(
-			"Failed to DM owner with their bot, using Kite's bot",
-			slog.String("app_id", app.ID),
-			slog.String("error", err.Error()),
-		)
-		n.fallback.DM(owner.DiscordID, content)
 	}()
-}
-
-// formatCredits writes the number with commas, like 10,000.
-func formatCredits(n int) string {
-	s := strconv.Itoa(n)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
 }

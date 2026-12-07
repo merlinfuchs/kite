@@ -22,6 +22,11 @@ var earlyCreatorCutoff = time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
 // what the creator role in the Kite server needs too.
 var creatorMilestones = []int{1000, 100, creatorMinInstallers}
 
+// starMilestones are how many stars users must have given a creator's
+// templates, all of them together, for each star badge, highest first. Users
+// can't star their own templates. Below the lowest there's no star badge.
+var starMilestones = []int{50, 20, 5}
+
 // UserBadges returns the badges of the users by their ID. Users without a
 // badge aren't in it.
 func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, error) {
@@ -42,8 +47,8 @@ func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[str
 		return nil, fmt.Errorf("failed to get creator stats: %w", err)
 	}
 
-	return userBadges(grants, subs, stats, func(productID string) string {
-		if plan := m.PlanByLemonSqueezyProductID(productID); plan != nil {
+	return userBadges(grants, subs, stats, func(sub *model.Subscription) string {
+		if plan := m.PlanBySubscription(sub); plan != nil {
 			return plan.Title
 		}
 		return ""
@@ -51,13 +56,13 @@ func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[str
 }
 
 // userBadges works out the badges of users from the badges admins gave them, their subscriptions and their templates in the
-// marketplace. planTitle is the title of the plan of a product, or empty if it
-// isn't one.
+// marketplace. planTitle is the title of the plan of a subscription, or empty
+// if its product isn't one.
 func userBadges(
 	grants []*model.UserBadgeGrant,
 	subs []*model.Subscription,
 	stats []*model.CreatorStats,
-	planTitle func(productID string) string,
+	planTitle func(sub *model.Subscription) string,
 ) map[string][]model.UserBadge {
 	granted := map[string]map[model.UserBadgeKind]bool{}
 	for _, g := range grants {
@@ -72,7 +77,7 @@ func userBadges(
 	// have several, as subs is newest first.
 	plan := map[string]string{}
 	for _, sub := range subs {
-		title := planTitle(sub.LemonsqueezyProductID.String)
+		title := planTitle(sub)
 		if title == "" {
 			continue
 		}
@@ -90,7 +95,7 @@ func userBadges(
 	}
 
 	// Badges are in the same order for everyone: what admins gave, then
-	// support, then templates.
+	// support, then templates, then stars.
 	for userID, kinds := range granted {
 		for _, kind := range model.GrantableUserBadges {
 			if kinds[kind] {
@@ -117,6 +122,12 @@ func userBadges(
 			}
 		}
 		add(s.UserID, badge)
+		for _, milestone := range starMilestones {
+			if s.StarCount >= milestone {
+				add(s.UserID, model.UserBadge{Kind: model.UserBadgeStar, Milestone: milestone})
+				break
+			}
+		}
 	}
 	return res
 }

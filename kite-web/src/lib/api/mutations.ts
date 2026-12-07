@@ -10,6 +10,8 @@ import {
   AppCollaboratorInviteDeleteResponse,
   AppCreateRequest,
   AppCreateResponse,
+  AppSwitchToCustomRequest,
+  AppSwitchToCustomResponse,
   AppDeleteResponse,
   AppCreditNoticesUpdateRequest,
   AppCreditNoticesUpdateResponse,
@@ -45,6 +47,8 @@ import {
   EventListenerWebhookSecretRegenerateResponse,
   FlowAIChatRequest,
   FlowAIChatResponse,
+  FlowTestRequest,
+  FlowTestResponse,
   HTTPRequestTestRequest,
   HTTPRequestTestResponse,
   MessageCreateRequest,
@@ -59,6 +63,8 @@ import {
   MessagesImportResponse,
   MessageUpdateRequest,
   MessageUpdateResponse,
+  MessageDataUpdateRequest,
+  MessageDataUpdateResponse,
   PluginInstanceCreateRequest,
   PluginInstanceCreateResponse,
   PluginInstanceUpdateRequest,
@@ -74,6 +80,13 @@ import {
   SubscriptionManageResponse,
   SubscriptionPlanUpdateRequest,
   SubscriptionPlanUpdateResponse,
+  SubscriptionCreditAddonUpdateRequest,
+  SubscriptionCreditAddonUpdateResponse,
+  SubscriptionCreditAddonPreviewRequest,
+  SubscriptionCreditAddonPreviewResponse,
+  SubscriptionMoveLinkRequest,
+  SubscriptionMoveResponse,
+  SubscriptionResumeResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
   AppIntegrationRemoveResponse,
@@ -100,6 +113,8 @@ import {
   BundleCreateResponse,
   BundleVersionCreateRequest,
   BundleVersionCreateResponse,
+  BundleRestoreRequest,
+  BundleRestoreResponse,
   BundleDeleteResponse,
   BundleUpdateRequest,
   BundleUpdateResponse,
@@ -141,6 +156,10 @@ import {
   UserBanCreateRequest,
   UserBanCreateResponse,
   UserBanDeleteResponse,
+  FolderUpdateRequest,
+  CommandsUpdateFolderResponse,
+  EventListenersUpdateFolderResponse,
+  MessagesUpdateFolderResponse,
 } from "../types/wire.gen";
 import client, { apiRequest } from "./client";
 import { APIResponse } from "./response";
@@ -174,6 +193,31 @@ export function useAppCreateMutation() {
           "Content-Type": "application/json",
         },
       }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps"],
+      });
+    },
+  });
+}
+
+// useAppSwitchToCustomMutation moves an app on the Kite bot to the user's own
+// bot.
+export function useAppSwitchToCustomMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: AppSwitchToCustomRequest) =>
+      apiRequest<AppSwitchToCustomResponse>(
+        `/v1/apps/${appId}/switch-to-custom`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps"],
@@ -367,6 +411,34 @@ export function useCommandUpdateEnabledMutation(appId: string, cmdId: string) {
       // The dashboard counts the enabled ones.
       client.invalidateQueries({
         queryKey: ["apps", appId, "entities"],
+      });
+    },
+  });
+}
+
+export type FolderItemKind = "commands" | "event-listeners" | "messages";
+
+// useFolderUpdateMutation moves items into a folder, or out of any with a null
+// folder. Renaming a folder moves all of its items.
+export function useFolderUpdateMutation(appId: string, kind: FolderItemKind) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: FolderUpdateRequest) =>
+      apiRequest<
+        | CommandsUpdateFolderResponse
+        | EventListenersUpdateFolderResponse
+        | MessagesUpdateFolderResponse
+      >(`/v1/apps/${appId}/${kind}/folder`, {
+        method: "PUT",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, kind],
       });
     },
   });
@@ -928,7 +1000,28 @@ export function useBundleImportMutation(appId: string) {
   });
 }
 
-// Installs and imports change the commands, event listeners, messages and
+// useBundleRestoreMutation adds items of the user's bundle back to the app
+// it's made from, after the app deleted them.
+export function useBundleRestoreMutation(appId: string, bundleId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: BundleRestoreRequest) =>
+      apiRequest<BundleRestoreResponse>(
+        `/v1/apps/${appId}/bundles/${bundleId}/restore`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => invalidateBundleInstalls(client, appId),
+  });
+}
+
+// Installs, imports and restores change the commands, event listeners, messages and
 // variables of the app.
 function invalidateBundleInstalls(client: QueryClient, appId: string) {
   client.invalidateQueries({
@@ -1400,6 +1493,34 @@ export function useMessageUpdateMutation(appId: string, messageId: string) {
   });
 }
 
+// useMessageDataUpdateMutation changes only what a message says, for apps on
+// the Kite bot.
+export function useMessageDataUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      messageId,
+      ...req
+    }: MessageDataUpdateRequest & { messageId: string }) =>
+      apiRequest<MessageDataUpdateResponse>(
+        `/v1/apps/${appId}/messages/${messageId}/data`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "messages"],
+      });
+    },
+  });
+}
+
 export function useMessageDeleteMutation(appId: string, messageId: string) {
   const client = useQueryClient();
 
@@ -1702,6 +1823,105 @@ export function useAppSubscriptionPlanUpdateMutation(
   });
 }
 
+export function useAppSubscriptionCreditAddonUpdateMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonUpdateRequest) =>
+      apiRequest<SubscriptionCreditAddonUpdateResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+export function useAppSubscriptionCreditAddonPreviewMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonPreviewRequest) =>
+      apiRequest<SubscriptionCreditAddonPreviewResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon/preview`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionMoveMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionMoveResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/move`,
+        {
+          method: "POST",
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionResumeMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionResumeResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/resume`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+// useSubscriptionMoveLinkMutation opens the move checkout from a link sent to
+// the owner, without logging in.
+export function useSubscriptionMoveLinkMutation() {
+  return useMutation({
+    mutationFn: (req: SubscriptionMoveLinkRequest) =>
+      apiRequest<SubscriptionMoveResponse>(`/v1/billing/move-link`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+  });
+}
+
 export function useAppSubscriptionManageMutation(subscriptionId: string) {
   return useMutation({
     mutationFn: () =>
@@ -1806,6 +2026,20 @@ export function useHTTPRequestTestMutation(appId: string) {
           },
         }
       ),
+  });
+}
+
+// The path of what a test runs, like "commands/<id>".
+export function useFlowTestMutation(appId: string) {
+  return useMutation({
+    mutationFn: ({ path, req }: { path: string; req: FlowTestRequest }) =>
+      apiRequest<FlowTestResponse>(`/v1/apps/${appId}/${path}/test`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
   });
 }
 

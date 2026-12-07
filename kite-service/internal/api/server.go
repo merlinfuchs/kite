@@ -2,14 +2,17 @@ package api
 
 import (
 	"context"
+	"github.com/kitecloud/kite/kite-service/internal/core/sharedbot"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/PaddleHQ/paddle-go-sdk/v6"
 	eventlistener "github.com/kitecloud/kite/kite-service/internal/api/handler/event_listener"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/flowtest"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/oauth"
 	"github.com/kitecloud/kite/kite-service/internal/config"
+	corebilling "github.com/kitecloud/kite/kite-service/internal/core/billing"
 	"github.com/kitecloud/kite/kite-service/internal/core/command"
 	"github.com/kitecloud/kite/kite-service/internal/core/flowai"
 	"github.com/kitecloud/kite/kite-service/internal/core/notify"
@@ -29,6 +32,9 @@ type APIServerConfig struct {
 	APIPublicBaseURL    string
 	DiscordClientID     string
 	DiscordClientSecret string
+	// DiscordBotToken is the bot of the Kite server, which looks up users for
+	// the user lookup tool.
+	DiscordBotToken     string
 	UserLimits          config.UserLimitsConfig
 	Billing             BillingConfig
 	AssistantMaxRepairs int
@@ -37,6 +43,10 @@ type APIServerConfig struct {
 	// HTTPClient is for requests to URLs anyone can give, like the metadata
 	// documents of OAuth clients, so it should use the egress proxy.
 	HTTPClient *http.Client
+	// SharedBot is the Kite bot, nil without one. SharedBotClientSecret is the
+	// OAuth2 secret of its application.
+	SharedBot             *sharedbot.Bot
+	SharedBotClientSecret string
 }
 
 type BillingConfig struct {
@@ -44,7 +54,14 @@ type BillingConfig struct {
 	LemonSqueezySigningSecret string
 	LemonSqueezyStoreID       string
 	TestMode                  bool
-	Plans                     []config.BillingPlanConfig
+	Paddle                    config.BillingPaddleConfig
+	// PaddleClient is nil without a Paddle API key.
+	PaddleClient     *paddle.SDK
+	CheckoutProvider string
+	// MoveLinks signs the links that move subscriptions to Paddle.
+	MoveLinks *corebilling.MoveLinkSigner
+	Plans     []config.BillingPlanConfig
+	Sale      config.BillingSaleConfig
 }
 
 type APIServer struct {

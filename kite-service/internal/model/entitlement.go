@@ -15,6 +15,9 @@ type Entitlement struct {
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	EndsAt         null.Time
+	// ExtraCredits are added to the credits of the plan each month, from the
+	// credit add-on of the subscription.
+	ExtraCredits int
 }
 
 type EntitlementWithSubscription struct {

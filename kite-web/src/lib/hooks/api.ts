@@ -13,6 +13,8 @@ import {
   useAppStateGuildsQuery,
   useAppSubscriptionsQuery,
   useBillingPlansQuery,
+  useBillingSaleQuery,
+  useBillingCreditAddonQuery,
   useCommandQuery,
   useCommandsQuery,
   useEventListenerQuery,
@@ -120,6 +122,12 @@ export function useApp(callback?: (res: APIResponse<AppGetResponse>) => void) {
 
   const query = useAppQuery(router.query.appId as string);
   return useResponseData(query, callback);
+}
+
+// useSharedBot is whether the app runs on the Kite bot, which only runs the
+// official templates it adds, instead of a custom bot.
+export function useSharedBot() {
+  return useApp()?.bot_type === "shared";
 }
 
 export function useAppEntities(
@@ -430,6 +438,16 @@ export function useBillingPlans(
   return useResponseData(query, callback);
 }
 
+// useBillingSale is the sale that runs now, if there is one.
+export function useBillingSale() {
+  return useResponseData(useBillingSaleQuery())?.sale ?? undefined;
+}
+
+// useBillingCreditAddon is the extra credits sold on top of plans.
+export function useBillingCreditAddon() {
+  return useResponseData(useBillingCreditAddonQuery());
+}
+
 export function useFlowAIUsage(
   callback?: (res: APIResponse<FlowAIUsageGetResponse>) => void
 ) {
@@ -453,12 +471,12 @@ export function useAppPlan() {
   const plans = useBillingPlans();
   if (!subscriptions || !plans) return undefined;
 
-  const activeProductIds = subscriptions
+  const activePlanIds = subscriptions
     .filter((s) => s!.active)
-    .map((s) => s!.lemonsqueezy_product_id);
+    .map((s) => s!.plan_id);
 
   return (
-    plans.find((p) => activeProductIds.includes(p!.lemonsqueezy_product_id)) ??
+    plans.find((p) => activePlanIds.includes(p!.id)) ??
     plans.find((p) => p!.default)
   );
 }

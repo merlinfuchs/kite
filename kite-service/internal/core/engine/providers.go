@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"github.com/openai/openai-go/v2"
+	openaioption "github.com/openai/openai-go/v2/option"
 	"github.com/openai/openai-go/v2/responses"
 	"github.com/openai/openai-go/v2/shared"
 	"gopkg.in/guregu/null.v4"
@@ -48,6 +50,10 @@ type DiscordProvider struct {
 	webhooks        *WebhookCache
 	session         *state.State
 	voice           *VoiceManager
+	// shared is set for apps on the Kite bot. Their session only reaches
+	// their own server, but commands sent over the bot's gateway connection
+	// aren't checked by it.
+	shared bool
 
 	interactionResponseMutex sync.Mutex
 	interactionsWithResponse map[discord.InteractionID]struct{}
@@ -377,12 +383,21 @@ func (p *DiscordProvider) BotToken() string {
 }
 
 func (p *DiscordProvider) APIRequest(ctx context.Context, req provider.DiscordAPIRequest) ([]byte, error) {
+	if res, ok := p.cachedAPIResponse(req); ok {
+		return res, nil
+	}
 	return util.DiscordAPIRequest(ctx, p.session.Client, req)
 }
 
 func (p *DiscordProvider) UpdateVoiceState(ctx context.Context, guildID discord.GuildID, channelID discord.ChannelID, selfMute bool, selfDeaf bool) error {
 	if err := p.allowGatewayCommand(); err != nil {
 		return err
+	}
+	if p.shared {
+		// The session of a shared app has no other servers.
+		if _, err := p.session.Guild(guildID); err != nil {
+			return fmt.Errorf("failed to update voice state: %w", err)
+		}
 	}
 
 	// Joining another channel or leaving stops the audio and closes the
@@ -418,6 +433,15 @@ func (p *DiscordProvider) PlayAudio(ctx context.Context, opts provider.PlayAudio
 	if err := p.allowGatewayCommand(); err != nil {
 		return err
 	}
+	if p.shared {
+		// Playing joins the channel over the gateway, like UpdateVoiceState.
+		if _, err := p.session.Channel(opts.ChannelID); err != nil {
+			return fmt.Errorf("failed to play audio: %w", err)
+		}
+		if _, err := p.session.Guild(opts.GuildID); err != nil {
+			return fmt.Errorf("failed to play audio: %w", err)
+		}
+	}
 
 	return p.voice.Play(ctx, p.appID, p.session, opts)
 }
@@ -430,6 +454,10 @@ func (p *DiscordProvider) StopAudio(ctx context.Context, guildID discord.GuildID
 }
 
 func (p *DiscordProvider) UpdatePresence(ctx context.Context, status discord.Status, activity discord.Activity) error {
+	if p.shared {
+		return fmt.Errorf("this app runs on the Kite bot, whose status is the same in every server and can't be changed")
+	}
+
 	// Part of the same paid feature as rotating statuses in the app settings
 	features, err := p.featureProvider.AppFeatures(ctx, p.appID)
 	if err != nil {
@@ -616,20 +644,49 @@ func (p *HTTPProvider) HTTPRequestWithoutRedirects(ctx context.Context, req *htt
 }
 
 type AIProvider struct {
+	appID  string
 	client *openai.Client
+	// searchClient is OpenRouter's API, used for web searches when set.
+	searchClient *openai.Client
 }
 
-func NewAIProvider(client *openai.Client) *AIProvider {
+func NewAIProvider(appID string, client *openai.Client, searchClient *openai.Client) *AIProvider {
 	return &AIProvider{
-		client: client,
+		appID:        appID,
+		client:       client,
+		searchClient: searchClient,
 	}
 }
 
+// openRouterWebSearch is the web search tool of OpenRouter's API. Parallel's
+// fast search costs $0.001, a tenth of OpenAI's, and reads less of each page.
+// max_uses bills at most that many searches when the model asks for more,
+// which OpenAI's max_tool_calls doesn't.
+func openRouterWebSearch(maxSearches int) []map[string]any {
+	params := map[string]any{
+		"engine":         "parallel",
+		"mode":           "fast",
+		"max_results":    5,
+		"max_characters": 1500,
+	}
+	if maxSearches > 0 {
+		params["max_uses"] = maxSearches
+	}
+	return []map[string]any{{"type": "openrouter:web_search", "parameters": params}}
+}
+
 func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateResponseOpts) (provider.AIResponse, error) {
+	client := p.client
+	model := opts.Model
+	var reqOpts []openaioption.RequestOption
 	tools := []responses.ToolUnionParam{}
-	for _, tool := range opts.Tools {
-		switch tool {
-		case provider.AIToolTypeWebSearch:
+	if slices.Contains(opts.Tools, provider.AIToolTypeWebSearch) {
+		if p.searchClient != nil {
+			client = p.searchClient
+			// The tiers are OpenAI's models.
+			model = "openai/" + opts.Model
+			reqOpts = append(reqOpts, openaioption.WithJSONSet("tools", openRouterWebSearch(opts.MaxToolCalls)))
+		} else {
 			tools = append(tools, responses.ToolParamOfWebSearch(responses.WebSearchToolTypeWebSearch))
 		}
 	}
@@ -655,7 +712,7 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 	})
 
 	params := responses.ResponseNewParams{
-		Model: opts.Model,
+		Model: model,
 		Input: responses.ResponseNewParamsInputUnion{
 			OfInputItemList: inputs,
 		},
@@ -669,7 +726,8 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 	if opts.ReasoningEffort != "" {
 		params.Reasoning = shared.ReasoningParam{Effort: shared.ReasoningEffort(opts.ReasoningEffort)}
 	}
-	if opts.MaxToolCalls > 0 {
+	// OpenRouter's search limits itself with max_uses.
+	if opts.MaxToolCalls > 0 && client == p.client {
 		params.MaxToolCalls = openai.Int(int64(opts.MaxToolCalls))
 	}
 	if opts.JSONSchema != nil {
@@ -678,10 +736,30 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 		params.Text = responses.ResponseTextConfigParam{Format: format}
 	}
 
-	resp, err := p.client.Responses.New(ctx, params)
+	resp, err := client.Responses.New(ctx, params, reqOpts...)
 	if err != nil {
 		return provider.AIResponse{}, fmt.Errorf("failed to create response: %w", err)
 	}
+
+	webSearches := 0
+	for _, item := range resp.Output {
+		if item.Type == "web_search_call" || item.Type == "openrouter:web_search" {
+			webSearches++
+		}
+	}
+	// What each app costs in AI, which credits don't tell.
+	slog.Info(
+		"AI block response",
+		slog.String("app_id", p.appID),
+		slog.String("model", model),
+		slog.String("status", string(resp.Status)),
+		slog.Int("input_tokens", int(resp.Usage.InputTokens)),
+		slog.Int("cached_input_tokens", int(resp.Usage.InputTokensDetails.CachedTokens)),
+		slog.Int("output_tokens", int(resp.Usage.OutputTokens)),
+		slog.Int("web_searches", webSearches),
+		// In dollars, only from OpenRouter.
+		slog.String("cost", resp.Usage.JSON.ExtraFields["cost"].Raw()),
+	)
 
 	res := provider.AIResponse{
 		Text:         resp.OutputText(),

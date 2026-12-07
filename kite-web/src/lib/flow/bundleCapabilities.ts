@@ -78,6 +78,11 @@ export const capabilityGroups = [
     types: ["action_discord_api_request"],
   },
   {
+    label:
+      "Runs code that can change things in Discord, use AI, and send requests to other websites",
+    types: ["action_javascript_run"],
+  },
+  {
     label: "Uses AI, which costs more credits",
     types: [
       "action_ai_chat_completion",
@@ -106,7 +111,6 @@ export const harmlessTypes = [
   "action_expression_evaluate",
   "action_forum_post_create",
   "action_guild_get",
-  "action_javascript_run",
   "action_log",
   "action_member_get",
   "action_message_create",
@@ -119,6 +123,7 @@ export const harmlessTypes = [
   "action_message_reaction_create",
   "action_message_unpin",
   "action_poll_create",
+  "action_poll_end",
   "action_random_generate",
   "action_response_create",
   "action_response_defer",

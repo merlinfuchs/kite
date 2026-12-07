@@ -19,6 +19,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
 import AppInviteButton from "./AppInviteButton";
+import BotAvatar from "./BotAvatar";
 
 export default function AppInfoCard() {
   const app = useApp();
@@ -36,7 +37,8 @@ export default function AppInfoCard() {
     <Card className="overflow-hidden">
       <CardHeader className="flex flex-row items-start bg-muted/50">
         <div className="grid gap-0.5">
-          <CardTitle className="text-lg">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <BotAvatar className="size-8" />
             {app?.name || "Unknown app"}
           </CardTitle>
           <CardDescription className="group flex items-center gap-2">
@@ -106,11 +108,9 @@ export default function AppInfoCard() {
           </ul>
         </div>
         <Separator className="my-4" />
-        <div className="grid gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="font-semibold">Subscription plan</div>
-          <div>
-            <Badge className="px-3 py-1">{plan?.title ?? "-"}</Badge>
-          </div>
+          <Badge className="px-3 py-1">{plan?.title ?? "-"}</Badge>
         </div>
       </CardContent>
     </Card>

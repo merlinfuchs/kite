@@ -12,6 +12,24 @@ When a block fails, Kite logs an error with the type of the block and the reason
 
 Logs are kept for 30 days.
 
+## Test a flow
+
+The `Test` tab on the left side of the flow editor runs the flow as if someone used it. It tests the flow as it is in the editor, so you don't have to save first. On a phone, it's under the `...` button.
+
+Fill in what the flow starts with, like the arguments of a command or the text of a message, and click `Run test`. You see every block that ran in order, with its result or error. You also see what the bot would have done, like the messages it would have sent, with a warning when Discord would reject it. That happens when the bot is missing a permission, or when a role is above the bot's highest role.
+
+After a test, blocks get a mark on the canvas. It's green when the block worked, yellow when Discord would likely reject what it does, and red when it failed. Blocks that didn't run because they call a service other than Discord get a grey mark. `Clear result` removes the marks.
+
+Click the buttons and select menus of the messages in the result, or fill in and submit a modal, to test what happens next. The test runs again with your click, and random picks stay the same, so the bot sends the same messages as before.
+
+Nothing is sent or changed, and tests don't cost credits. Changes to stored variables only last for the test. The bot still reads your server for real, so a wrong channel or role ID shows up as an error. Blocks that call services other than Discord, like `Send API Request` and the AI blocks, don't run in a test and have no result. Tests skip `Wait` blocks and go on right away.
+
+To test what comes after such a block, click `Set test result` on it in the result. Enter what it returns, like the answer of `Ask AI` or the response of a request, or make it fail to test an error handler. For `AI Check` and `AI Choice`, pick the answer. The test runs again with it, and later tests use it too until you remove it.
+
+To test with other stored values, like a balance that's too low, click `Start with stored values` above `Run test`. Pick the stored variable, the type of the value, and enter the value. For variables with a value per member or server, also enter the scope with the IDs filled in, like `123_456`.
+
+Your app has to be online to run a test.
+
 ## My bot is offline
 
 Open the dashboard of your app. If the app was stopped, a popup tells you why.

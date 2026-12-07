@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -29,6 +31,9 @@ type TestRun struct {
 
 	mocks     map[string]TestMock
 	usedMocks map[string]bool
+	// Shared by the runs of a test, so running it again with the same seed
+	// picks the same.
+	random    *TestRandom
 	steps     []TestStep
 	truncated bool
 	// The steps of the blocks that are running, innermost last. -1 for blocks
@@ -63,7 +68,7 @@ type TestStep struct {
 	ErrorCode FlowNodeErrorCode
 	// How the block ran differently than it would outside of a test, like
 	// being mocked.
-	Notes []string
+	Notes []TestNote
 	// What the block would have changed.
 	Effects []TestEffect
 }
@@ -77,9 +82,10 @@ type TestEffect struct {
 	Warnings []string
 }
 
-func NewTestRun(mocks map[string]TestMock) *TestRun {
+func NewTestRun(mocks map[string]TestMock, random *TestRandom) *TestRun {
 	return &TestRun{
 		mocks:     mocks,
+		random:    random,
 		usedMocks: make(map[string]bool),
 	}
 }
@@ -115,11 +121,11 @@ func (t *TestRun) AddEffect(effect TestEffect) {
 }
 
 // AddNote records how the block that is running ran differently.
-func (t *TestRun) AddNote(note string) {
+func (t *TestRun) AddNote(code TestNoteCode, text string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if step := t.current(); step != nil {
-		step.Notes = append(step.Notes, note)
+		step.Notes = append(step.Notes, TestNote{Code: code, Text: text})
 	}
 }
 
@@ -136,7 +142,7 @@ func (t *TestRun) CurrentMock() (TestMock, bool) {
 	mock, ok := t.mocks[step.NodeID]
 	if ok {
 		t.usedMocks[step.NodeID] = true
-		step.Notes = append(step.Notes, "Mocked")
+		step.Notes = append(step.Notes, TestNote{Code: TestNoteMocked, Text: "Mocked"})
 	}
 	return mock, ok
 }
@@ -226,7 +232,7 @@ func (t *TestRun) runBlock(n *CompiledFlowNode, ctx *FlowContext) error {
 	}
 
 	if !mocked {
-		t.AddNote("Not run, test runs don't send requests outside of Discord. Mock the block to set its result.")
+		t.AddNote(TestNoteNotRun, "Not run, test runs don't send requests outside of Discord. Mock the block to set its result.")
 		return n.ExecuteChildren(ctx)
 	}
 
@@ -260,7 +266,7 @@ func (t *TestRun) runWebhookVerify(n *CompiledFlowNode, ctx *FlowContext) error 
 			return traceError(n, errors.New(`invalid mock result: must be "valid" or "invalid"`))
 		}
 	} else {
-		t.AddNote(`Signature not checked in test runs, took the valid branch. Mock the block with "invalid" to take the other one.`)
+		t.AddNote(TestNoteSignatureNotChecked, `Signature not checked in test runs, took the valid branch. Mock the block with "invalid" to take the other one.`)
 	}
 	return n.ExecuteChildrenByHandle(ctx, handle)
 }
@@ -346,6 +352,40 @@ func decodeMockHTTPResponse(raw json.RawMessage) (thing.Thing, error) {
 		Body:       bytes.TrimSpace(body),
 		Headers:    v.Headers,
 	}), nil
+}
+
+// TestRandom makes the random picks of a test and the IDs of its resume
+// points the same each time the test runs with the same seed. A test that's
+// run again with a click on a button the flow sent then sends that button
+// again, with the same custom ID.
+type TestRandom struct {
+	mu  sync.Mutex
+	r   *rand.Rand
+	ids int
+}
+
+func NewTestRandom(seed uint64) *TestRandom {
+	return &TestRandom{r: rand.New(rand.NewPCG(seed, seed))}
+}
+
+func (t *TestRandom) IntN(n int) int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.r.IntN(n)
+}
+
+func (t *TestRandom) Float64() float64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.r.Float64()
+}
+
+// ID returns a new ID, counting up from 1.
+func (t *TestRandom) ID() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.ids++
+	return "test" + strconv.Itoa(t.ids)
 }
 
 // TestSnowflake returns a new ID for things test runs pretend to create, like
