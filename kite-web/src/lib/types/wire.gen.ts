@@ -84,6 +84,11 @@ export interface App {
    * their own.
    */
   discord_id: string;
+  /**
+   * AvatarURL is the avatar of the app's bot, Discord's default avatar if it
+   * has none. It's empty for apps on the Kite bot.
+   */
+  avatar_url: string;
   discord_status?: AppDiscordStatus;
   /**
    * BotType is "own" for apps with a custom bot and "shared" for apps on

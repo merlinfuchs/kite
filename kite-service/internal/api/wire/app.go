@@ -19,7 +19,10 @@ type App struct {
 	DisabledReason null.String `json:"disabled_reason"`
 	// DiscordID is empty for apps on the Kite bot, which have no bot of
 	// their own.
-	DiscordID     string            `json:"discord_id"`
+	DiscordID string `json:"discord_id"`
+	// AvatarURL is the avatar of the app's bot, Discord's default avatar if it
+	// has none. It's empty for apps on the Kite bot.
+	AvatarURL     string            `json:"avatar_url"`
 	DiscordStatus *AppDiscordStatus `json:"discord_status,omitempty"`
 	// BotType is "own" for apps with a custom bot and "shared" for apps on
 	// the Kite bot.
@@ -210,6 +213,7 @@ func AppToWire(app *model.App) *App {
 		Enabled:        app.Enabled,
 		DisabledReason: app.DisabledReason,
 		DiscordID:      app.DiscordID,
+		AvatarURL:      appAvatarURL(app),
 		DiscordStatus:  status,
 		BotType:        string(app.BotType),
 		DiscordGuildID: app.DiscordGuildID,
@@ -229,6 +233,26 @@ func AppToWire(app *model.App) *App {
 
 		CreditNoticesEnabled: app.CreditNoticesEnabled,
 	}
+}
+
+// appAvatarURL is the URL of the avatar of the app's bot. The bot's user ID
+// is the ID of its application.
+func appAvatarURL(app *model.App) string {
+	if app.IsShared() {
+		return ""
+	}
+	id, err := discord.ParseSnowflake(app.DiscordID)
+	if err != nil {
+		return ""
+	}
+	// Without a hash, the discriminator "0" makes it the default avatar of
+	// the user ID.
+	user := discord.User{
+		ID:            discord.UserID(id),
+		Avatar:        discord.Hash(app.DiscordAvatar.String),
+		Discriminator: "0",
+	}
+	return user.AvatarURL()
 }
 
 type AppEmojiListResponse = []*AppEmoji

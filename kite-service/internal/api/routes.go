@@ -617,7 +617,7 @@ func (s *APIServer) RegisterRoutes(
 	appGroup.Get("/setup", handler.Typed(setupHandler.HandleAppSetupGet))
 
 	// State routes
-	stateHandler := appstate.NewAppStateHandler(appStateManager)
+	stateHandler := appstate.NewAppStateHandler(appStateManager, appStore)
 
 	stateGroup := appGroup.Group("/state")
 	stateGroup.AllowAPIToken().Get("/", handler.Typed(stateHandler.HandleStateStatusGet))
