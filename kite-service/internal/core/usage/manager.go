@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/core/plan"
@@ -42,8 +43,11 @@ const (
 	// Caps a single tick so a large backlog can't stall the credit sweep, the
 	// rest is picked up by the next tick.
 	cleanupMaxBatches = 100
-	// The rest of the unused assets are deleted by the next tick.
+	// The rest of the unused assets are deleted by the next run.
 	unusedAssetMaxDeletes = 1000
+	// Finding the unused assets reads every flow and message template, and
+	// they're only deleted after UnusedAssetExpiry, so once a day is enough.
+	unusedAssetCleanupInterval = 24 * time.Hour
 	// Shorter than the cleanup interval, so asset cleanups never overlap.
 	assetCleanupTimeout = 30 * time.Minute
 )
@@ -64,6 +68,10 @@ type UsageManager struct {
 
 	planManager    *plan.PlanManager
 	creditNotifier CreditNotifier
+
+	// Unix time of the last cleanup of unused assets, see
+	// unusedAssetCleanupInterval.
+	lastUnusedAssetCleanup atomic.Int64
 }
 
 // CreditNotifier tells the owner of an app about its credits.
@@ -500,8 +508,11 @@ func (m *UsageManager) cleanupAssets(ctx context.Context) error {
 		return fmt.Errorf("failed to delete expired assets: %w", err)
 	}
 
-	if err := m.assetStore.DeleteUnusedAssets(ctx, UnusedAssetExpiry, unusedAssetMaxDeletes); err != nil {
-		return fmt.Errorf("failed to delete unused assets: %w", err)
+	if now := time.Now(); now.Sub(time.Unix(m.lastUnusedAssetCleanup.Load(), 0)) >= unusedAssetCleanupInterval {
+		m.lastUnusedAssetCleanup.Store(now.Unix())
+		if err := m.assetStore.DeleteUnusedAssets(ctx, UnusedAssetExpiry, unusedAssetMaxDeletes); err != nil {
+			return fmt.Errorf("failed to delete unused assets: %w", err)
+		}
 	}
 
 	if err := m.assetStore.DeleteUnusedObjects(ctx, UnusedAssetObjectMinAge); err != nil {

@@ -38,53 +38,49 @@ SELECT COALESCE(SUM(content_size), 0)::BIGINT FROM (
 ) files;
 
 -- name: GetUsedAssetIDs :many
--- The IDs of assets that message templates, flows and their saved versions use,
--- by asset_id like attachments and Play audio blocks, or by their URL like
--- images in embeds. Only apps with assets can use them by ID, but their URLs
--- also reach other apps through share codes and templates, which are read in
--- full.
-WITH asset_apps AS (
-    SELECT DISTINCT app_id FROM assets
-), contents AS (
+-- The assets that message templates, flows and their saved versions use, by
+-- asset_id like attachments and Play audio blocks, or by their URL like images
+-- in embeds, which makes them linked. URLs can be copied into any app, like
+-- with templates, share codes or pasted JSON, so every app is read.
+WITH contents AS (
     SELECT flow_source::TEXT AS content FROM commands
-    WHERE app_id IN (SELECT app_id FROM asset_apps)
     UNION ALL
     SELECT flow_source::TEXT FROM event_listeners
-    WHERE app_id IN (SELECT app_id FROM asset_apps)
     UNION ALL
     SELECT data::TEXT || flow_sources::TEXT FROM messages
-    WHERE app_id IN (SELECT app_id FROM asset_apps)
     UNION ALL
     -- Buttons of messages sent before an edit still run their old flows.
-    SELECT message_instances.flow_sources::TEXT FROM message_instances
-    JOIN messages ON messages.id = message_instances.message_id
-    WHERE messages.app_id IN (SELECT app_id FROM asset_apps)
+    SELECT flow_sources::TEXT FROM message_instances
     UNION ALL
     -- Saved versions can be restored, including of deleted items.
     SELECT content::TEXT FROM item_versions
-    WHERE app_id IN (SELECT app_id FROM asset_apps)
     UNION ALL
     SELECT data::TEXT FROM share_codes
     UNION ALL
     SELECT content::TEXT FROM bundle_versions
+), matches AS (
+    SELECT regexp_matches(content, '(asset_id": ?"|/v1/assets/)([0-9a-z]+)', 'g') AS m
+    FROM contents
+    WHERE strpos(content, 'asset') > 0
 )
-SELECT DISTINCT (regexp_matches(
-    content,
-    '(?:asset_id": ?"|/v1/assets/)([0-9a-z]+)',
-    'g'
-))[1]::TEXT AS asset_id FROM contents;
+SELECT m[2]::TEXT AS asset_id, bool_or(m[1] = '/v1/assets/')::BOOLEAN AS linked
+FROM matches
+GROUP BY m[2];
 
 -- name: MarkAssetsUsed :exec
-UPDATE assets SET unused_since = NULL
-WHERE unused_since IS NOT NULL AND id = ANY(@used_ids::TEXT[]);
+UPDATE assets SET
+    unused_since = NULL,
+    linked = linked OR id = ANY(@linked_ids::TEXT[])
+WHERE id = ANY(@used_ids::TEXT[])
+    AND (unused_since IS NOT NULL OR (NOT linked AND id = ANY(@linked_ids::TEXT[])));
 
 -- name: MarkAssetsUnused :exec
 UPDATE assets SET unused_since = @unused_since
-WHERE unused_since IS NULL AND NOT (id = ANY(@used_ids::TEXT[]));
+WHERE unused_since IS NULL AND NOT linked AND NOT (id = ANY(@used_ids::TEXT[]));
 
 -- name: GetAssetsUnusedBefore :many
 SELECT * FROM assets
-WHERE unused_since < @unused_before
+WHERE unused_since < @unused_before AND NOT linked
 ORDER BY unused_since
 LIMIT @max_count;
 
@@ -101,6 +97,10 @@ SELECT (
     ) OR EXISTS (
         SELECT 1 FROM messages
         WHERE messages.app_id = @app_id AND strpos(data::TEXT || flow_sources::TEXT, @asset_id::TEXT) > 0
+    ) OR EXISTS (
+        SELECT 1 FROM message_instances
+        JOIN messages ON messages.id = message_instances.message_id
+        WHERE messages.app_id = @app_id AND strpos(message_instances.flow_sources::TEXT, @asset_id::TEXT) > 0
     ) OR EXISTS (
         SELECT 1 FROM item_versions
         WHERE item_versions.app_id = @app_id AND strpos(content::TEXT, @asset_id::TEXT) > 0

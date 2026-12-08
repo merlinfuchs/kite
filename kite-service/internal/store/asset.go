@@ -16,7 +16,8 @@ type AssetStore interface {
 	DeleteExpiredAssets(ctx context.Context, timestamp time.Time) error
 	// DeleteUnusedAssets deletes up to maxCount assets that no message template
 	// or flow has used for at least unusedFor, like attachments that were
-	// removed or uploads that were never saved.
+	// removed or uploads that were never saved. Assets that were ever used by
+	// their URL, like images in embeds, are kept.
 	DeleteUnusedAssets(ctx context.Context, unusedFor time.Duration, maxCount int) error
 	// DeleteUnusedObjects deletes the stored files no asset uses anymore, like
 	// the ones of deleted apps, if they are older than minAge.

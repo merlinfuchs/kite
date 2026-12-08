@@ -164,17 +164,24 @@ func (s *AssetStore) DeleteExpiredAssets(ctx context.Context, timestamp time.Tim
 
 // Each run marks the assets nothing uses with the time it first found them
 // unused, and clears it on the ones used again, so an attachment that's removed
-// and added back in the meantime isn't lost.
+// and added back in the meantime isn't lost. Assets used by their URL are
+// marked linked and never deleted, as messages already sent show them.
 func (s *AssetStore) DeleteUnusedAssets(ctx context.Context, unusedFor time.Duration, maxCount int) error {
-	usedIDs, err := s.pg.Q.GetUsedAssetIDs(ctx)
+	rows, err := s.pg.Q.GetUsedAssetIDs(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get used asset IDs: %w", err)
 	}
-	if usedIDs == nil {
-		usedIDs = []string{}
+	usedIDs := make([]string, 0, len(rows))
+	linkedIDs := []string{}
+	for _, row := range rows {
+		usedIDs = append(usedIDs, row.AssetID)
+		if row.Linked {
+			linkedIDs = append(linkedIDs, row.AssetID)
+		}
 	}
 
-	if err := s.pg.Q.MarkAssetsUsed(ctx, usedIDs); err != nil {
+	err = s.pg.Q.MarkAssetsUsed(ctx, pgmodel.MarkAssetsUsedParams{UsedIds: usedIDs, LinkedIds: linkedIDs})
+	if err != nil {
 		return fmt.Errorf("failed to mark used assets: %w", err)
 	}
 
@@ -204,7 +211,7 @@ func (s *AssetStore) DeleteUnusedAssets(ctx context.Context, unusedFor time.Dura
 		if err == nil {
 			if used {
 				// Otherwise it stays first in line and holds up the others.
-				err = s.pg.Q.MarkAssetsUsed(ctx, []string{asset.ID})
+				err = s.pg.Q.MarkAssetsUsed(ctx, pgmodel.MarkAssetsUsedParams{UsedIds: []string{asset.ID}, LinkedIds: []string{}})
 			} else {
 				err = s.DeleteAsset(ctx, asset.ID)
 			}

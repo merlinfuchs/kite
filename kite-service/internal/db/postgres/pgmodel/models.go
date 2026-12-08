@@ -84,6 +84,7 @@ type Asset struct {
 	UpdatedAt       pgtype.Timestamp
 	ExpiresAt       pgtype.Timestamp
 	UnusedSince     pgtype.Timestamp
+	Linked          bool
 }
 
 type AssistantPrompt struct {
