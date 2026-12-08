@@ -49,6 +49,7 @@ type App struct {
 	BotType                 string
 	DiscordGuildID          pgtype.Text
 	Ref                     pgtype.Text
+	DiscordAvatar           pgtype.Text
 }
 
 type AppIntegration struct {

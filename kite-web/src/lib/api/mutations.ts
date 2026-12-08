@@ -1679,9 +1679,14 @@ export function useAppStateUserUpdateMutation(appId: string) {
           "Content-Type": "application/json",
         },
       }),
-    onSuccess: (res) => {
+    onSuccess: (res, req) => {
       if (res.success) {
         client.setQueryData(["apps", appId, "state", "user"], res);
+        // The app has the avatar the service stored.
+        if (req.avatar !== undefined) {
+          client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+          client.invalidateQueries({ queryKey: ["apps"], exact: true });
+        }
       }
     },
   });

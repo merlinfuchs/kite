@@ -32,11 +32,12 @@ INSERT INTO apps (
     discord_token,
     discord_id,
     discord_verify_key,
+    discord_avatar,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-) RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+) RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar
 `
 
 type CreateAppParams struct {
@@ -48,6 +49,7 @@ type CreateAppParams struct {
 	DiscordToken     pgtype.Text
 	DiscordID        pgtype.Text
 	DiscordVerifyKey pgtype.Text
+	DiscordAvatar    pgtype.Text
 	CreatedAt        pgtype.Timestamp
 	UpdatedAt        pgtype.Timestamp
 }
@@ -62,6 +64,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		arg.DiscordToken,
 		arg.DiscordID,
 		arg.DiscordVerifyKey,
+		arg.DiscordAvatar,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -91,6 +94,7 @@ func (q *Queries) CreateApp(ctx context.Context, arg CreateAppParams) (App, erro
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -108,7 +112,7 @@ INSERT INTO apps (
     updated_at
 ) VALUES (
     $1, $2, $3, $3, 'shared', $4, $5, $6, $6
-) RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref
+) RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar
 `
 
 type CreateSharedAppParams struct {
@@ -155,6 +159,7 @@ func (q *Queries) CreateSharedApp(ctx context.Context, arg CreateSharedAppParams
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -315,7 +320,7 @@ func (q *Queries) FinishAppCommandsDeploy(ctx context.Context, arg FinishAppComm
 }
 
 const getAllApps = `-- name: GetAllApps :many
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps
 `
 
 func (q *Queries) GetAllApps(ctx context.Context) ([]App, error) {
@@ -352,6 +357,7 @@ func (q *Queries) GetAllApps(ctx context.Context) ([]App, error) {
 			&i.BotType,
 			&i.DiscordGuildID,
 			&i.Ref,
+			&i.DiscordAvatar,
 		); err != nil {
 			return nil, err
 		}
@@ -364,7 +370,7 @@ func (q *Queries) GetAllApps(ctx context.Context) ([]App, error) {
 }
 
 const getApp = `-- name: GetApp :one
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps WHERE id = $1
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps WHERE id = $1
 `
 
 func (q *Queries) GetApp(ctx context.Context, id string) (App, error) {
@@ -395,6 +401,7 @@ func (q *Queries) GetApp(ctx context.Context, id string) (App, error) {
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -634,7 +641,7 @@ func (q *Queries) GetAppIDsWithGatewayRequirementsChangedSince(ctx context.Conte
 }
 
 const getAppsByCollaborator = `-- name: GetAppsByCollaborator :many
-SELECT a.id, a.name, a.description, a.enabled, a.owner_user_id, a.creator_user_id, a.discord_token, a.discord_id, a.created_at, a.updated_at, a.discord_status, a.disabled_reason, a.commands_deploy_at, a.commands_deployed_hash, a.commands_deploy_error, a.discord_guild_count, a.discord_user_install_count, a.discord_counts_updated_at, a.discord_verify_key, a.credits_paused_at, a.credit_notices_enabled, a.bot_type, a.discord_guild_id, a.ref FROM apps a
+SELECT a.id, a.name, a.description, a.enabled, a.owner_user_id, a.creator_user_id, a.discord_token, a.discord_id, a.created_at, a.updated_at, a.discord_status, a.disabled_reason, a.commands_deploy_at, a.commands_deployed_hash, a.commands_deploy_error, a.discord_guild_count, a.discord_user_install_count, a.discord_counts_updated_at, a.discord_verify_key, a.credits_paused_at, a.credit_notices_enabled, a.bot_type, a.discord_guild_id, a.ref, a.discord_avatar FROM apps a
 LEFT JOIN collaborators c ON a.id = c.app_id
 WHERE a.owner_user_id = $1 OR c.user_id = $1
 ORDER BY a.created_at DESC
@@ -674,6 +681,7 @@ func (q *Queries) GetAppsByCollaborator(ctx context.Context, userID string) ([]A
 			&i.BotType,
 			&i.DiscordGuildID,
 			&i.Ref,
+			&i.DiscordAvatar,
 		); err != nil {
 			return nil, err
 		}
@@ -686,7 +694,7 @@ func (q *Queries) GetAppsByCollaborator(ctx context.Context, userID string) ([]A
 }
 
 const getAppsByOwner = `-- name: GetAppsByOwner :many
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps WHERE owner_user_id = $1 ORDER BY created_at DESC
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps WHERE owner_user_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetAppsByOwner(ctx context.Context, ownerUserID string) ([]App, error) {
@@ -723,6 +731,7 @@ func (q *Queries) GetAppsByOwner(ctx context.Context, ownerUserID string) ([]App
 			&i.BotType,
 			&i.DiscordGuildID,
 			&i.Ref,
+			&i.DiscordAvatar,
 		); err != nil {
 			return nil, err
 		}
@@ -807,7 +816,7 @@ func (q *Queries) GetEnabledAppIDs(ctx context.Context) ([]string, error) {
 }
 
 const getEnabledAppsUpdatedSince = `-- name: GetEnabledAppsUpdatedSince :many
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps WHERE enabled = TRUE AND updated_at > $1
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps WHERE enabled = TRUE AND updated_at > $1
 `
 
 func (q *Queries) GetEnabledAppsUpdatedSince(ctx context.Context, updatedAt pgtype.Timestamp) ([]App, error) {
@@ -844,6 +853,7 @@ func (q *Queries) GetEnabledAppsUpdatedSince(ctx context.Context, updatedAt pgty
 			&i.BotType,
 			&i.DiscordGuildID,
 			&i.Ref,
+			&i.DiscordAvatar,
 		); err != nil {
 			return nil, err
 		}
@@ -856,7 +866,7 @@ func (q *Queries) GetEnabledAppsUpdatedSince(ctx context.Context, updatedAt pgty
 }
 
 const getEnabledSharedApps = `-- name: GetEnabledSharedApps :many
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps WHERE bot_type = 'shared' AND enabled
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps WHERE bot_type = 'shared' AND enabled
 `
 
 func (q *Queries) GetEnabledSharedApps(ctx context.Context) ([]App, error) {
@@ -893,6 +903,7 @@ func (q *Queries) GetEnabledSharedApps(ctx context.Context) ([]App, error) {
 			&i.BotType,
 			&i.DiscordGuildID,
 			&i.Ref,
+			&i.DiscordAvatar,
 		); err != nil {
 			return nil, err
 		}
@@ -905,7 +916,7 @@ func (q *Queries) GetEnabledSharedApps(ctx context.Context) ([]App, error) {
 }
 
 const getSharedAppByGuild = `-- name: GetSharedAppByGuild :one
-SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref FROM apps WHERE bot_type = 'shared' AND discord_guild_id = $1
+SELECT id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar FROM apps WHERE bot_type = 'shared' AND discord_guild_id = $1
 `
 
 func (q *Queries) GetSharedAppByGuild(ctx context.Context, discordGuildID pgtype.Text) (App, error) {
@@ -936,6 +947,7 @@ func (q *Queries) GetSharedAppByGuild(ctx context.Context, discordGuildID pgtype
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -1049,7 +1061,7 @@ func (q *Queries) RenameSharedApp(ctx context.Context, arg RenameSharedAppParams
 
 const switchSharedAppToOwn = `-- name: SwitchSharedAppToOwn :one
 WITH shared AS (
-    SELECT apps.id FROM apps WHERE apps.id = $8 AND apps.bot_type = 'shared' FOR UPDATE
+    SELECT apps.id FROM apps WHERE apps.id = $9 AND apps.bot_type = 'shared' FOR UPDATE
 ), payers AS (
     SELECT DISTINCT subscriptions.user_id FROM subscriptions
     JOIN entitlements ON entitlements.subscription_id = subscriptions.id
@@ -1061,14 +1073,14 @@ WITH shared AS (
         AND collaborators.user_id NOT IN (SELECT user_id FROM payers)
 ), added_payers AS (
     INSERT INTO collaborators (user_id, app_id, role, created_at, updated_at)
-    SELECT payers.user_id, shared.id, 'admin', $7, $7 FROM payers, shared
+    SELECT payers.user_id, shared.id, 'admin', $8, $8 FROM payers, shared
     ON CONFLICT DO NOTHING
 ), removed_collaborator_invites AS (
     DELETE FROM collaborator_invites WHERE collaborator_invites.app_id IN (SELECT id FROM shared)
 ), touched_commands AS (
-    UPDATE commands SET updated_at = $7 WHERE commands.app_id IN (SELECT id FROM shared)
+    UPDATE commands SET updated_at = $8 WHERE commands.app_id IN (SELECT id FROM shared)
 ), touched_event_listeners AS (
-    UPDATE event_listeners SET updated_at = $7 WHERE event_listeners.app_id IN (SELECT id FROM shared)
+    UPDATE event_listeners SET updated_at = $8 WHERE event_listeners.app_id IN (SELECT id FROM shared)
 )
 UPDATE apps SET
     bot_type = 'own',
@@ -1077,15 +1089,16 @@ UPDATE apps SET
     discord_id = $2,
     discord_token = $3,
     discord_verify_key = $4,
-    name = $5,
-    description = $6,
+    discord_avatar = $5,
+    name = $6,
+    description = $7,
     enabled = TRUE,
     disabled_reason = NULL,
     commands_deployed_hash = NULL,
-    commands_deploy_at = $7,
-    updated_at = $7
+    commands_deploy_at = $8,
+    updated_at = $8
 WHERE apps.id IN (SELECT id FROM shared)
-RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref
+RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar
 `
 
 type SwitchSharedAppToOwnParams struct {
@@ -1093,6 +1106,7 @@ type SwitchSharedAppToOwnParams struct {
 	DiscordID        pgtype.Text
 	DiscordToken     pgtype.Text
 	DiscordVerifyKey pgtype.Text
+	DiscordAvatar    pgtype.Text
 	Name             string
 	Description      pgtype.Text
 	UpdatedAt        pgtype.Timestamp
@@ -1113,6 +1127,7 @@ func (q *Queries) SwitchSharedAppToOwn(ctx context.Context, arg SwitchSharedAppT
 		arg.DiscordID,
 		arg.DiscordToken,
 		arg.DiscordVerifyKey,
+		arg.DiscordAvatar,
 		arg.Name,
 		arg.Description,
 		arg.UpdatedAt,
@@ -1144,6 +1159,7 @@ func (q *Queries) SwitchSharedAppToOwn(ctx context.Context, arg SwitchSharedAppT
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -1182,7 +1198,7 @@ UPDATE apps SET
     enabled = $6,
     disabled_reason = $7,
     updated_at = $8
-WHERE id = $1 RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref
+WHERE id = $1 RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar
 `
 
 type UpdateAppParams struct {
@@ -1233,6 +1249,7 @@ func (q *Queries) UpdateApp(ctx context.Context, arg UpdateAppParams) (App, erro
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
 }
@@ -1241,7 +1258,7 @@ const updateAppCreditNotices = `-- name: UpdateAppCreditNotices :one
 UPDATE apps SET
     credit_notices_enabled = $1,
     updated_at = $2
-WHERE id = $3 RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref
+WHERE id = $3 RETURNING id, name, description, enabled, owner_user_id, creator_user_id, discord_token, discord_id, created_at, updated_at, discord_status, disabled_reason, commands_deploy_at, commands_deployed_hash, commands_deploy_error, discord_guild_count, discord_user_install_count, discord_counts_updated_at, discord_verify_key, credits_paused_at, credit_notices_enabled, bot_type, discord_guild_id, ref, discord_avatar
 `
 
 type UpdateAppCreditNoticesParams struct {
@@ -1278,8 +1295,29 @@ func (q *Queries) UpdateAppCreditNotices(ctx context.Context, arg UpdateAppCredi
 		&i.BotType,
 		&i.DiscordGuildID,
 		&i.Ref,
+		&i.DiscordAvatar,
 	)
 	return i, err
+}
+
+const updateAppDiscordAvatar = `-- name: UpdateAppDiscordAvatar :execrows
+UPDATE apps SET discord_avatar = $1
+WHERE id = $2 AND bot_type = 'own' AND discord_avatar IS DISTINCT FROM $1
+`
+
+type UpdateAppDiscordAvatarParams struct {
+	DiscordAvatar pgtype.Text
+	ID            string
+}
+
+// Doesn't touch updated_at either, and only writes when the avatar changed.
+// Shared apps run on the Kite bot, whose avatar isn't theirs.
+func (q *Queries) UpdateAppDiscordAvatar(ctx context.Context, arg UpdateAppDiscordAvatarParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateAppDiscordAvatar, arg.DiscordAvatar, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateAppDiscordCounts = `-- name: UpdateAppDiscordCounts :exec

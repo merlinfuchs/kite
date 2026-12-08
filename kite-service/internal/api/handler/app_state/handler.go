@@ -3,6 +3,7 @@ package appstate
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -21,10 +22,11 @@ import (
 
 type AppStateHandler struct {
 	appStateManager store.AppStateManager
+	appStore        store.AppStore
 }
 
-func NewAppStateHandler(appStateManager store.AppStateManager) *AppStateHandler {
-	return &AppStateHandler{appStateManager: appStateManager}
+func NewAppStateHandler(appStateManager store.AppStateManager, appStore store.AppStore) *AppStateHandler {
+	return &AppStateHandler{appStateManager: appStateManager, appStore: appStore}
 }
 
 func (h *AppStateHandler) HandleStateStatusGet(c *handler.Context) (*wire.StateStatusGetResponse, error) {
@@ -117,6 +119,19 @@ func (h *AppStateHandler) HandleStateUserUpdate(c *handler.Context, req wire.Sta
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// So the dashboard shows the new avatar while the bot isn't running. The
+	// gateway would store it on the next USER_UPDATE too.
+	avatar := null.NewString(string(user.Avatar), user.Avatar != "")
+	if !c.App.IsShared() && c.App.DiscordAvatar != avatar {
+		if _, err := h.appStore.UpdateAppDiscordAvatar(c.Context(), c.App.ID, avatar); err != nil {
+			slog.Error(
+				"Failed to store bot avatar",
+				slog.String("app_id", c.App.ID),
+				slog.String("error", err.Error()),
+			)
+		}
 	}
 
 	return wire.StateUserToWire(user), nil
