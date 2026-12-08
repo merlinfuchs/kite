@@ -8,12 +8,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import ChannelSelect from "../common/ChannelSelect";
+import ChannelSelect, { allChannelTypes } from "../common/ChannelSelect";
 import RoleSelect from "../common/RoleSelect";
 import { FlowTestField } from "./FlowTestField";
 
 // Text, voice, announcement, stage, forum, media
-const allChannelTypes = [0, 2, 5, 13, 15, 16];
 
 // The value of a command argument in a test, picked like in Discord where
 // there's a picker for it.

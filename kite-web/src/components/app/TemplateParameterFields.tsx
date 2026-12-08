@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import ChannelSelect from "../common/ChannelSelect";
+import ChannelSelect, { forumChannelTypes } from "../common/ChannelSelect";
 import GuildSelect from "../common/GuildSelect";
 import RoleSelect from "../common/RoleSelect";
 
@@ -19,7 +19,7 @@ import RoleSelect from "../common/RoleSelect";
 export type ParameterField = Omit<FlowParameter, "value">;
 
 // Parameters that are picked from the server.
-const pickerTypes = ["channel", "category", "role"];
+const pickerTypes = ["channel", "category", "forum", "role"];
 
 // Discord's type of a channel category.
 const categoryChannelTypes = [4];
@@ -173,6 +173,18 @@ export function ParameterInput({
           value={value || null}
           onChange={(id) => onChange(id ?? "")}
           emptyText={guildId ? "No category found." : emptyText}
+        />
+      );
+    case "forum":
+      return (
+        <ChannelSelect
+          guildId={guildId}
+          types={forumChannelTypes}
+          placeholder="Select forum..."
+          searchPlaceholder="Search forum..."
+          value={value || null}
+          onChange={(id) => onChange(id ?? "")}
+          emptyText={guildId ? "No forum found." : emptyText}
         />
       );
     case "role":

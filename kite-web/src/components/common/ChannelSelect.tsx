@@ -14,8 +14,10 @@ import EntitySelect from "./EntitySelect";
 // Text, voice, announcement, stage
 export const sendableChannelTypes = [0, 2, 5, 13];
 
-// Everything above plus forum and media channels, for parameters that accept any channel.
-export const allChannelTypes = [...sendableChannelTypes, 15, 16];
+// Forum and media, which take posts instead of messages.
+export const forumChannelTypes = [15, 16];
+
+export const allChannelTypes = [...sendableChannelTypes, ...forumChannelTypes];
 
 const channelTypeIcons: Record<number, typeof HashIcon> = {
   0: HashIcon,
@@ -36,7 +38,7 @@ export default function ChannelSelect({
   guildId,
   value,
   onChange,
-  types = allChannelTypes,
+  types = sendableChannelTypes,
   placeholder = "Select channel...",
   searchPlaceholder = "Search channel...",
   emptyText = "No channel found.",
@@ -44,7 +46,7 @@ export default function ChannelSelect({
   guildId: string | null;
   value: string | null;
   onChange: (value: string | null) => void;
-  // The channel types to list, text, voice, announcement, stage, forum and media by default.
+  // The channel types to list, the ones messages can be sent to by default.
   types?: number[];
   placeholder?: string;
   searchPlaceholder?: string;

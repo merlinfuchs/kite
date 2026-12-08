@@ -418,7 +418,7 @@ type output struct {
 type Field struct {
 	Label       string `json:"label"`
 	Description string `json:"description"`
-	// Type is "text", "number", "channel", "category", "role" or "choice".
+	// Type is "text", "number", "channel", "category", "forum", "role" or "choice".
 	Type    string   `json:"type"`
 	Options []string `json:"options"`
 	Default string   `json:"default"`

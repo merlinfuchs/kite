@@ -237,13 +237,14 @@ const templateParameterShape = z.object({
   key: z.string().regex(parameterKeyPattern),
   label: z.string().min(1),
   description: z.string().min(1),
-  // channel, category and role are picked from a server the app is in, and
-  // their ID is the value. boolean is yes or no, picked from a menu, as true or false.
+  // channel, category, forum and role are picked from a server the app is in,
+  // and their ID is the value. forum is a forum or media channel. boolean is yes or no, picked from a menu, as true or false.
   type: z.enum([
     "text",
     "textarea",
     "channel",
     "category",
+    "forum",
     "role",
     "boolean",
     "dropdown",
@@ -324,6 +325,7 @@ export const parameterTypeLabels: Record<TemplateParameter["type"], string> = {
   textarea: "Long text",
   channel: "Channel",
   category: "Category",
+  forum: "Forum",
   role: "Role",
   boolean: "Yes/No",
   dropdown: "Dropdown",

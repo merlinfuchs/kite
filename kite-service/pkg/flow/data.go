@@ -123,6 +123,8 @@ const (
 	FlowParameterTypeRole     FlowParameterType = "role"
 	// A channel category, like the one tickets are created in.
 	FlowParameterTypeCategory FlowParameterType = "category"
+	// A forum or media channel, like the one Create forum post posts in.
+	FlowParameterTypeForum FlowParameterType = "forum"
 	// Yes or no, picked from a menu. The value is true or false.
 	FlowParameterTypeBoolean FlowParameterType = "boolean"
 	// A value picked from a list of options.
@@ -139,9 +141,9 @@ type FlowParameterOption struct {
 }
 
 // Picked is whether the value is picked from a server, as the ID of a channel,
-// category or role.
+// category, forum or role.
 func (t FlowParameterType) Picked() bool {
-	return t == FlowParameterTypeChannel || t == FlowParameterTypeCategory || t == FlowParameterTypeRole
+	return t == FlowParameterTypeChannel || t == FlowParameterTypeCategory || t == FlowParameterTypeForum || t == FlowParameterTypeRole
 }
 
 // FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
@@ -168,6 +170,7 @@ func (p FlowParameter) Validate() error {
 			FlowParameterTypeChannel,
 			FlowParameterTypeRole,
 			FlowParameterTypeCategory,
+			FlowParameterTypeForum,
 			FlowParameterTypeBoolean,
 			FlowParameterTypeDropdown,
 		)),

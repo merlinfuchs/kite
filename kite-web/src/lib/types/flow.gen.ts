@@ -24,6 +24,10 @@ export const FlowParameterTypeRole: FlowParameterType = "role";
  */
 export const FlowParameterTypeCategory: FlowParameterType = "category";
 /**
+ * A forum or media channel, like the one Create forum post posts in.
+ */
+export const FlowParameterTypeForum: FlowParameterType = "forum";
+/**
  * Yes or no, picked from a menu. The value is true or false.
  */
 export const FlowParameterTypeBoolean: FlowParameterType = "boolean";

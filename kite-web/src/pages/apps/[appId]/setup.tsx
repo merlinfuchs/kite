@@ -210,7 +210,11 @@ export default function AppSetupPage() {
       return selection.parameters.every((p) => {
         const value = values[p.key];
         if (!value) return !p.required;
-        if (p.type === "channel" || p.type === "category") {
+        if (
+          p.type === "channel" ||
+          p.type === "category" ||
+          p.type === "forum"
+        ) {
           return channels.some((c) => c?.id === value);
         }
         if (p.type === "role") return roles.some((r) => r?.id === value);
@@ -444,7 +448,7 @@ function SetupReview({
 }) {
   function shown(parameter: TemplateParameter, value: string) {
     const type = parameter.type;
-    if (type === "channel" || type === "category") {
+    if (type === "channel" || type === "category" || type === "forum") {
       const channel = channels.find((c) => c?.id === value);
       return channel ? `#${channel.name}` : value;
     }
