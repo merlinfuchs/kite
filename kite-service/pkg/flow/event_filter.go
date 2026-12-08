@@ -227,6 +227,12 @@ func eventFilterMatches(filter *FlowNodeData, data FlowContextData, botID discor
 	var compare func(value string) bool
 	negate := false
 
+	// An empty value only matches an empty subject, so a value left empty or
+	// a parameter without a value doesn't let every event through.
+	nonEmpty := func(match func(subject, value string) bool) func(string) bool {
+		return func(v string) bool { return v == subject || (v != "" && match(subject, v)) }
+	}
+
 	switch filter.EventFilterMode {
 	case ComparsionModeEqual:
 		compare = func(v string) bool { return subject == v }
@@ -234,11 +240,11 @@ func eventFilterMatches(filter *FlowNodeData, data FlowContextData, botID discor
 		compare = func(v string) bool { return subject == v }
 		negate = true
 	case ComparsionModeContains:
-		compare = func(v string) bool { return strings.Contains(subject, v) }
+		compare = nonEmpty(strings.Contains)
 	case ComparsionModeStartsWith:
-		compare = func(v string) bool { return strings.HasPrefix(subject, v) }
+		compare = nonEmpty(strings.HasPrefix)
 	case ComparsionModeEndsWith:
-		compare = func(v string) bool { return strings.HasSuffix(subject, v) }
+		compare = nonEmpty(strings.HasSuffix)
 	case ComparsionModeOneOf:
 		compare = func(v string) bool { return isOneOf(subject, v) }
 	case ComparsionModeNotOneOf:

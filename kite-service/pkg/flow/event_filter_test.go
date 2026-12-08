@@ -176,6 +176,14 @@ func TestEventFilterMultipleValues(t *testing.T) {
 	emptyFirst.EventFilterValues = []string{"nitro"}
 	assert.False(t, matches(emptyFirst, other))
 
+	// Only empty values match only empty content.
+	for _, mode := range []ComparsionMode{ComparsionModeContains, ComparsionModeStartsWith, ComparsionModeEndsWith} {
+		allEmpty := filter(EventFilterTypeMessageContent, mode, "")
+		allEmpty.EventFilterValues = []string{"", ""}
+		assert.False(t, matches(allEmpty, other), mode)
+		assert.True(t, matches(allEmpty, &gateway.MessageCreateEvent{}), mode)
+	}
+
 	member := &discord.Member{RoleIDs: []discord.RoleID{123}}
 	roleMsg := &gateway.MessageCreateEvent{Member: member}
 	hasRole := filter(EventFilterTypeRoleID, ComparsionModeEqual, "456")

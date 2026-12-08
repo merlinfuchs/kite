@@ -19,7 +19,7 @@ Click **Add value** under the filter value to compare with more than one value. 
 
 With **Not equal**, the filter passes when the event matches none of the values. For a Member role filter, **Has role** passes when the member has at least one of the roles, and **Doesn't have role** when they have none of them.
 
-A filter can have up to 25 values, and every value can use [parameters](../../parameters.md). Yes or no filters have no value, and reaction emojis, audit log actions and voice actions have one value each, or a list to pick from.
+A filter can have up to 25 values, and every value can use [parameters](../../parameters.md). Empty values are skipped. If every value is empty, for example because a parameter has no value, **Contains**, **Starts with** and **Ends with** only match empty message content. Yes or no filters have no value, and reaction emojis, audit log actions and voice actions have one value each, or a list to pick from.
 
 ## Filter targets
 
