@@ -3,6 +3,7 @@ package flow
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/diamondburned/arikawa/v3/discord"
@@ -28,6 +29,9 @@ const (
 	// maxWaitDuration is the longest a flow can wait for a message or
 	// reaction.
 	maxWaitDuration = 7 * 24 * time.Hour
+	// defaultWaitDuration is how long a flow waits when the timeout is left
+	// empty. Most questions in a flow are answered within minutes.
+	defaultWaitDuration = 5 * time.Minute
 	// maxReplyWaits bounds how often one execution can wait for a message or
 	// reaction, like a quiz asking one question after the other. Each wait
 	// needs someone to answer, so it's higher than the limit of durable sleeps.
@@ -116,7 +120,13 @@ func (c *FlowContext) latestSnowflake() discord.Snowflake {
 func (n *CompiledFlowNode) evalWait(ctx *FlowContext) (Wait, error) {
 	wait := Wait{Type: n.waitType()}
 
-	timeout, err := ctx.EvalTemplate(n.Data.WaitTimeoutSeconds)
+	// Only a timeout left empty gets the default, a placeholder that is empty
+	// when the flow runs is an error.
+	timeoutSetting := n.Data.WaitTimeoutSeconds
+	if timeoutSetting == "" {
+		timeoutSetting = strconv.Itoa(int(defaultWaitDuration.Seconds()))
+	}
+	timeout, err := ctx.EvalTemplate(timeoutSetting)
 	if err != nil {
 		return wait, err
 	}

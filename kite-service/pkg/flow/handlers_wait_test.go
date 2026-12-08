@@ -113,9 +113,18 @@ func TestWaitInDMs(t *testing.T) {
 	assert.Equal(t, discord.ChannelID(1007), wait.ChannelID)
 }
 
+func TestWaitDefaultTimeout(t *testing.T) {
+	c, p := newSleepTestContext(t, &waitTestData{})
+	start := time.Now().UTC()
+	require.NoError(t, waitFlow(t, FlowNodeTypeSuspendWaitMessage, FlowNodeData{}).Execute(c))
+
+	require.Len(t, p.resumePoint.created, 1)
+	assert.WithinDuration(t, start.Add(5*time.Minute), p.resumePoint.created[0].Wait.Until, 5*time.Second)
+}
+
 func TestWaitRejectsInvalidSettings(t *testing.T) {
 	tests := map[string]FlowNodeData{
-		"no timeout":       {},
+		"empty timeout":    {WaitTimeoutSeconds: "{{ '' }}"},
 		"zero timeout":     {WaitTimeoutSeconds: "0"},
 		"text timeout":     {WaitTimeoutSeconds: "soon"},
 		"too long":         {WaitTimeoutSeconds: "700000"},

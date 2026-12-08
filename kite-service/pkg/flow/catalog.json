@@ -7148,7 +7148,7 @@
                 "pattern": "^\\{\\{[^{}]+\\}\\}$"
               }
             ],
-            "description": "How many seconds to wait before the timeout output runs, up to 604800 (7 days)."
+            "description": "How many seconds to wait before the timeout output runs, up to 604800 (7 days). Defaults to 300 (5 minutes). Responses to a command or button only work for 15 minutes after it, so after a longer wait, send messages with action_message_create instead of response blocks."
           },
           "temporary_name": {
             "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
@@ -7156,9 +7156,6 @@
             "maxLength": 32
           }
         },
-        "required": [
-          "wait_timeout_seconds"
-        ],
         "additionalProperties": false
       },
       "result_schema": {
@@ -7256,7 +7253,7 @@
                 "pattern": "^\\{\\{[^{}]+\\}\\}$"
               }
             ],
-            "description": "How many seconds to wait before the timeout output runs, up to 604800 (7 days)."
+            "description": "How many seconds to wait before the timeout output runs, up to 604800 (7 days). Defaults to 300 (5 minutes). Responses to a command or button only work for 15 minutes after it, so after a longer wait, send messages with action_message_create instead of response blocks."
           },
           "temporary_name": {
             "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
@@ -7264,9 +7261,6 @@
             "maxLength": 32
           }
         },
-        "required": [
-          "wait_timeout_seconds"
-        ],
         "additionalProperties": false
       },
       "result_schema": {

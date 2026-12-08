@@ -24,7 +24,7 @@ The block has two outputs:
 | User     | The user to wait for. Leave it empty for the user the flow runs for.                                                                                                           |
 | Wait in  | `A channel`, by default the channel the flow runs in, or `The user's DMs` with the bot.                                                                                        |
 | Channel  | The channel to wait in. Leave it empty for the channel the flow runs in.                                                                                                       |
-| Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days.                                                                                                              |
+| Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days. Leave it empty for 5 minutes.                                                                                |
 
 Messages of the bot itself, bots, webhooks, and system messages, like a member joining, never count. To ask in DMs, send the question with a `Send direct message` block first and set **Wait in** to `The user's DMs`.
 

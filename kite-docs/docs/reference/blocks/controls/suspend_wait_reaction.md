@@ -27,7 +27,7 @@ The result also has `emoji_name`, `emoji_id` (empty for a unicode emoji), `user_
 | Wait in  | `A channel`, by default the channel the flow runs in, or `The user's DMs` with the bot.                                                      |
 | Channel  | The channel to wait in. Leave it empty for the channel the flow runs in.                                                                     |
 | Message  | The message the reaction has to be on, like `{{result('message_abc').id}}`. Leave it empty for any message in the channel.                   |
-| Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days.                                                                            |
+| Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days. Leave it empty for 5 minutes.                                              |
 
 Reactions of the bot itself never count, so the bot can add the reactions to pick from with `Create message reaction` blocks before waiting.
 

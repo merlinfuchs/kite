@@ -74,9 +74,9 @@ export function waitFields(reaction: boolean): BlockField[] {
     name: "wait_timeout_seconds",
     input: "wait_reply",
     schema: numericOrPlaceholder(
-      `How many seconds to wait before the timeout output runs, up to ${maxWaitSeconds} (7 days).`,
+      `How many seconds to wait before the timeout output runs, up to ${maxWaitSeconds} (7 days). Defaults to 300 (5 minutes). Responses to a command or button only work for 15 minutes after it, so after a longer wait, send messages with action_message_create instead of response blocks.`,
       decimalRegex
-    ),
+    ).optional(),
   });
 
   return fields;
