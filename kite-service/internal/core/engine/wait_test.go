@@ -203,6 +203,36 @@ func TestWaitTrackerSkipsAppsWithoutWaits(t *testing.T) {
 	}
 }
 
+// Messages of an app the tracker knows has no waits aren't queued at all.
+func TestQueueWaitReplySkipsAppsWithoutWaits(t *testing.T) {
+	waits := &fakeWaitStore{}
+	tracker := NewWaitTracker(waits)
+	now := time.Now().UTC()
+	app := &App{id: "app", env: Env{Waits: tracker, ResumePointStore: waits}}
+
+	// Unknown apps are queued, so the lookup can run.
+	if !tracker.MaybeActive("app", now, waitRecheckIntervalIdle) {
+		t.Fatal("unknown app is skipped before its first lookup")
+	}
+	tracker.Active(context.Background(), "app", now, waitRecheckIntervalIdle)
+
+	app.queueWaitReply(nil, messageEvent(10, discord.User{ID: 5}, "hi"), 1, now.Add(time.Second))
+	app.waitReplies.mu.Lock()
+	queued := len(app.waitReplies.pending) > 0 || app.waitReplies.running
+	app.waitReplies.mu.Unlock()
+	if queued {
+		t.Fatal("message of an app without waits was queued")
+	}
+
+	tracker.Add("app", now.Add(time.Minute))
+	if !tracker.MaybeActive("app", now.Add(time.Second), waitRecheckIntervalIdle) {
+		t.Fatal("app with a new wait is skipped")
+	}
+	if !tracker.MaybeActive("app", now.Add(2*time.Minute+waitRecheckIntervalIdle), waitRecheckIntervalIdle) {
+		t.Fatal("app is skipped when its lookup is due")
+	}
+}
+
 // racingWaitStore stores a wait while the first lookup runs, after the lookup
 // already missed it.
 type racingWaitStore struct {
@@ -256,7 +286,7 @@ func TestWaitReplyMatches(t *testing.T) {
 	if !ok {
 		t.Fatal("reaction isn't a reply")
 	}
-	if got := reply.result.Object()["emoji"].String(); got != "✅" {
+	if got := reply.result().Object()["emoji"].String(); got != "✅" {
 		t.Fatalf("emoji = %q", got)
 	}
 

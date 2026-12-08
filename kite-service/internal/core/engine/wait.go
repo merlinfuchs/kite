@@ -74,6 +74,21 @@ func (t *WaitTracker) Add(appID string, until time.Time) {
 	t.apps[appID] = tracked
 }
 
+// MaybeActive reports whether the app may have flows that wait at now, from
+// what the tracker knows without looking it up. It's also true when a lookup
+// is due, which Active then makes. Apps without waits skip the rest of the
+// work for each message and reaction with it.
+func (t *WaitTracker) MaybeActive(appID string, now time.Time, recheck time.Duration) bool {
+	if t == nil || t.store == nil {
+		return false
+	}
+
+	t.mu.Lock()
+	tracked, ok := t.apps[appID]
+	t.mu.Unlock()
+	return !ok || now.Sub(tracked.checkedAt) >= recheck || now.Before(tracked.until)
+}
+
 // Active reports whether the app may have flows that wait at now. It looks
 // the app up again after recheck, also while it has waiting flows, so a wait
 // that was answered early doesn't keep the app looking up every message until
@@ -120,8 +135,10 @@ type waitReply struct {
 	messageID discord.MessageID
 	// isBot is set for bots and webhooks, which only continue flows that
 	// wait for them by ID.
-	isBot  bool
-	result thing.Thing
+	isBot bool
+	// event is turned into the result only for a flow it continues, as most
+	// messages don't continue any.
+	event gateway.Event
 	// receivedAt is when the event came in. Reactions only count for waits
 	// that started before it, otherwise a quick answer to the previous
 	// question would also answer the next one, which the flow asks right
@@ -148,7 +165,7 @@ func waitReplyOf(event gateway.Event, botID discord.UserID, receivedAt time.Time
 			userID:     e.Author.ID,
 			messageID:  e.ID,
 			isBot:      e.Author.Bot || e.WebhookID.IsValid(),
-			result:     thing.NewDiscordMessage(e.Message),
+			event:      e,
 			receivedAt: receivedAt,
 		}, true
 	case *gateway.MessageReactionAddEvent:
@@ -161,11 +178,22 @@ func waitReplyOf(event gateway.Event, botID discord.UserID, receivedAt time.Time
 			userID:     e.UserID,
 			messageID:  e.MessageID,
 			isBot:      e.Member != nil && e.Member.User.Bot,
-			result:     flow.NewReactionResult(e.UserID, e.ChannelID, e.MessageID, e.Emoji),
+			event:      e,
 			receivedAt: receivedAt,
 		}, true
 	}
 	return waitReply{}, false
+}
+
+// result is what the flow that continues with the reply gets.
+func (r waitReply) result() thing.Thing {
+	switch e := r.event.(type) {
+	case *gateway.MessageCreateEvent:
+		return thing.NewDiscordMessage(e.Message)
+	case *gateway.MessageReactionAddEvent:
+		return flow.NewReactionResult(e.UserID, e.ChannelID, e.MessageID, e.Emoji)
+	}
+	return thing.Null
 }
 
 // matches reports whether the waiting flow continues with the reply.
@@ -239,7 +267,7 @@ type queuedWaitReply struct {
 // queueWaitReply queues the message or reaction of the event for the flows
 // that wait for one.
 func (a *App) queueWaitReply(session *state.State, event gateway.Event, botID discord.UserID, receivedAt time.Time) {
-	if a.env.Waits == nil {
+	if !a.env.Waits.MaybeActive(a.id, receivedAt, a.waitRecheckInterval()) {
 		return
 	}
 	reply, ok := waitReplyOf(event, botID, receivedAt)
@@ -293,12 +321,8 @@ func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	recheck := waitRecheckInterval
-	if !a.hasWaitBlocks.Load() {
-		recheck = waitRecheckIntervalIdle
-	}
 	now := time.Now().UTC()
-	if !a.env.Waits.Active(ctx, a.id, now, recheck) {
+	if !a.env.Waits.Active(ctx, a.id, now, a.waitRecheckInterval()) {
 		return
 	}
 
@@ -319,17 +343,31 @@ func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 	}
 
 	continued := make(map[string]bool, len(resumePoints))
+	var result *thing.Thing
 	for _, resumePoint := range resumePoints {
 		owner := waitOwner(resumePoint)
 		if continued[owner] || !reply.matches(resumePoint) {
 			continue
 		}
+		if result == nil {
+			r := reply.result()
+			result = &r
+		}
 		// Claimed here, in order, and run in the background.
-		if run, ok := a.claimTimer(resumePoint, session, &reply.result); ok {
+		if run, ok := a.claimTimer(resumePoint, session, result); ok {
 			continued[owner] = true
 			go run()
 		}
 	}
+}
+
+// waitRecheckInterval is how often the app looks up waits it doesn't know
+// about, see WaitTracker.Active.
+func (a *App) waitRecheckInterval() time.Duration {
+	if a.hasWaitBlocks.Load() {
+		return waitRecheckInterval
+	}
+	return waitRecheckIntervalIdle
 }
 
 // waitOwner is the command, event listener or flow of a message the waiting
