@@ -109,6 +109,7 @@ func (h *AppHandler) HandleAppCreate(c *handler.Context, req wire.AppCreateReque
 		DiscordToken:     encryptedToken,
 		DiscordID:        appInfo.ID,
 		DiscordVerifyKey: null.NewString(appInfo.VerifyKey, appInfo.VerifyKey != ""),
+		DiscordAvatar:    appInfo.Avatar,
 		CreatedAt:        time.Now().UTC(),
 		UpdatedAt:        time.Now().UTC(),
 	})
@@ -288,6 +289,7 @@ func (h *AppHandler) HandleAppSwitchToCustom(c *handler.Context, req wire.AppSwi
 		DiscordID:        appInfo.ID,
 		DiscordToken:     encryptedToken,
 		DiscordVerifyKey: null.NewString(appInfo.VerifyKey, appInfo.VerifyKey != ""),
+		DiscordAvatar:    appInfo.Avatar,
 		UpdatedAt:        time.Now().UTC(),
 	})
 	if err != nil {
@@ -357,6 +359,7 @@ func (h *AppHandler) HandleAppTokenUpdate(c *handler.Context, req wire.AppTokenU
 	}
 
 	h.retryFailedCommandsDeploy(c)
+	h.storeDiscordAvatar(c, app, appInfo.Avatar)
 
 	return wire.AppToWire(app), nil
 }

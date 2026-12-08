@@ -40,10 +40,21 @@
     "method": "GET",
     "url": "https://api.erlc.gg/v2/server?CommandLogs=true\u0026EmergencyCalls=true\u0026JoinLogs=true\u0026KillLogs=true\u0026ModCalls=true\u0026Players=true\u0026Queue=true\u0026Staff=true\u0026Vehicles=true"
   },
+  "action_guild_edit": {
+    "method": "PATCH",
+    "url": "/guilds/11",
+    "body": "{\"afk_channel_id\":\"11\",\"afk_timeout\":60,\"default_message_notifications\":60,\"description\":\"text\",\"explicit_content_filter\":60,\"name\":\"text\",\"preferred_locale\":\"text\",\"premium_progress_bar_enabled\":true,\"public_updates_channel_id\":\"11\",\"rules_channel_id\":\"11\",\"system_channel_id\":\"11\",\"verification_level\":60}",
+    "reason": "reason"
+  },
   "action_invite_create": {
     "method": "POST",
     "url": "/channels/11/invites",
     "body": "{\"max_age\":60,\"max_uses\":60,\"temporary\":true,\"unique\":true}",
+    "reason": "reason"
+  },
+  "action_invite_delete": {
+    "method": "DELETE",
+    "url": "/invites/text",
     "reason": "reason"
   },
   "action_member_ban": {
@@ -120,6 +131,10 @@
     "method": "DELETE",
     "url": "/channels/11/pins/11",
     "reason": "reason"
+  },
+  "action_poll_end": {
+    "method": "POST",
+    "url": "/channels/11/polls/11/expire"
   },
   "action_role_create": {
     "method": "POST",

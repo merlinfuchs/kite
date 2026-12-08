@@ -542,6 +542,8 @@ func (f blockField) value(value thing.Thing) (any, error) {
 			return nil, err
 		}
 		return discord.Timestamp(time.Now().UTC().Add(time.Duration(seconds) * time.Second)), nil
+	case "invite_code":
+		return inviteCode(value.String()), nil
 	case "boolean":
 		switch strings.TrimSpace(value.String()) {
 		case "true":
@@ -560,6 +562,17 @@ func (f blockField) value(value thing.Thing) (any, error) {
 		}
 		return s, nil
 	}
+}
+
+var inviteLinkRe = regexp.MustCompile(`(?i)^(https?://)?(www\.)?(discord\.gg|discord(app)?\.com/invite)/`)
+
+// inviteCode is the code of an invite given as its code or its link.
+func inviteCode(s string) string {
+	s = inviteLinkRe.ReplaceAllString(strings.TrimSpace(s), "")
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimSuffix(s, "/")
 }
 
 // parseSeconds drops fractions, like the blocks did before they were
@@ -594,6 +607,8 @@ func blockResult(block blockDefinition, body []byte) (thing.Thing, error) {
 		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordRole)
 	case "discord_channel":
 		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordChannel)
+	case "discord_guild":
+		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordGuild)
 	default:
 		return discordAPIResult(body)
 	}

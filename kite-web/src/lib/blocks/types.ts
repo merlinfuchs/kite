@@ -28,6 +28,8 @@ export type BlockFieldType =
   | "emoji"
   // A number of seconds, sent as the timestamp that many seconds from now.
   | "seconds_until"
+  // An invite code, which can also be its link, like discord.gg/code.
+  | "invite_code"
   // A JSON object whose properties are sent as those of the body, with the
   // placeholders in its strings filled in.
   | "json_object";

@@ -31,11 +31,18 @@ func (h *AppHandler) getDiscordAppInfo(ctx context.Context, token string) (*Disc
 		return nil, fmt.Errorf("failed to get current application: %w", err)
 	}
 
+	// The application doesn't include the avatar of its bot.
+	bot, err := client.Me()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get bot user: %w", err)
+	}
+
 	return &DiscordAppInfo{
 		ID:          app.ID.String(),
 		Name:        app.Name,
 		Description: null.NewString(app.Description, app.Description != ""),
 		VerifyKey:   app.VerifyKey,
+		Avatar:      null.NewString(string(bot.Avatar), bot.Avatar != ""),
 	}, nil
 }
 
@@ -100,6 +107,25 @@ type DiscordAppInfo struct {
 	Name        string
 	Description null.String
 	VerifyKey   string
+	// Avatar is the avatar hash of the bot, null if it has none.
+	Avatar null.String
+}
+
+// storeDiscordAvatar stores the avatar of the app's bot if it changed. It
+// only shows in the dashboard, so failing doesn't fail the request.
+func (h *AppHandler) storeDiscordAvatar(c *handler.Context, app *model.App, avatar null.String) {
+	if app.IsShared() || app.DiscordAvatar == avatar {
+		return
+	}
+	if _, err := h.appStore.UpdateAppDiscordAvatar(c.Context(), app.ID, avatar); err != nil {
+		slog.Error(
+			"Failed to store bot avatar",
+			slog.String("app_id", app.ID),
+			slog.String("error", err.Error()),
+		)
+		return
+	}
+	app.DiscordAvatar = avatar
 }
 
 // retryFailedCommandsDeploy deploys the commands again if the last deploy

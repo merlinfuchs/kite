@@ -41,6 +41,17 @@ func TestDefaultFeaturesIsTheFloor(t *testing.T) {
 	}
 }
 
+// Extra credits add to the plan's, instead of being merged like a limit,
+// which would keep only the plan's credits.
+func TestFeaturesAddExtraCredits(t *testing.T) {
+	m := testManager()
+
+	got := m.featuresFromEntitlements([]*model.Entitlement{{PlanID: "pro", ExtraCredits: 2000000}})
+	if got.UsageCreditsPerMonth != 2100000 {
+		t.Errorf("credits = %d, want the pro plan's 100000 plus 2000000 extra", got.UsageCreditsPerMonth)
+	}
+}
+
 // An entitlement naming a plan that no longer exists must not strip an app
 // back below the default.
 func TestFeaturesFromUnknownEntitlementKeepsDefault(t *testing.T) {

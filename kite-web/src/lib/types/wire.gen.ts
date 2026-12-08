@@ -84,6 +84,11 @@ export interface App {
    * their own.
    */
   discord_id: string;
+  /**
+   * AvatarURL is the avatar of the app's bot, Discord's default avatar if it
+   * has none. It's empty for apps on the Kite bot.
+   */
+  avatar_url: string;
   discord_status?: AppDiscordStatus;
   /**
    * BotType is "own" for apps with a custom bot and "shared" for apps on
@@ -434,6 +439,7 @@ export interface SubscriptionPlanUpdateRequest {
   interval: BillingInterval;
 }
 export type SubscriptionPlanUpdateResponse = Subscription;
+export type SubscriptionResumeResponse = Subscription;
 export interface SubscriptionManageResponse {
   update_payment_method_url: string;
   customer_portal_url: string;
@@ -467,6 +473,28 @@ export interface Subscription {
    */
   active: boolean;
   manageable: boolean;
+  /**
+   * Movable is whether the subscription can move from Lemon Squeezy to
+   * Paddle now, keeping its plan and billing date.
+   */
+  movable: boolean;
+  /**
+   * Resumable is whether the subscription is cancelled at the end of its
+   * period and can renew again instead.
+   */
+  resumable: boolean;
+  /**
+   * CreditAddonQuantity is how many units of extra credits it pays for.
+   */
+  credit_addon_quantity: number /* int */;
+}
+export type SubscriptionMoveResponse = BillingCheckoutResponse;
+/**
+ * SubscriptionMoveLinkRequest opens the move checkout from the token of a
+ * link sent to the owner, without logging in.
+ */
+export interface SubscriptionMoveLinkRequest {
+  token: string;
 }
 export type SubscriptionListResponse = (Subscription | undefined)[];
 export interface BillingPlan {
@@ -520,6 +548,35 @@ export interface BillingSale {
  */
 export interface BillingSaleGetResponse {
   sale?: BillingSale;
+}
+/**
+ * BillingCreditAddon is extra credits sold on top of the plans in PlanIDs,
+ * which is empty if none are sold. Each unit adds Credits every month.
+ */
+export interface BillingCreditAddon {
+  credits: number /* int */;
+  price: number /* float32 */;
+  yearly_price: number /* float32 */;
+  max_quantity: number /* int */;
+  plan_ids: string[];
+}
+export type BillingCreditAddonGetResponse = BillingCreditAddon;
+export interface SubscriptionCreditAddonUpdateRequest {
+  quantity: number /* int */;
+}
+export type SubscriptionCreditAddonUpdateResponse = Subscription;
+export type SubscriptionCreditAddonPreviewRequest = SubscriptionCreditAddonUpdateRequest;
+/**
+ * SubscriptionCreditAddonPreviewResponse is what a change of extra credits
+ * costs right away. Action is "charge", "credit" toward future payments, or
+ * "none". RecurringAmount is what the subscription costs each period after.
+ * Amounts are in the smallest unit of the customer's currency, like cents.
+ */
+export interface SubscriptionCreditAddonPreviewResponse {
+  action: string;
+  amount: string;
+  recurring_amount: string;
+  currency_code: string;
 }
 
 //////////
@@ -608,6 +665,12 @@ export interface BundleOwner {
    * templates.
    */
   badges?: UserBadge[];
+  /**
+   * InstallerCount is how many other users added any of their listed
+   * templates, which is what the template creator badges count. Only set in
+   * the list of all templates, and missing for users without a listed one.
+   */
+  installer_count?: number /* int */;
 }
 /**
  * BundleListing is how a bundle is shown on its page and in the marketplace.
@@ -2056,10 +2119,23 @@ export interface UserBanDeleteResponse {
 //////////
 // source: variable.go
 
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MinVariableMaxAgeSeconds = 60; // 1 minute
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MaxVariableMaxAgeSeconds = 365 * 86400; // 365 days
 export interface Variable {
   id: string;
   name: string;
   scoped: boolean;
+  max_age_seconds: number /* int */;
   app_id: string;
   bundle_install_id: null | string;
   total_values: null | number;
@@ -2071,6 +2147,7 @@ export type VariableListResponse = (Variable | undefined)[];
 export interface VariableCreateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableCreateResponse = Variable;
 export interface VariablesImportRequest {
@@ -2080,6 +2157,7 @@ export type VariablesImportResponse = (Variable | undefined)[];
 export interface VariableUpdateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableUpdateResponse = Variable;
 export type VariableDeleteResponse = Empty;

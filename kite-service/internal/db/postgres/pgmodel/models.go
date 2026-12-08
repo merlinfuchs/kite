@@ -49,6 +49,7 @@ type App struct {
 	BotType                 string
 	DiscordGuildID          pgtype.Text
 	Ref                     pgtype.Text
+	DiscordAvatar           pgtype.Text
 }
 
 type AppIntegration struct {
@@ -237,6 +238,7 @@ type Entitlement struct {
 	CreatedAt      pgtype.Timestamp
 	UpdatedAt      pgtype.Timestamp
 	EndsAt         pgtype.Timestamp
+	ExtraCredits   int32
 }
 
 type EventListener struct {
@@ -417,6 +419,7 @@ type Subscription struct {
 	PaddleCustomerID           pgtype.Text
 	PaddleProductID            pgtype.Text
 	PaddlePriceID              pgtype.Text
+	CreditAddonQuantity        int32
 }
 
 type UsageRecord struct {
@@ -464,6 +467,7 @@ type Variable struct {
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	MaxAgeSeconds   int32
 }
 
 type VariableValue struct {

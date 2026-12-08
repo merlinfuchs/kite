@@ -2,6 +2,7 @@ package flow
 
 import (
 	"context"
+	"strconv"
 	"testing"
 
 	"github.com/kitecloud/kite/kite-service/pkg/eval"
@@ -94,7 +95,30 @@ func TestParameterCheckValue(t *testing.T) {
 	assert.NoError(t, dm.CheckValue("true"))
 	assert.NoError(t, dm.CheckValue("false"))
 	assert.EqualError(t, dm.CheckValue("yes"), "dm must be true or false")
+	dropdown := FlowParameter{Key: "choice", Type: FlowParameterTypeDropdown, Options: []FlowParameterOption{
+		{Label: "First choice", Value: "first"},
+		{Label: "Second choice", Value: "second"},
+	}}
+	assert.NoError(t, dropdown.CheckValue("first"))
+	assert.EqualError(t, dropdown.CheckValue("First choice"), "choice must be one of the dropdown options")
+	assert.EqualError(t, dropdown.CheckValue("Other"), "choice must be one of the dropdown options")
+	assert.NoError(t, dropdown.Validate())
+	assert.Error(t, (FlowParameter{Key: "choice", Type: FlowParameterTypeDropdown}).Validate())
+	assert.Error(t, (FlowParameter{Key: "choice", Type: FlowParameterTypeDropdown, Options: []FlowParameterOption{
+		{Label: "First", Value: "same"},
+		{Label: "Second", Value: "same"},
+	}}).Validate())
+	tooMany := make([]FlowParameterOption, MaxParameterOptions+1)
+	for i := range tooMany {
+		tooMany[i] = FlowParameterOption{Label: "Option", Value: strconv.Itoa(i)}
+	}
+	assert.Error(t, (FlowParameter{Key: "choice", Type: FlowParameterTypeDropdown, Options: tooMany}).Validate())
+	assert.NoError(t, (FlowParameter{Key: "choice", Type: FlowParameterTypeDropdown, Options: tooMany[:MaxParameterOptions]}).Validate())
 	// Saving a flow checks the values too, and accepts the category type.
 	assert.NoError(t, FlowData{Parameters: []FlowParameter{{Key: "tickets", Type: FlowParameterTypeCategory, Value: "123456789012345678"}}}.Validate())
 	assert.Error(t, FlowData{Parameters: []FlowParameter{{Key: "log", Type: FlowParameterTypeChannel, Value: "general"}}}.Validate())
+	assert.NoError(t, FlowData{Parameters: []FlowParameter{dropdown}}.Validate())
+	assert.Error(t, FlowData{Parameters: []FlowParameter{{Key: "choice", Type: FlowParameterTypeDropdown, Value: "Other", Options: []FlowParameterOption{
+		{Label: "First", Value: "first"},
+	}}}}.Validate())
 }

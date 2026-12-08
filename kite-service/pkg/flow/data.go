@@ -125,7 +125,18 @@ const (
 	FlowParameterTypeCategory FlowParameterType = "category"
 	// Yes or no, picked from a menu. The value is true or false.
 	FlowParameterTypeBoolean FlowParameterType = "boolean"
+	// A value picked from a list of options.
+	FlowParameterTypeDropdown FlowParameterType = "dropdown"
 )
+
+// MaxParameterOptions is how many options a dropdown parameter can have, as
+// many as a Discord select menu.
+const MaxParameterOptions = 25
+
+type FlowParameterOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
 
 // Picked is whether the value is picked from a server, as the ID of a channel,
 // category or role.
@@ -135,12 +146,14 @@ func (t FlowParameterType) Picked() bool {
 
 // FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
 type FlowParameter struct {
-	Key         string            `json:"key"`
-	Label       string            `json:"label,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Type        FlowParameterType `json:"type"`
-	Required    bool              `json:"required,omitempty"`
-	// Value is the ID of the channel, category or role for those types.
+	Key         string                `json:"key"`
+	Label       string                `json:"label,omitempty"`
+	Description string                `json:"description,omitempty"`
+	Type        FlowParameterType     `json:"type"`
+	Required    bool                  `json:"required,omitempty"`
+	Options     []FlowParameterOption `json:"options,omitempty"`
+	// Value is the selected option, boolean, or channel/category/role ID,
+	// depending on the type.
 	Value string `json:"value"`
 }
 
@@ -156,7 +169,36 @@ func (p FlowParameter) Validate() error {
 			FlowParameterTypeRole,
 			FlowParameterTypeCategory,
 			FlowParameterTypeBoolean,
+			FlowParameterTypeDropdown,
 		)),
+		validation.Field(&p.Options, validation.By(func(any) error {
+			if p.Type != FlowParameterTypeDropdown {
+				if len(p.Options) > 0 {
+					return errors.New("options are only allowed for a dropdown")
+				}
+				return nil
+			}
+			if len(p.Options) == 0 {
+				return errors.New("a dropdown must have at least one option")
+			}
+			if len(p.Options) > MaxParameterOptions {
+				return fmt.Errorf("a dropdown can have at most %d options", MaxParameterOptions)
+			}
+			seen := make(map[string]bool, len(p.Options))
+			for _, option := range p.Options {
+				if strings.TrimSpace(option.Label) == "" || strings.TrimSpace(option.Value) == "" {
+					return errors.New("dropdown option labels and values can't be blank")
+				}
+				if utf8.RuneCountInString(option.Label) > 100 || utf8.RuneCountInString(option.Value) > 100 {
+					return errors.New("dropdown option labels and values can't be longer than 100 characters")
+				}
+				if seen[option.Value] {
+					return errors.New("dropdown option values must be unique")
+				}
+				seen[option.Value] = true
+			}
+			return nil
+		})),
 		validation.Field(&p.Value, validation.Length(0, 4000), validation.By(func(any) error {
 			return p.CheckValue(p.Value)
 		})),
@@ -479,10 +521,13 @@ type FlowNodeData struct {
 	EventScheduleCron string `json:"event_schedule_cron,omitempty"`
 
 	// Event Filter
-	EventFilterTarget     EventFilterTarget `json:"event_filter_target,omitempty"`
-	EventFilterMode       ComparsionMode    `json:"event_filter_mode,omitempty"`
-	EventFilterValue      string            `json:"event_filter_value,omitempty"`
-	EventFilterIgnoreCase bool              `json:"event_filter_ignore_case,omitempty"`
+	EventFilterTarget EventFilterTarget `json:"event_filter_target,omitempty"`
+	EventFilterMode   ComparsionMode    `json:"event_filter_mode,omitempty"`
+	EventFilterValue  string            `json:"event_filter_value,omitempty"`
+	// More values to compare against. The event passes if it matches any of
+	// the values, or with not equal if it matches none of them.
+	EventFilterValues     []string `json:"event_filter_values,omitempty"`
+	EventFilterIgnoreCase bool     `json:"event_filter_ignore_case,omitempty"`
 
 	// Log
 	LogLevel   provider.LogLevel `json:"log_level,omitempty"`
@@ -1590,9 +1635,9 @@ type aiModelTier struct {
 	aiModelCost
 }
 
-// Credits for a plain completion versus one with web search. Search adds about
-// 250 credits to Chat for the search itself, which OpenAI bills at about
-// $0.015 a call on top of the tokens.
+// Credits for a plain completion versus one with web search. A search costs
+// $0.001 through OpenRouter, or $0.01 with OpenAI's own search, plus about
+// 3,000 tokens of results.
 type aiModelCost struct {
 	Chat   int
 	Search int
@@ -1649,7 +1694,7 @@ var aiModelTiers = map[string]aiModelTier{
 		aiModelCost:     aiModelCost{Chat: 20, Search: 300},
 	},
 	AIModelLarge: {
-		Model:           "gpt-6-sol",
+		Model:           "gpt-6.1-terra",
 		ReasoningEffort: "none",
 		MaxInputLength:  8000,
 		aiModelCost:     aiModelCost{Chat: 100, Search: 600},

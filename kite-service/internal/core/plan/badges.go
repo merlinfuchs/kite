@@ -30,21 +30,28 @@ var starMilestones = []int{50, 20, 5}
 // UserBadges returns the badges of the users by their ID. Users without a
 // badge aren't in it.
 func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, error) {
+	badges, _, err := m.UserBadgesWithStats(ctx, userIDs)
+	return badges, err
+}
+
+// UserBadgesWithStats is UserBadges with the stats of the users who have a
+// template in the marketplace, which their creator badges follow from.
+func (m *PlanManager) UserBadgesWithStats(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, []*model.CreatorStats, error) {
 	if len(userIDs) == 0 {
-		return map[string][]model.UserBadge{}, nil
+		return map[string][]model.UserBadge{}, nil, nil
 	}
 
 	grants, err := m.userStore.UserBadgeGrantsByUserIDs(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get user badge grants: %w", err)
+		return nil, nil, fmt.Errorf("failed to get user badge grants: %w", err)
 	}
 	subs, err := m.subscriptionStore.SubscriptionsByUserIDs(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get subscriptions: %w", err)
+		return nil, nil, fmt.Errorf("failed to get subscriptions: %w", err)
 	}
 	stats, err := m.bundleStore.CreatorStats(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get creator stats: %w", err)
+		return nil, nil, fmt.Errorf("failed to get creator stats: %w", err)
 	}
 
 	return userBadges(grants, subs, stats, func(sub *model.Subscription) string {
@@ -52,7 +59,7 @@ func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[str
 			return plan.Title
 		}
 		return ""
-	}), nil
+	}), stats, nil
 }
 
 // userBadges works out the badges of users from the badges admins gave them, their subscriptions and their templates in the

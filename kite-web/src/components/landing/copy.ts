@@ -8,9 +8,9 @@ export const openSourcePoint = {
 };
 
 export const aiBuilderPoint = {
-  title: "Let AI build it",
+  title: "AI that builds blocks you can change",
   description:
-    "Describe what a command should do and Flow AI, the AI assistant in the editor, adds and connects the blocks for you.",
+    "Describe what a command should do and Flow AI, the AI assistant in the editor, adds and connects the blocks. You see every step it built and can change any block yourself, on every plan.",
 };
 
 export const freeFaq: FAQProps = {

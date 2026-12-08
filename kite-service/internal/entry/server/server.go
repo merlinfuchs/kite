@@ -117,6 +117,16 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		})
 	}
 
+	// The OpenAI SDK works with OpenRouter's API, for web searches.
+	var openRouterClient *openai.Client
+	if cfg.OpenRouter.APIKey != "" {
+		client := openai.NewClient(
+			option.WithAPIKey(cfg.OpenRouter.APIKey),
+			option.WithBaseURL("https://openrouter.ai/api/v1/"),
+		)
+		openRouterClient = &client
+	}
+
 	cooldownProvider := provider.NewMemoryCooldownProvider()
 	go cooldownProvider.Run(ctx)
 
@@ -130,6 +140,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		DiscordBotToken:      cfg.Discord.BotToken,
 		DiscordGuildID:       cfg.Discord.GuildID,
 		DiscordCreatorRoleID: cfg.Discord.CreatorRoleID,
+		CreditAddon:          plan.CreditAddonFromConfig(cfg.Billing.CreditAddon),
 	})
 
 	httpClient := engineHTTPClient(cfg)
@@ -166,6 +177,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			HttpClient:           httpClient,
 			OpenaiClient:         &openaiClient,
 			OpenRouterAPIKey:     cfg.OpenRouter.APIKey,
+			OpenRouterClient:     openRouterClient,
 			TokenCrypt:           tokenCrypt,
 			CooldownProvider:     cooldownProvider,
 			Voice:                engine.NewVoiceManager(assetStore),
@@ -228,7 +240,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		return fmt.Errorf("failed to create paddle client: %w", err)
 	}
 
-	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, pg, assetStore, pg, pg, pg, planManager, creditNotifier)
+	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, pg, assetStore, pg, pg, pg, pg, planManager, creditNotifier)
 
 	if cfg.IsPrimaryCluster() {
 		planManager.Run(ctx)
@@ -269,6 +281,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			Paddle:                    cfg.Billing.Paddle,
 			PaddleClient:              paddleClient,
 			CheckoutProvider:          cfg.Billing.CheckoutProvider,
+			MoveLinks:                 billing.NewMoveLinkSigner(cfg.Encryption.TokenEncryptionKey),
 			Plans:                     cfg.Billing.Plans,
 			Sale:                      cfg.Billing.Sale,
 		},

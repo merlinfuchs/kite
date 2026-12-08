@@ -146,6 +146,7 @@ func (c *Client) UpsertPaddleSubscription(ctx context.Context, sub model.Subscri
 		PaddleCustomerID:     pgtype.Text{String: sub.PaddleCustomerID.String, Valid: sub.PaddleCustomerID.Valid},
 		PaddleProductID:      pgtype.Text{String: sub.PaddleProductID.String, Valid: sub.PaddleProductID.Valid},
 		PaddlePriceID:        pgtype.Text{String: sub.PaddlePriceID.String, Valid: sub.PaddlePriceID.Valid},
+		CreditAddonQuantity:  int32(sub.CreditAddonQuantity),
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -183,5 +184,6 @@ func rowToSubscription(row pgmodel.Subscription) *model.Subscription {
 		PaddleCustomerID:           null.NewString(row.PaddleCustomerID.String, row.PaddleCustomerID.Valid),
 		PaddleProductID:            null.NewString(row.PaddleProductID.String, row.PaddleProductID.Valid),
 		PaddlePriceID:              null.NewString(row.PaddlePriceID.String, row.PaddlePriceID.Valid),
+		CreditAddonQuantity:        int(row.CreditAddonQuantity),
 	}
 }

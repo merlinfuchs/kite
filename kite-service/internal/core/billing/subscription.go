@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/NdoleStudio/lemonsqueezy-go"
@@ -29,6 +30,8 @@ type SubscriptionManager struct {
 	client *lemonsqueezy.Client
 	// paddle is nil without a Paddle API key.
 	paddle *paddle.SDK
+
+	moveMu sync.Mutex
 }
 
 // NewLemonSqueezyClient builds the client the subscription manager and the API
@@ -106,6 +109,7 @@ func (m *SubscriptionManager) Sync(ctx context.Context, sub model.Subscription, 
 		CreatedAt:      time.Now().UTC(),
 		UpdatedAt:      time.Now().UTC(),
 		EndsAt:         entitlementEndsAt(subscription.RenewsAt, subscription.EndsAt),
+		ExtraCredits:   m.extraCredits(subscription),
 	}
 
 	if appID != "" {

@@ -5,19 +5,25 @@ import {
   Paddle,
 } from "@paddle/paddle-js";
 import {
+  useAppSubscriptionCreditAddonPreviewMutation,
+  useAppSubscriptionCreditAddonUpdateMutation,
   useAppSubscriptionManageMutation,
+  useAppSubscriptionMoveMutation,
   useAppSubscriptionPlanUpdateMutation,
+  useAppSubscriptionResumeMutation,
   useCheckoutCreateMutation,
+  useSubscriptionMoveLinkMutation,
 } from "../api/mutations";
 import { useAppId } from "./params";
 import { toast } from "sonner";
-import { track } from "../analytics";
+import { AnalyticsEvent, track } from "../analytics";
 import {
   BillingCheckoutResponse,
   BillingPlan,
   Subscription,
 } from "../types/wire.gen";
 import { BillingInterval } from "../billing";
+import { formatDate } from "../utils";
 
 // useCheckout opens the checkout of the plan, of Lemon Squeezy or Paddle,
 // whichever the service sells new subscriptions through.
@@ -72,9 +78,11 @@ function openLemonSqueezyCheckout(
 }
 
 let paddle: Promise<Paddle | undefined> | undefined;
-// The properties of the open checkout, for the events of Paddle.js, which
+// The open checkout, for the events of Paddle.js, which
 // are set up once for all checkouts.
-let paddleCheckoutProperties: Record<string, string> | undefined;
+let paddleCheckout:
+  | { completedEvent: AnalyticsEvent; properties: Record<string, string> }
+  | undefined;
 
 // loadPaddle loads Paddle.js the first time a checkout opens, so pages without
 // one don't load it.
@@ -85,9 +93,9 @@ function loadPaddle(token: string, sandbox: boolean) {
     eventCallback(event) {
       if (
         event.name === CheckoutEventNames.CHECKOUT_COMPLETED &&
-        paddleCheckoutProperties
+        paddleCheckout
       ) {
-        track("checkout_completed", paddleCheckoutProperties);
+        track(paddleCheckout.completedEvent, paddleCheckout.properties);
       }
     },
   }).catch((err) => {
@@ -100,7 +108,8 @@ function loadPaddle(token: string, sandbox: boolean) {
 
 async function openPaddleCheckout(
   checkout: BillingCheckoutResponse,
-  properties: Record<string, string>
+  properties: Record<string, string>,
+  completedEvent: AnalyticsEvent = "checkout_completed"
 ) {
   try {
     const instance = await loadPaddle(
@@ -109,7 +118,7 @@ async function openPaddleCheckout(
     );
     if (!instance) throw new Error("Paddle.js isn't available");
 
-    paddleCheckoutProperties = properties;
+    paddleCheckout = { completedEvent, properties };
     instance.Checkout.open({
       transactionId: checkout.paddle_transaction_id!,
       customer: checkout.customer_email
@@ -122,6 +131,67 @@ async function openPaddleCheckout(
       "The checkout couldn't open. Check that nothing blocks paddle.com and try again."
     );
   }
+}
+
+function startMoveCheckout(
+  checkout: BillingCheckoutResponse,
+  properties: Record<string, string>
+) {
+  track("subscription_move_started", properties);
+  openPaddleCheckout(checkout, properties, "subscription_moved");
+}
+
+// useSubscriptionMove opens the checkout that moves a Lemon Squeezy
+// subscription to Paddle. It costs nothing, and the service keeps the plan and
+// the date of the next payment once it's done.
+export function useSubscriptionMove(subscription: Subscription) {
+  const appId = useAppId();
+  const moveMutation = useAppSubscriptionMoveMutation(appId, subscription.id);
+
+  const move = useCallback(() => {
+    moveMutation.mutate(undefined, {
+      onSuccess(res) {
+        if (!res.success) {
+          toast.error(
+            `Failed to move subscription: ${res.error.message} ${res.error.code}`
+          );
+          return;
+        }
+
+        startMoveCheckout(res.data, {
+          plan: subscription.plan_id,
+          interval: subscription.interval,
+        });
+      },
+    });
+  }, [moveMutation, subscription.plan_id, subscription.interval]);
+
+  return { move, isPending: moveMutation.isPending };
+}
+
+// useSubscriptionMoveLink opens the same checkout as useSubscriptionMove from
+// the token of a link sent to the owner, without logging in. It returns the
+// error of a link that doesn't work anymore, to show on the page.
+export function useSubscriptionMoveLink(token: string) {
+  const moveMutation = useSubscriptionMoveLinkMutation();
+  const res = moveMutation.data;
+
+  const move = useCallback(() => {
+    moveMutation.mutate(
+      { token },
+      {
+        onSuccess(res) {
+          if (res.success) startMoveCheckout(res.data, { source: "link" });
+        },
+      }
+    );
+  }, [moveMutation, token]);
+
+  return {
+    move,
+    isPending: moveMutation.isPending,
+    error: res && !res.success ? res.error : undefined,
+  };
 }
 
 // useSubscriptionPlanSwitch moves an existing subscription onto another plan.
@@ -158,6 +228,56 @@ export function useSubscriptionPlanSwitch(subscriptionId: string | undefined) {
   );
 }
 
+// useSubscriptionCreditAddon changes the extra credits of a subscription, and
+// previews what a change costs right away.
+export function useSubscriptionCreditAddon(subscriptionId: string) {
+  const appId = useAppId();
+  const updateMutation = useAppSubscriptionCreditAddonUpdateMutation(
+    appId,
+    subscriptionId
+  );
+  const previewMutation = useAppSubscriptionCreditAddonPreviewMutation(
+    appId,
+    subscriptionId
+  );
+
+  const update = useCallback(
+    (quantity: number, onDone?: () => void) => {
+      updateMutation.mutate(
+        { quantity },
+        {
+          onSuccess(res) {
+            if (res.success) {
+              track("credit_addon_changed", { quantity });
+              toast.success("Your extra credits have been updated.");
+              onDone?.();
+            } else {
+              toast.error(
+                `Failed to change extra credits: ${res.error.message} ${res.error.code}`
+              );
+            }
+          },
+        }
+      );
+    },
+    [updateMutation]
+  );
+
+  const { mutate: previewMutate } = previewMutation;
+  const preview = useCallback(
+    (quantity: number) => previewMutate({ quantity }),
+    [previewMutate]
+  );
+
+  return {
+    update,
+    updating: updateMutation.isPending,
+    preview,
+    previewing: previewMutation.isPending,
+    previewResult: previewMutation.data,
+  };
+}
+
 export function useSubscriptionCustomerPortal(subscriptionId: string) {
   const manageMutation = useAppSubscriptionManageMutation(subscriptionId);
 
@@ -174,6 +294,37 @@ export function useSubscriptionCustomerPortal(subscriptionId: string) {
       },
     });
   }, [manageMutation]);
+}
+
+export function useSubscriptionResume(subscription: Subscription) {
+  const appId = useAppId();
+  const resumeMutation = useAppSubscriptionResumeMutation(
+    appId,
+    subscription.id
+  );
+
+  const resume = useCallback(() => {
+    resumeMutation.mutate(undefined, {
+      onSuccess(res) {
+        if (!res.success) {
+          toast.error(
+            `Failed to resume plan: ${res.error.message} ${res.error.code}`
+          );
+          return;
+        }
+
+        toast.success(
+          res.data.renews_at
+            ? `Your plan renews again on ${formatDate(
+                new Date(res.data.renews_at)
+              )}.`
+            : "Your plan renews again."
+        );
+      },
+    });
+  }, [resumeMutation]);
+
+  return { resume, isPending: resumeMutation.isPending };
 }
 
 export function useSubscriptionUpdatePaymentMethod(subscription: Subscription) {

@@ -165,7 +165,7 @@ func (m *SubscriptionManager) fetch(ctx context.Context, sub *model.Subscription
 		if err != nil {
 			return model.Subscription{}, err
 		}
-		return SubscriptionFromPaddle(res, sub.UserID)
+		return m.subscriptionFromPaddle(res, sub.UserID)
 	}
 	return model.Subscription{}, fmt.Errorf("unknown subscription source %q", sub.Source)
 }

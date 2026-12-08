@@ -12,6 +12,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/flowtest"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler/oauth"
 	"github.com/kitecloud/kite/kite-service/internal/config"
+	corebilling "github.com/kitecloud/kite/kite-service/internal/core/billing"
 	"github.com/kitecloud/kite/kite-service/internal/core/command"
 	"github.com/kitecloud/kite/kite-service/internal/core/flowai"
 	"github.com/kitecloud/kite/kite-service/internal/core/notify"
@@ -57,8 +58,10 @@ type BillingConfig struct {
 	// PaddleClient is nil without a Paddle API key.
 	PaddleClient     *paddle.SDK
 	CheckoutProvider string
-	Plans            []config.BillingPlanConfig
-	Sale             config.BillingSaleConfig
+	// MoveLinks signs the links that move subscriptions to Paddle.
+	MoveLinks *corebilling.MoveLinkSigner
+	Plans     []config.BillingPlanConfig
+	Sale      config.BillingSaleConfig
 }
 
 type APIServer struct {
