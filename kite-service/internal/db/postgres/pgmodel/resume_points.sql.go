@@ -324,7 +324,7 @@ WHERE app_id = $1
     AND (wait_user_id = $5::TEXT OR (wait_user_id IS NULL AND NOT $6::BOOLEAN))
     AND (wait_message_id IS NULL OR wait_message_id = $7::TEXT)
     AND (wait_after_id IS NULL OR wait_after_id::BIGINT < CAST($7::TEXT AS BIGINT))
-    AND (wait_type = 'message' OR created_at <= $8::TIMESTAMP)
+    AND (wait_type = 'message_create' OR created_at <= $8::TIMESTAMP)
 ORDER BY created_at
 LIMIT $9
 `

@@ -18,11 +18,13 @@ func init() {
 }
 
 // WaitType is what a Wait for message or Wait for reaction block waits for.
+// The values are the names of the gateway events, like the types of event
+// listeners, also for messages and reactions in DMs.
 type WaitType string
 
 const (
-	WaitTypeMessage  WaitType = "message"
-	WaitTypeReaction WaitType = "reaction"
+	WaitTypeMessage  WaitType = "message_create"
+	WaitTypeReaction WaitType = "message_reaction_add"
 )
 
 const (

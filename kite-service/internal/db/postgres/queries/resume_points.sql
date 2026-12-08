@@ -87,6 +87,6 @@ WHERE app_id = @app_id
     AND (wait_user_id = @user_id::TEXT OR (wait_user_id IS NULL AND NOT @is_bot::BOOLEAN))
     AND (wait_message_id IS NULL OR wait_message_id = @message_id::TEXT)
     AND (wait_after_id IS NULL OR wait_after_id::BIGINT < CAST(@message_id::TEXT AS BIGINT))
-    AND (wait_type = 'message' OR created_at <= @received_at::TIMESTAMP)
+    AND (wait_type = 'message_create' OR created_at <= @received_at::TIMESTAMP)
 ORDER BY created_at
 LIMIT @max_results;

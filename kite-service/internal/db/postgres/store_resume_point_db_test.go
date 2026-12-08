@@ -33,17 +33,17 @@ VALUES ('wait_app', 'Wait', 'wait_user', 'wait_user', 't', 'wait_app', now(), no
 		created time.Time
 		until   time.Time
 	}{
-		{id: "anyone", typ: "message", after: "100", created: now.Add(-3 * time.Second), until: now.Add(time.Hour)},
-		{id: "user", typ: "message", user: "5", after: "100", created: now.Add(-2 * time.Second), until: now.Add(time.Hour)},
-		{id: "other_user", typ: "message", user: "6", after: "100", created: now.Add(-time.Second), until: now.Add(time.Hour)},
+		{id: "anyone", typ: "message_create", after: "100", created: now.Add(-3 * time.Second), until: now.Add(time.Hour)},
+		{id: "user", typ: "message_create", user: "5", after: "100", created: now.Add(-2 * time.Second), until: now.Add(time.Hour)},
+		{id: "other_user", typ: "message_create", user: "6", after: "100", created: now.Add(-time.Second), until: now.Add(time.Hour)},
 		// Asked after the message was created.
-		{id: "later_question", typ: "message", user: "5", after: "300", created: now, until: now.Add(time.Hour)},
-		{id: "timed_out", typ: "message", created: now.Add(-time.Hour), until: now.Add(-time.Second)},
-		{id: "reaction", typ: "reaction", user: "5", created: now.Add(-time.Second), until: now.Add(time.Hour)},
-		{id: "reaction_on_message", typ: "reaction", message: "20", created: now.Add(-time.Second), until: now.Add(time.Hour)},
-		{id: "reaction_on_other", typ: "reaction", message: "21", created: now.Add(-time.Second), until: now.Add(time.Hour)},
+		{id: "later_question", typ: "message_create", user: "5", after: "300", created: now, until: now.Add(time.Hour)},
+		{id: "timed_out", typ: "message_create", created: now.Add(-time.Hour), until: now.Add(-time.Second)},
+		{id: "reaction", typ: "message_reaction_add", user: "5", created: now.Add(-time.Second), until: now.Add(time.Hour)},
+		{id: "reaction_on_message", typ: "message_reaction_add", message: "20", created: now.Add(-time.Second), until: now.Add(time.Hour)},
+		{id: "reaction_on_other", typ: "message_reaction_add", message: "21", created: now.Add(-time.Second), until: now.Add(time.Hour)},
 		// Started after the reaction came in.
-		{id: "reaction_later", typ: "reaction", created: now.Add(time.Second), until: now.Add(time.Hour)},
+		{id: "reaction_later", typ: "message_reaction_add", created: now.Add(time.Second), until: now.Add(time.Hour)},
 	}
 	for _, w := range waits {
 		require.NoError(t, c.CreateResumePoint(ctx, &model.ResumePoint{
@@ -74,11 +74,11 @@ VALUES ('wait_app', 'Wait', 'wait_user', 'wait_user', 't', 'wait_app', now(), no
 		return ids
 	}
 
-	assert.Equal(t, []string{"wait_anyone", "wait_user"}, ids(store.WaitReply{Type: "message", UserID: "5", MessageID: "200"}))
-	assert.Equal(t, []string{"wait_anyone"}, ids(store.WaitReply{Type: "message", UserID: "7", MessageID: "200"}))
-	assert.Empty(t, ids(store.WaitReply{Type: "message", UserID: "7", MessageID: "200", IsBot: true}))
-	assert.Empty(t, ids(store.WaitReply{Type: "message", UserID: "5", MessageID: "50"}))
-	assert.Equal(t, []string{"wait_reaction", "wait_reaction_on_message"}, ids(store.WaitReply{Type: "reaction", UserID: "5", MessageID: "20"}))
+	assert.Equal(t, []string{"wait_anyone", "wait_user"}, ids(store.WaitReply{Type: "message_create", UserID: "5", MessageID: "200"}))
+	assert.Equal(t, []string{"wait_anyone"}, ids(store.WaitReply{Type: "message_create", UserID: "7", MessageID: "200"}))
+	assert.Empty(t, ids(store.WaitReply{Type: "message_create", UserID: "7", MessageID: "200", IsBot: true}))
+	assert.Empty(t, ids(store.WaitReply{Type: "message_create", UserID: "5", MessageID: "50"}))
+	assert.Equal(t, []string{"wait_reaction", "wait_reaction_on_message"}, ids(store.WaitReply{Type: "message_reaction_add", UserID: "5", MessageID: "20"}))
 
 	channels, err := c.WaitChannels(ctx, now)
 	require.NoError(t, err)

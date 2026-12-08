@@ -119,7 +119,7 @@ func startWaitingFlow(t *testing.T) (*Engine, *scheduler, *fakeWaitStore, *fakeL
 	}
 
 	rp := waits.timers[0]
-	if rp.Type != model.ResumePointTypeWait || rp.WaitChannelID.String != "10" || rp.WaitUserID.Valid || rp.WaitType.String != "message" {
+	if rp.Type != model.ResumePointTypeWait || rp.WaitChannelID.String != "10" || rp.WaitUserID.Valid || rp.WaitType.String != string(flow.WaitTypeMessage) {
 		t.Fatalf("unexpected wait: %+v", rp)
 	}
 	return e, s, waits, logs
