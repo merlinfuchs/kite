@@ -5878,7 +5878,7 @@ function WaitReplyInput({ type, data, updateData, errors }: InputProps) {
       <BaseInput
         field="wait_timeout_seconds"
         title="Timeout"
-        description="Seconds to wait before Timed out runs, up to 7 days. Responses to the command only work for 15 minutes, use Create channel message after that."
+        description="Seconds to wait before Timed out runs, up to 7 days. Responses to the command only work for 15 minutes, so use a Create channel message block after that."
         value={data.wait_timeout_seconds || ""}
         updateValue={(v) =>
           updateData({ wait_timeout_seconds: v || undefined })

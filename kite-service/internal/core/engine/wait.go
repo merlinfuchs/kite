@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -20,9 +21,17 @@ const (
 	// waiting flows again, for waits created by another process, like a
 	// webhook listener that runs in the API.
 	waitRecheckInterval = 15 * time.Second
+	// waitRecheckIntervalIdle is that for apps whose commands and event
+	// listeners have no wait blocks. Their waits are in flows of buttons,
+	// which run in this process and tell the tracker, or were stored before
+	// the process started, which the first lookup finds.
+	waitRecheckIntervalIdle = 10 * time.Minute
 	// maxWaitsPerEvent bounds how many waiting flows one message or reaction
-	// continues.
+	// is matched against.
 	maxWaitsPerEvent = 25
+	// maxQueuedReplies bounds the messages and reactions of an app that wait
+	// to be matched against its waiting flows.
+	maxQueuedReplies = 1000
 )
 
 // WaitTracker knows until when each app may have flows that wait for a
@@ -66,10 +75,10 @@ func (t *WaitTracker) Add(appID string, until time.Time) {
 }
 
 // Active reports whether the app may have flows that wait at now. It looks
-// the app up again after waitRecheckInterval, also while it has waiting
-// flows, so a wait that was answered early doesn't keep the app looking up
-// every message until its timeout.
-func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time) bool {
+// the app up again after recheck, also while it has waiting flows, so a wait
+// that was answered early doesn't keep the app looking up every message until
+// its timeout.
+func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time, recheck time.Duration) bool {
 	if t == nil || t.store == nil {
 		return false
 	}
@@ -78,7 +87,7 @@ func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time) b
 	tracked, ok := t.apps[appID]
 	t.mu.Unlock()
 
-	if ok && now.Sub(tracked.checkedAt) < waitRecheckInterval {
+	if ok && now.Sub(tracked.checkedAt) < recheck {
 		return now.Before(tracked.until)
 	}
 
@@ -191,19 +200,105 @@ func (r waitReply) matches(resumePoint *model.ResumePoint) bool {
 	return true
 }
 
-// resumeWaitingFlows continues the flows of the app that wait for the message
-// or reaction of the event.
-func (a *App) resumeWaitingFlows(session *state.State, event gateway.Event, botID discord.UserID, receivedAt time.Time) {
+// updateHasWaitBlocks sets hasWaitBlocks from the commands and event
+// listeners. Callers must hold the write lock.
+func (a *App) updateHasWaitBlocks() {
+	waits := func(data flow.FlowData) bool {
+		for _, node := range data.Nodes {
+			if node.Type == flow.FlowNodeTypeSuspendWaitMessage || node.Type == flow.FlowNodeTypeSuspendWaitReaction {
+				return true
+			}
+		}
+		return false
+	}
+
+	has := false
+	for _, cmd := range a.commands {
+		has = has || waits(cmd.cmd.FlowSource)
+	}
+	for _, listener := range a.listeners {
+		has = has || waits(listener.listener.FlowSource)
+	}
+	a.hasWaitBlocks.Store(has)
+}
+
+// waitReplyQueue holds the messages and reactions of an app until they're
+// matched against its waiting flows. They're matched one at a time, in the
+// order they came in, so the first answer is the one a flow continues with.
+type waitReplyQueue struct {
+	mu      sync.Mutex
+	pending []queuedWaitReply
+	running bool
+}
+
+type queuedWaitReply struct {
+	session *state.State
+	reply   waitReply
+}
+
+// queueWaitReply queues the message or reaction of the event for the flows
+// that wait for one.
+func (a *App) queueWaitReply(session *state.State, event gateway.Event, botID discord.UserID, receivedAt time.Time) {
+	if a.env.Waits == nil {
+		return
+	}
 	reply, ok := waitReplyOf(event, botID, receivedAt)
 	if !ok {
 		return
 	}
 
+	q := &a.waitReplies
+	q.mu.Lock()
+	if len(q.pending) >= maxQueuedReplies {
+		q.mu.Unlock()
+		slog.Warn("Dropping message or reaction for waiting flows, too many are queued", slog.String("app_id", a.id))
+		return
+	}
+	q.pending = append(q.pending, queuedWaitReply{session: session, reply: reply})
+	if q.running {
+		q.mu.Unlock()
+		return
+	}
+	q.running = true
+	q.mu.Unlock()
+
+	go a.matchWaitReplies()
+}
+
+// matchWaitReplies matches the queued messages and reactions until there are
+// none left.
+func (a *App) matchWaitReplies() {
+	q := &a.waitReplies
+	for {
+		q.mu.Lock()
+		if len(q.pending) == 0 {
+			q.running = false
+			q.mu.Unlock()
+			return
+		}
+		next := q.pending[0]
+		q.pending[0] = queuedWaitReply{}
+		q.pending = q.pending[1:]
+		q.mu.Unlock()
+
+		a.resumeWaitingFlows(next.session, next.reply)
+	}
+}
+
+// resumeWaitingFlows continues the flows of the app that wait for the message
+// or reaction. Each command, event listener or message continues at most once
+// per reply, the run that waited longest, so a user who runs a command twice
+// answers one run at a time.
+func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
+	recheck := waitRecheckInterval
+	if !a.hasWaitBlocks.Load() {
+		recheck = waitRecheckIntervalIdle
+	}
 	now := time.Now().UTC()
-	if !a.env.Waits.Active(ctx, a.id, now) {
+	if !a.env.Waits.Active(ctx, a.id, now, recheck) {
 		return
 	}
 
@@ -223,9 +318,29 @@ func (a *App) resumeWaitingFlows(session *state.State, event gateway.Event, botI
 		return
 	}
 
+	continued := make(map[string]bool, len(resumePoints))
 	for _, resumePoint := range resumePoints {
-		if reply.matches(resumePoint) {
-			go a.resumeFlowWithReply(resumePoint, session, reply.result)
+		owner := waitOwner(resumePoint)
+		if continued[owner] || !reply.matches(resumePoint) {
+			continue
 		}
+		// Claimed here, in order, and run in the background.
+		if run, ok := a.claimTimer(resumePoint, session, &reply.result); ok {
+			continued[owner] = true
+			go run()
+		}
+	}
+}
+
+// waitOwner is the command, event listener or flow of a message the waiting
+// flow belongs to.
+func waitOwner(resumePoint *model.ResumePoint) string {
+	switch {
+	case resumePoint.CommandID.Valid:
+		return "command:" + resumePoint.CommandID.String
+	case resumePoint.EventListenerID.Valid:
+		return "event_listener:" + resumePoint.EventListenerID.String
+	default:
+		return fmt.Sprintf("message:%d:%s", resumePoint.MessageInstanceID.Int64, resumePoint.FlowSourceID.String)
 	}
 }

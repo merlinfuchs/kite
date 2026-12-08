@@ -186,19 +186,19 @@ func TestWaitTrackerSkipsAppsWithoutWaits(t *testing.T) {
 	tracker := NewWaitTracker(waits)
 	now := time.Now().UTC()
 
-	if tracker.Active(context.Background(), "app", now) {
+	if tracker.Active(context.Background(), "app", now, waitRecheckInterval) {
 		t.Fatal("app without waits is active")
 	}
-	tracker.Active(context.Background(), "app", now.Add(time.Second))
+	tracker.Active(context.Background(), "app", now.Add(time.Second), waitRecheckInterval)
 	if waits.lookups != 1 {
 		t.Fatalf("looked up %d times, want once until the recheck", waits.lookups)
 	}
 
 	tracker.Add("app", now.Add(time.Minute))
-	if !tracker.Active(context.Background(), "app", now.Add(2*time.Second)) {
+	if !tracker.Active(context.Background(), "app", now.Add(2*time.Second), waitRecheckInterval) {
 		t.Fatal("app with a new wait isn't active")
 	}
-	if tracker.Active(context.Background(), "app", now.Add(2*time.Minute)) {
+	if tracker.Active(context.Background(), "app", now.Add(2*time.Minute), waitRecheckInterval) {
 		t.Fatal("app is active after its wait is over")
 	}
 }
@@ -225,8 +225,8 @@ func TestWaitTrackerKeepsWaitsAddedDuringTheFirstLookup(t *testing.T) {
 	now := time.Now().UTC()
 
 	waits.during = func() { tracker.Add("app", now.Add(time.Minute)) }
-	tracker.Active(context.Background(), "app", now)
-	if !tracker.Active(context.Background(), "app", now.Add(time.Second)) {
+	tracker.Active(context.Background(), "app", now, waitRecheckInterval)
+	if !tracker.Active(context.Background(), "app", now.Add(time.Second), waitRecheckInterval) {
 		t.Fatal("app with a wait added during the lookup isn't active")
 	}
 }
@@ -238,13 +238,13 @@ func TestWaitTrackerForgetsAnsweredWaits(t *testing.T) {
 
 	waits.timers = append(waits.timers, &model.ResumePoint{ID: "wait", WaitUntil: null.TimeFrom(now.Add(time.Hour))})
 	tracker.Add("app", now.Add(time.Hour))
-	if !tracker.Active(context.Background(), "app", now) {
+	if !tracker.Active(context.Background(), "app", now, waitRecheckInterval) {
 		t.Fatal("app with a wait isn't active")
 	}
 
 	// Answered, so its row is gone long before its timeout.
 	waits.timers = nil
-	if tracker.Active(context.Background(), "app", now.Add(waitRecheckInterval)) {
+	if tracker.Active(context.Background(), "app", now.Add(waitRecheckInterval), waitRecheckInterval) {
 		t.Fatal("app is still active after its wait was answered")
 	}
 }
@@ -298,5 +298,88 @@ func TestWaitReplyMatches(t *testing.T) {
 
 	if _, ok := waitReplyOf(&gateway.MessageReactionAddEvent{UserID: 1, ChannelID: 10}, 1, received); ok {
 		t.Error("the bot's own reaction is a reply")
+	}
+}
+
+// waitForPending waits until the store has n waiting flows.
+func waitForPending(t *testing.T, waits *fakeWaitStore, n int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for waits.pending() != n {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d flows wait, want %d", waits.pending(), n)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func nextLog(t *testing.T, logs *fakeLogStore) string {
+	t.Helper()
+	select {
+	case entry := <-logs.entries:
+		return entry.Message
+	case <-time.After(5 * time.Second):
+		t.Fatal("flow didn't log")
+		return ""
+	}
+}
+
+// The first of two quick messages is the answer, also when both come in
+// before either is matched.
+func TestWaitingFlowContinuesWithFirstMessage(t *testing.T) {
+	e, _, waits, logs := startWaitingFlow(t)
+	app := e.appForID("app")
+	session, _ := fakeSessions{}.AppSession(context.Background(), "app")
+
+	first := messageEvent(10, discord.User{ID: 5}, "first")
+	second := messageEvent(10, discord.User{ID: 5}, "second")
+	second.ID = 2
+	app.HandleEvent("app", session, first)
+	app.HandleEvent("app", session, second)
+
+	if msg := nextLog(t, logs); msg != "got first" {
+		t.Fatalf("log message = %q", msg)
+	}
+	waitForPending(t, waits, 0)
+	select {
+	case entry := <-logs.entries:
+		t.Fatalf("flow continued twice, also with %q", entry.Message)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+// A listener that waits twice at once continues once per message, the run
+// that waited longest first.
+func TestWaitingFlowContinuesOncePerMessage(t *testing.T) {
+	e, s, waits, logs := startWaitingFlow(t)
+	s.tick(context.Background(), at(12, 2, 0))
+	waitForPending(t, waits, 2)
+
+	app := e.appForID("app")
+	session, _ := fakeSessions{}.AppSession(context.Background(), "app")
+	app.HandleEvent("app", session, messageEvent(10, discord.User{ID: 5}, "hello"))
+
+	if msg := nextLog(t, logs); msg != "got hello" {
+		t.Fatalf("log message = %q", msg)
+	}
+	waitForPending(t, waits, 1)
+	time.Sleep(100 * time.Millisecond)
+	if waits.pending() != 1 {
+		t.Fatal("one message continued both runs")
+	}
+
+	again := messageEvent(10, discord.User{ID: 5}, "again")
+	again.ID = 2
+	app.HandleEvent("app", session, again)
+	if msg := nextLog(t, logs); msg != "got again" {
+		t.Fatalf("log message = %q", msg)
+	}
+	waitForPending(t, waits, 0)
+}
+
+func TestAppHasWaitBlocks(t *testing.T) {
+	e, _, _, _ := startWaitingFlow(t)
+	if !e.appForID("app").hasWaitBlocks.Load() {
+		t.Fatal("app with a wait listener has no wait blocks")
 	}
 }

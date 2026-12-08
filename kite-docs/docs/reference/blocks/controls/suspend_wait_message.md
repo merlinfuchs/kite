@@ -9,7 +9,7 @@ import NodeInfoExplorer from "../../../../src/components/NodeInfoExplorer";
 
 <EmbedFlowNode type="suspend_wait_message" />
 
-The `Wait for message` block pauses the flow until a user sends a message, then continues with it. Use it for anything that asks a question and waits for the answer, like a quiz, a staff application in DMs or a setup wizard.
+The `Wait for message` block pauses the flow until a user sends a message, then continues with it. Use it for anything that asks a question and waits for the answer, like a quiz, a staff application in DMs, or a setup wizard.
 
 The block has two outputs:
 
@@ -26,7 +26,7 @@ The block has two outputs:
 | Channel  | The channel to wait in. Leave it empty for the channel the flow runs in.                                                                                                       |
 | Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days.                                                                                                              |
 
-Messages of the bot itself, bots, webhooks and system messages, like a member joining, never count. To ask in DMs, send the question with a `Send direct message` block first and set **Wait in** to `The user's DMs`.
+Messages of the bot itself, bots, webhooks, and system messages, like a member joining, never count. To ask in DMs, send the question with a `Send direct message` block first and set **Wait in** to `The user's DMs`.
 
 ## Examples
 
@@ -40,6 +40,7 @@ To ask the whole channel, set **Wait for** to `Anyone`. The first message after 
 - Discord only accepts responses to a command or button for 15 minutes. If the user may take longer, use `Create channel message` instead of response blocks after the wait. Kite acknowledges the interaction before waiting, so Discord doesn't show it as failed.
 - Reading what a message says needs the Message Content Intent of your bot in servers. Without it, the text is empty unless the message mentions the bot. Messages in DMs always have their text.
 - The block can't be used inside a [loop](./control_loop.md).
+- When a command or event listener waits more than once at the same time, like when the same user uses a command twice, a message continues only one of them. The one that's waited longest goes first.
 - An Error Handler around the block still catches errors of the blocks after it.
 - If you delete the block while a flow is waiting in it, the flow won't continue. Flows that are waiting count towards the 1000 waiting flows an app can have, together with [Wait](./control_sleep.md) blocks.
 - Test runs can't wait, so they take **Timed out**. Mock the block with a message to test **Replied**.
