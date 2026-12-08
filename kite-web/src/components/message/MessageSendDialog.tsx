@@ -18,7 +18,7 @@ import {
   useMessageInstances,
 } from "@/lib/hooks/api";
 import GuildSelect from "../common/GuildSelect";
-import ChannelSelect from "../common/ChannelSelect";
+import ChannelSelect, { forumChannelTypes } from "../common/ChannelSelect";
 import MessageSendInstanceEntry from "./MessageSendInstanceEntry";
 import { useMessageInstanceCreateMutation } from "@/lib/api/mutations";
 import { useAppId, useMessageId } from "@/lib/hooks/params";
@@ -37,7 +37,6 @@ import { track } from "@/lib/analytics";
 const maxFlowInstances = 100;
 
 // Forum and media channels only contain posts, so sending creates a new post.
-const forumChannelTypes = [15, 16];
 // Discord limits for forum posts.
 const maxPostTitleLength = 100;
 const maxPostTags = 5;

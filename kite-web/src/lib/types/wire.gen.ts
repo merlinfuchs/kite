@@ -1408,7 +1408,7 @@ export interface FlowAIField {
   label: string;
   description: string;
   /**
-   * Type is "text", "number", "channel", "category", "role" or "choice".
+   * Type is "text", "number", "channel", "category", "forum", "role" or "choice".
    */
   type: string;
   options: string[];

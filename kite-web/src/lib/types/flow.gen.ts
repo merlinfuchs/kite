@@ -24,6 +24,10 @@ export const FlowParameterTypeRole: FlowParameterType = "role";
  */
 export const FlowParameterTypeCategory: FlowParameterType = "category";
 /**
+ * A forum or media channel, like the one Create forum post posts in.
+ */
+export const FlowParameterTypeForum: FlowParameterType = "forum";
+/**
  * Yes or no, picked from a menu. The value is true or false.
  */
 export const FlowParameterTypeBoolean: FlowParameterType = "boolean";
@@ -107,6 +111,8 @@ export const FlowNodeTypeActionGuildGet: FlowNodeType = "action_guild_get";
 export const FlowNodeTypeActionMessageGet: FlowNodeType = "action_message_get";
 export const FlowNodeTypeActionRobloxUserGet: FlowNodeType = "action_roblox_user_get";
 export const FlowNodeTypeActionBloxlinkUserGet: FlowNodeType = "action_bloxlink_user_get";
+export const FlowNodeTypeActionBloxlinkMemberList: FlowNodeType = "action_bloxlink_member_list";
+export const FlowNodeTypeActionBloxlinkUserUpdate: FlowNodeType = "action_bloxlink_user_update";
 export const FlowNodeTypeActionHTTPRequest: FlowNodeType = "action_http_request";
 export const FlowNodeTypeActionDiscordAPIRequest: FlowNodeType = "action_discord_api_request";
 export const FlowNodeTypeActionAIChatCompletion: FlowNodeType = "action_ai_chat_completion";

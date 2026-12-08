@@ -112,7 +112,7 @@ function AddedTemplate({
   const settings = template.parameters.flatMap((p) => {
     const value = install.parameters?.[p.key];
     if (!value) return [];
-    if (p.type === "channel" || p.type === "category") {
+    if (p.type === "channel" || p.type === "category" || p.type === "forum") {
       const channel = channels?.find((c) => c?.id === value);
       return channel ? [`#${channel.name}`] : [];
     }

@@ -19,6 +19,8 @@ func init() {
 	registerHandlers(map[FlowNodeType]nodeHandler{
 		FlowNodeTypeActionRobloxUserGet:                 executeActionRobloxUserGet,
 		FlowNodeTypeActionBloxlinkUserGet:               executeActionBloxlinkUserGet,
+		FlowNodeTypeActionBloxlinkMemberList:            executeActionBloxlinkMemberList,
+		FlowNodeTypeActionBloxlinkUserUpdate:            executeActionBloxlinkUserUpdate,
 		FlowNodeTypeActionRobloxGroupMemberGet:          executeActionRobloxGroupMemberGet,
 		FlowNodeTypeActionRobloxGroupMemberRoleEdit:     executeActionRobloxGroupRoleEdit,
 		FlowNodeTypeActionRobloxGroupJoinRequestRespond: executeActionRobloxJoinRequestRespond,
@@ -104,12 +106,9 @@ func executeActionBloxlinkUserGet(n *CompiledFlowNode, ctx *FlowContext) error {
 	if err != nil {
 		return err
 	}
-	guildID, err := n.targetGuildID(ctx)
+	guildID, err := bloxlinkGuildID(n, ctx)
 	if err != nil {
 		return err
-	}
-	if !guildID.IsValid() {
-		return errors.New("needs a server, Bloxlink's API keys belong to one")
 	}
 
 	var res struct {
@@ -142,6 +141,112 @@ func executeActionBloxlinkUserGet(n *CompiledFlowNode, ctx *FlowContext) error {
 	}
 
 	storeRobloxUser(n, ctx, user)
+	return n.ExecuteChildren(ctx)
+}
+
+var errBloxlinkNoServer = errors.New("needs a server, Bloxlink's API keys belong to one")
+
+// bloxlinkGuildID is the server a Bloxlink block works in, since Bloxlink's
+// API keys belong to one server.
+func bloxlinkGuildID(n *CompiledFlowNode, ctx *FlowContext) (string, error) {
+	guildID, err := n.targetGuildID(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !guildID.IsValid() {
+		return "", errBloxlinkNoServer
+	}
+	return guildID.String(), nil
+}
+
+// executeActionBloxlinkMemberList finds the members of the server who
+// verified as a Roblox user with Bloxlink. The result is null if none did.
+func executeActionBloxlinkMemberList(n *CompiledFlowNode, ctx *FlowContext) error {
+	guildID, err := bloxlinkGuildID(n, ctx)
+	if err != nil {
+		return err
+	}
+	robloxID, _, err := evalRobloxUser(ctx, n)
+	if err != nil {
+		return err
+	}
+	if robloxID == 0 {
+		// No Roblox user has the username, so no member verified as them.
+		ctx.StoreNodeResult(n, thing.Null)
+		return n.ExecuteChildren(ctx)
+	}
+
+	var res struct {
+		DiscordIDs []json.Number `json:"discordIDs"`
+	}
+	path := fmt.Sprintf("/v4/public/guilds/%s/roblox-to-discord/%d", guildID, robloxID)
+	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodGet, path, nil, &res)
+	var integrationErr *integrationError
+	switch {
+	case errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound:
+		// No member of the server verified as the user.
+	case err != nil:
+		return err
+	}
+
+	ids := make([]thing.Thing, 0, len(res.DiscordIDs))
+	for _, id := range res.DiscordIDs {
+		if id == "" {
+			continue
+		}
+		if _, err := strconv.ParseUint(string(id), 10, 64); err != nil {
+			return fmt.Errorf("Bloxlink returned an invalid Discord ID %q", id)
+		}
+		ids = append(ids, thing.NewString(string(id)))
+	}
+	if len(ids) == 0 {
+		ctx.StoreNodeResult(n, thing.Null)
+		return n.ExecuteChildren(ctx)
+	}
+
+	ctx.StoreNodeResult(n, thing.NewObject(map[string]thing.Thing{
+		"roblox_id": thing.NewString(strconv.FormatInt(robloxID, 10)),
+		"user_id":   ids[0],
+		"user_ids":  thing.NewArray(ids),
+	}))
+	return n.ExecuteChildren(ctx)
+}
+
+// executeActionBloxlinkUserUpdate asks Bloxlink to update a member's roles and
+// nickname, like they ran /verify. Bloxlink applies the changes after it
+// answers and doesn't say what changed, so the block has no result.
+func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) error {
+	userID, err := evalSnowflake(ctx, n.Data.UserTarget, "user")
+	if err != nil {
+		return err
+	}
+	guildID, err := bloxlinkGuildID(n, ctx)
+	if err != nil {
+		return err
+	}
+
+	path := fmt.Sprintf("/v4/public/guilds/%s/update-user/%s", guildID, userID)
+	resp, err := integrationRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil)
+	var integrationErr *integrationError
+	if errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound {
+		return fmt.Errorf("Bloxlink couldn't update the member, they may not be in the server: %w", err)
+	}
+	if err != nil {
+		return err
+	}
+
+	// Bloxlink answers null once it accepted the update. Its errors have an
+	// error field, which a successful status doesn't rule out.
+	var res struct {
+		Error   string `json:"error"`
+		Success *bool  `json:"success"`
+	}
+	if json.Unmarshal(resp, &res) == nil && (res.Error != "" || (res.Success != nil && !*res.Success)) {
+		if res.Error == "" {
+			res.Error = "no reason given"
+		}
+		return fmt.Errorf("Bloxlink couldn't update the member: %s", res.Error)
+	}
 	return n.ExecuteChildren(ctx)
 }
 

@@ -34,7 +34,7 @@ func (h *BundleInstallHandler) checkSharedParameters(
 		typ, label := parameterOf(key)
 		var kind string
 		switch typ {
-		case flow.FlowParameterTypeChannel, flow.FlowParameterTypeCategory:
+		case flow.FlowParameterTypeChannel, flow.FlowParameterTypeCategory, flow.FlowParameterTypeForum:
 			kind = "channel"
 		case flow.FlowParameterTypeRole:
 			kind = "role"
