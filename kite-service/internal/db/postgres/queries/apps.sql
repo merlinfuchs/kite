@@ -255,8 +255,10 @@ WHERE mi.updated_at > $1
 -- uses_voice turns GUILD_VOICE_STATES on for apps with flows that play audio,
 -- which needs the bot's own voice state updates to join voice channels.
 --
--- waits_for_messages and waits_for_reactions turn on the message and reaction
--- intents for apps with flows that wait for one.
+-- waits_for_messages and waits_for_reactions turn on the DM message and
+-- reaction intents for apps with flows that wait for one, as a wait in "a
+-- channel" is in a DM when the flow runs in one. GetAppChannelWaits tells
+-- whether they also need the server intents.
 -- name: GetAppGatewayRequirements :one
 SELECT
     coalesce(
@@ -318,6 +320,40 @@ SELECT
         WHERE m.app_id = $1
             AND mi.flow_sources::text LIKE '%"suspend_wait_reaction"%'
     ) AS waits_for_reactions;
+
+-- Whether the app's flows that wait for a message or reaction wait in
+-- channels, which needs the server intents. Waits in the user's DMs don't.
+-- Only looked up for apps that have such flows.
+-- name: GetAppChannelWaits :one
+SELECT
+    EXISTS (
+        SELECT 1 FROM commands c
+        WHERE c.app_id = $1 AND c.enabled
+            AND jsonb_path_exists(c.flow_source, '$.nodes[*] ? (@.type == "suspend_wait_message" && !(@.data.wait_location == "dm"))')
+        UNION ALL
+        SELECT 1 FROM event_listeners el
+        WHERE el.app_id = $1 AND el.enabled
+            AND jsonb_path_exists(el.flow_source, '$.nodes[*] ? (@.type == "suspend_wait_message" && !(@.data.wait_location == "dm"))')
+        UNION ALL
+        SELECT 1 FROM messages m
+        JOIN message_instances mi ON mi.message_id = m.id
+        WHERE m.app_id = $1
+            AND jsonb_path_exists(mi.flow_sources, '$.*.nodes[*] ? (@.type == "suspend_wait_message" && !(@.data.wait_location == "dm"))')
+    ) AS messages,
+    EXISTS (
+        SELECT 1 FROM commands c
+        WHERE c.app_id = $1 AND c.enabled
+            AND jsonb_path_exists(c.flow_source, '$.nodes[*] ? (@.type == "suspend_wait_reaction" && !(@.data.wait_location == "dm"))')
+        UNION ALL
+        SELECT 1 FROM event_listeners el
+        WHERE el.app_id = $1 AND el.enabled
+            AND jsonb_path_exists(el.flow_source, '$.nodes[*] ? (@.type == "suspend_wait_reaction" && !(@.data.wait_location == "dm"))')
+        UNION ALL
+        SELECT 1 FROM messages m
+        JOIN message_instances mi ON mi.message_id = m.id
+        WHERE m.app_id = $1
+            AND jsonb_path_exists(mi.flow_sources, '$.*.nodes[*] ? (@.type == "suspend_wait_reaction" && !(@.data.wait_location == "dm"))')
+    ) AS reactions;
 
 -- name: HasAppFlows :one
 -- Messages only count once they're posted with flows, otherwise they can't run.

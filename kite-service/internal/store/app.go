@@ -67,6 +67,9 @@ type AppGatewayRequirementsRow struct {
 	UsesVoice           bool
 	WaitsForMessages    bool
 	WaitsForReactions   bool
+	// Only set when the app waits for messages or reactions at all.
+	WaitsInChannelsForMessages  bool
+	WaitsInChannelsForReactions bool
 }
 
 type AppStore interface {

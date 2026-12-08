@@ -288,6 +288,9 @@ func (g *Gateway) appRequirements(ctx context.Context) (model.AppGatewayRequirem
 		UsesVoice:           row.UsesVoice,
 		WaitsForMessages:    row.WaitsForMessages,
 		WaitsForReactions:   row.WaitsForReactions,
+
+		WaitsInChannelsForMessages:  row.WaitsInChannelsForMessages,
+		WaitsInChannelsForReactions: row.WaitsInChannelsForReactions,
 	}, nil
 }
 

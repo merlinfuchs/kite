@@ -305,14 +305,23 @@ func (c *Client) AppGatewayRequirements(ctx context.Context, appID string) (*sto
 		listenerTypes[i] = model.EventListenerType(t)
 	}
 
-	return &store.AppGatewayRequirementsRow{
+	res := &store.AppGatewayRequirementsRow{
 		EventListenerTypes:  listenerTypes,
 		PluginResources:     row.PluginResources,
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
 		WaitsForMessages:    row.WaitsForMessages,
 		WaitsForReactions:   row.WaitsForReactions,
-	}, nil
+	}
+	if row.WaitsForMessages || row.WaitsForReactions {
+		waits, err := c.Q.GetAppChannelWaits(ctx, appID)
+		if err != nil {
+			return nil, err
+		}
+		res.WaitsInChannelsForMessages = waits.Messages
+		res.WaitsInChannelsForReactions = waits.Reactions
+	}
+	return res, nil
 }
 
 func (c *Client) DisabledAppIDsUpdatedSince(ctx context.Context, updatedSince time.Time) ([]string, error) {

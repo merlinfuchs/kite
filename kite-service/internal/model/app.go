@@ -166,9 +166,15 @@ type AppGatewayRequirements struct {
 	// voice channel for that needs the bot's own voice state updates.
 	UsesVoice bool
 	// WaitsForMessages and WaitsForReactions report whether the app has flows
-	// that wait for a message or reaction, in servers or DMs.
+	// that wait for a message or reaction. A wait in a channel is in a DM when
+	// the flow runs in one, so these need the DM intents.
 	WaitsForMessages  bool
 	WaitsForReactions bool
+	// WaitsInChannelsForMessages and WaitsInChannelsForReactions report whether
+	// any of those wait in a channel, which needs the server intents. Waits in
+	// the user's DMs don't.
+	WaitsInChannelsForMessages  bool
+	WaitsInChannelsForReactions bool
 }
 
 // Intents are the intents the app needs for what it consumes. Message Content
@@ -202,7 +208,7 @@ func (r AppGatewayRequirements) Intents() Intents {
 
 // NeedsGuildMessages reports whether the app consumes guild message events.
 func (r AppGatewayRequirements) NeedsGuildMessages() bool {
-	if r.HasMessageInstances || r.WaitsForMessages {
+	if r.HasMessageInstances || r.WaitsInChannelsForMessages {
 		return true
 	}
 
@@ -267,7 +273,7 @@ func (r AppGatewayRequirements) NeedsGuildMembers() bool {
 
 // NeedsGuildMessageReactions reports whether the app consumes reaction events.
 func (r AppGatewayRequirements) NeedsGuildMessageReactions() bool {
-	if r.WaitsForReactions {
+	if r.WaitsInChannelsForReactions {
 		return true
 	}
 
