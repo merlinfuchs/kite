@@ -19,49 +19,50 @@ export const changelog: ChangelogEntry[] = [
     date: "2026-12-08",
     title: "Wait for a message or reaction in the middle of a flow",
     description:
-      "The Wait for message and Wait for reaction blocks pause a flow until someone answers, then continue with the answer. Use them for a quiz, a staff application in DMs, or a ✅ to confirm. They wait for the user who ran the command, in the same channel, unless you pick someone else or another channel. If nobody answers within 5 minutes, or the time you set up to 7 days, the flow continues with Timed out.",
+      "The Wait for message and Wait for reaction blocks pause a flow until someone answers, then continue with the answer. Use them for a quiz, a staff application in DMs, or a ✅ to confirm. By default they wait for the user who ran the command, in the same channel. If nobody answers in time, the flow continues with Timed out. That's after 5 minutes unless you set another time, up to 7 days.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/controls/suspend_wait_message`,
   },
   {
     date: "2026-12-08",
     title: "Stored values can delete themselves",
     description:
-      "Turn on Delete old values for a stored variable, and each value is deleted once it hasn't changed for the time you set, from 1 minute to 365 days. Warnings can expire after 30 days this way, without a scheduled task to clean them up.",
+      "Turn on Delete old values for a stored variable to delete each value once it hasn't changed for a while. You pick the time, from 1 minute to 365 days. Warnings can expire after 30 days, and you don't need a scheduled task to clean them up.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/variable`,
   },
   {
     date: "2026-12-08",
     title: "Event filters can compare with several values",
     description:
-      "Add up to 25 values to an event filter, and the flow runs when the event matches any of them. One Contains filter can look for several words or links, like free nitro and discord-gift.",
+      "An event filter can have up to 25 values, and the flow runs when the event matches any of them. One Contains filter can catch several scam phrases this way, like free nitro and discord-gift.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/options/option_event_filter`,
   },
   {
     date: "2026-12-08",
-    title: "Dropdown parameters",
+    title: "Let people pick a template setting from a dropdown",
     description:
-      "A parameter can be a dropdown with up to 25 options. You give each option a label and a value. Whoever adds your template picks an option by its label, and blocks get its value.",
+      "A parameter can be a dropdown with up to 25 options. Whoever adds your template picks one by its label, like Daily or Weekly. Your blocks get the value you set for that option.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/parameters`,
   },
   {
     date: "2026-12-08",
-    title: "Edit server, End poll, and Delete invite blocks",
+    title: "Change server settings, end polls, and delete invites",
     description:
-      "Edit server changes a server's name, description, verification level, system messages channel, and other settings. End poll ends a poll the bot sent right away. Delete invite deletes an invite by its code or link.",
+      "Edit server changes a server's name, description, verification level, system messages channel, and other settings. End poll closes a poll the bot sent before its time runs out. Delete invite removes an invite by its code or its whole link.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks`,
   },
   {
     date: "2026-12-08",
-    title: "Get Bloxlink members and Update Bloxlink user blocks",
+    title:
+      "Find members by their Roblox account and update their Bloxlink roles",
     description:
-      "Get Bloxlink members finds the members of your server who verified as a Roblox user. Update Bloxlink user updates a member's roles and nickname, the same as if they ran /verify, so their roles match a new rank in your Roblox group right away.",
+      "Get Bloxlink members finds the members of your server who verified as a Roblox user. Update Bloxlink user gives a member the roles and nickname Bloxlink would give them on /verify. Run it after ranking someone in your Roblox group, and their roles match the new rank right away.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_bloxlink_member_list`,
   },
   {
     date: "2026-12-07",
     title: "Resume a cancelled plan before it ends",
     description:
-      "If you cancelled your plan and it hasn't ended yet, click Resume plan on the Plans page. It renews on the date it would have ended. This works for plans paid through Paddle.",
+      "If you cancelled your plan and want to keep it, click Resume plan on the Plans page before it ends. It renews on the date it would have ended. Resuming works for plans paid through Paddle.",
   },
   {
     date: "2026-12-05",
