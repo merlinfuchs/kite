@@ -3423,6 +3423,133 @@
         "$ref": "#/types/guild"
       }
     },
+    "action_guild_edit": {
+      "title": "Edit server",
+      "description": "Edit the name and settings of a server",
+      "contexts": [
+        "command",
+        "component_button",
+        "component_select_menu",
+        "event_discord",
+        "event_schedule",
+        "event_webhook"
+      ],
+      "outputs": [
+        "default"
+      ],
+      "owned_children": [],
+      "fixed": false,
+      "data_schema": {
+        "type": "object",
+        "properties": {
+          "custom_label": {
+            "description": "Label shown on the block in the editor instead of its default title. It has no effect on what the flow does.",
+            "type": "string"
+          },
+          "guild_target": {
+            "type": "string",
+            "description": "ID of the server. Leave empty to use the server the flow runs in.",
+            "x-templated": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "New name of the server, 2 to 100 characters. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of the server, which Discord shows for community servers. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "verification_level": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "description": "What members need before they can send messages. Leave empty to keep the current one. \"0\": None. \"1\": Low: verified email. \"2\": Medium: registered for over 5 minutes. \"3\": High: member for over 10 minutes. \"4\": Highest: verified phone number."
+          },
+          "default_message_notifications": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "What new members are notified about. Leave empty to keep the current one. \"0\": All messages. \"1\": Only mentions."
+          },
+          "explicit_content_filter": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "2"
+            ],
+            "description": "Whose messages Discord scans for explicit media. Leave empty to keep the current one. \"0\": Don't filter. \"1\": Filter messages from members without roles. \"2\": Filter messages from all members."
+          },
+          "afk_channel_id": {
+            "type": "string",
+            "description": "ID of the voice channel idle members are moved to. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "afk_timeout": {
+            "type": "string",
+            "enum": [
+              "60",
+              "300",
+              "900",
+              "1800",
+              "3600"
+            ],
+            "description": "How long members are idle in voice before they're moved to the AFK channel. Leave empty to keep the current one. \"60\": 1 minute. \"300\": 5 minutes. \"900\": 15 minutes. \"1800\": 30 minutes. \"3600\": 1 hour."
+          },
+          "system_channel_id": {
+            "type": "string",
+            "description": "ID of the channel for Discord's join and boost messages. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "rules_channel_id": {
+            "type": "string",
+            "description": "ID of the rules channel of a community server. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "public_updates_channel_id": {
+            "type": "string",
+            "description": "ID of the channel where a community server gets updates from Discord. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "preferred_locale": {
+            "type": "string",
+            "description": "Language of a community server, as a code like en-US or de. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "premium_progress_bar_enabled": {
+            "type": "string",
+            "description": "Whether the server shows its boost progress bar. Leave empty to keep the current setting. Either \"true\" or \"false\".",
+            "x-templated": true
+          },
+          "audit_log_reason": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Reason shown in the server's audit log.",
+            "x-templated": true
+          },
+          "temporary_name": {
+            "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
+            "type": "string",
+            "maxLength": 32
+          }
+        },
+        "additionalProperties": false,
+        "description": "Set at least one of name, description, verification_level, default_message_notifications, explicit_content_filter, afk_channel_id, afk_timeout, system_channel_id, rules_channel_id, public_updates_channel_id, preferred_locale, premium_progress_bar_enabled."
+      },
+      "result_schema": {
+        "$ref": "#/types/guild"
+      }
+    },
     "action_channel_create": {
       "title": "Create channel",
       "description": "Create a channel",

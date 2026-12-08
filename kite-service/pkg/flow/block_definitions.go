@@ -607,6 +607,8 @@ func blockResult(block blockDefinition, body []byte) (thing.Thing, error) {
 		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordRole)
 	case "discord_channel":
 		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordChannel)
+	case "discord_guild":
+		return decodeDiscordResult(body, block.Result.List, thing.NewDiscordGuild)
 	default:
 		return discordAPIResult(body)
 	}

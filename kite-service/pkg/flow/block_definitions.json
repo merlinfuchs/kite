@@ -1442,6 +1442,183 @@
       }
     },
     {
+      "type": "action_guild_edit",
+      "title": "Edit server",
+      "credits": 1,
+      "audit_log_reason": true,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "update_guild",
+        "partial": true
+      },
+      "fields": [
+        {
+          "name": "guild_target",
+          "in": "path",
+          "target": "guild_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "guild",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "target": "name",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": 100,
+          "options": null
+        },
+        {
+          "name": "description",
+          "in": "body",
+          "target": "description",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "verification_level",
+          "in": "body",
+          "target": "verification_level",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "default_message_notifications",
+          "in": "body",
+          "target": "default_message_notifications",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "explicit_content_filter",
+          "in": "body",
+          "target": "explicit_content_filter",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "afk_channel_id",
+          "in": "body",
+          "target": "afk_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "afk_timeout",
+          "in": "body",
+          "target": "afk_timeout",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "system_channel_id",
+          "in": "body",
+          "target": "system_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "rules_channel_id",
+          "in": "body",
+          "target": "rules_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "public_updates_channel_id",
+          "in": "body",
+          "target": "public_updates_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "preferred_locale",
+          "in": "body",
+          "target": "preferred_locale",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "premium_progress_bar_enabled",
+          "in": "body",
+          "target": "premium_progress_bar_enabled",
+          "type": "boolean",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "discord_guild",
+        "list": false
+      }
+    },
+    {
       "type": "action_channel_create",
       "title": "Create channel",
       "credits": 1,
