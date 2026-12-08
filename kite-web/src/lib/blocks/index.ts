@@ -360,6 +360,7 @@ const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   emoji: null,
   seconds: [decimalRegex, "Must be a number of seconds"],
   seconds_until: [decimalRegex, "Must be a number of seconds"],
+  invite_code: null,
   json_object: null,
 };
 

@@ -4556,7 +4556,7 @@
           },
           "invite_code": {
             "type": "string",
-            "description": "The invite code to delete, for example the part after discord.gg/.",
+            "description": "The invite to delete, as its code or its link like discord.gg/code.",
             "x-templated": true
           },
           "audit_log_reason": {

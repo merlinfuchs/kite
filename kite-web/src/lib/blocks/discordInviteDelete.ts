@@ -19,9 +19,10 @@ export const discordInviteDelete: BlockDefinition = {
     {
       name: "invite_code",
       target: "code",
+      type: "invite_code",
       label: "Invite Code",
       description:
-        "The invite code to delete, for example the part after discord.gg/.",
+        "The invite to delete, as its code or its link like discord.gg/code.",
     },
   ],
 };

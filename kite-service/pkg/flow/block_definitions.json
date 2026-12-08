@@ -1735,7 +1735,7 @@
           "name": "invite_code",
           "in": "path",
           "target": "code",
-          "type": "string",
+          "type": "invite_code",
           "required": true,
           "fallback": "",
           "min": null,
