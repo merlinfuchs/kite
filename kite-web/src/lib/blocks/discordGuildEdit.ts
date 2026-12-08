@@ -112,13 +112,13 @@ export const discordGuildEdit: BlockDefinition = {
       name: "preferred_locale",
       label: "Language",
       description:
-        "Language of a community server, a Discord locale like en-US or de. Leave empty to keep the current one.",
+        "Language of a community server, as a code like en-US or de. Leave empty to keep the current one.",
     },
     {
       name: "premium_progress_bar_enabled",
       label: "Boost Progress Bar",
       description:
-        "Whether the boost progress bar is shown. Leave empty to keep the current setting.",
+        "Whether the server shows its boost progress bar. Leave empty to keep the current setting.",
     },
   ],
   // Discord accepts a request that changes nothing, which would only cost

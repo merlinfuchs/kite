@@ -3456,12 +3456,12 @@
           },
           "preferred_locale": {
             "type": "string",
-            "description": "Language of a community server, a Discord locale like en-US or de. Leave empty to keep the current one.",
+            "description": "Language of a community server, as a code like en-US or de. Leave empty to keep the current one.",
             "x-templated": true
           },
           "premium_progress_bar_enabled": {
             "type": "string",
-            "description": "Whether the boost progress bar is shown. Leave empty to keep the current setting. Either \"true\" or \"false\".",
+            "description": "Whether the server shows its boost progress bar. Leave empty to keep the current setting. Either \"true\" or \"false\".",
             "x-templated": true
           },
           "audit_log_reason": {

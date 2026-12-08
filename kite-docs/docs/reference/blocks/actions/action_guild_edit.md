@@ -20,10 +20,10 @@ You can change:
 - Rules channel, community updates channel, and language of community servers
 - Boost progress bar
 
-Settings you leave empty keep what the server already has, so you only need to fill in what should change. At least one setting has to be filled in. The block can't remove a channel that's already set, like the AFK channel, and it doesn't change the icon or banner.
+Fill in only what should change, at least one setting. Settings you leave empty stay as they are. The block can't remove a channel that's already set, like the AFK channel. It doesn't change the server icon or banner either.
 
 Anyone who can use a command with this block can change your server through your bot, so limit who can use it with [command permissions](/reference/command).
 
-The result is the edited server, so later blocks can use e.g. `{{ result('guild').name }}`.
+Later blocks can use the edited server, like `{{ result('guild').name }}`.
 
 <NodeInfoExplorer type="action_guild_edit" />
