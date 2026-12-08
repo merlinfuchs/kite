@@ -12,7 +12,12 @@ import { useMemo } from "react";
 import EntitySelect from "./EntitySelect";
 
 // Text, voice, announcement, stage
-const sendableChannelTypes = [0, 2, 5, 13];
+export const sendableChannelTypes = [0, 2, 5, 13];
+
+// Forum and media, which take posts instead of messages.
+export const forumChannelTypes = [15, 16];
+
+export const allChannelTypes = [...sendableChannelTypes, ...forumChannelTypes];
 
 const channelTypeIcons: Record<number, typeof HashIcon> = {
   0: HashIcon,

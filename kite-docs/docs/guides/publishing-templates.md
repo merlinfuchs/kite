@@ -8,7 +8,7 @@ A template in the Marketplace is added by servers you've never seen, with their 
 
 ## Make it work in any server
 
-Whatever is specific to your server has to be a [parameter](../reference/parameters.md). Write `{{params.log_channel}}` in a block instead of picking your log channel, and give the parameter the type channel. Whoever adds the template picks their own channel when they add it. The same goes for roles, categories and any text a server would want to change, like the instructions of an AI block.
+Whatever is specific to your server has to be a [parameter](../reference/parameters.md). Write `{{params.log_channel}}` in a block instead of picking your log channel, and give the parameter the type channel. Whoever adds the template picks their own channel when they add it. The same goes for roles, categories, forums, and any text a server would want to change, like the instructions of an AI block.
 
 Give every parameter a name and a description that someone who doesn't know your server understands, like `Staff role` and "Members with this role can close tickets". Mark the ones a template can't work without as required.
 
