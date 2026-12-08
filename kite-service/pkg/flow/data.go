@@ -129,6 +129,10 @@ const (
 	FlowParameterTypeDropdown FlowParameterType = "dropdown"
 )
 
+// MaxParameterOptions is how many options a dropdown parameter can have, as
+// many as a Discord select menu.
+const MaxParameterOptions = 25
+
 type FlowParameterOption struct {
 	Label string `json:"label"`
 	Value string `json:"value"`
@@ -176,6 +180,9 @@ func (p FlowParameter) Validate() error {
 			}
 			if len(p.Options) == 0 {
 				return errors.New("a dropdown must have at least one option")
+			}
+			if len(p.Options) > MaxParameterOptions {
+				return fmt.Errorf("a dropdown can have at most %d options", MaxParameterOptions)
 			}
 			seen := make(map[string]bool, len(p.Options))
 			for _, option := range p.Options {

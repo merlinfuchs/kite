@@ -31,6 +31,11 @@ export const FlowParameterTypeBoolean: FlowParameterType = "boolean";
  * A value picked from a list of options.
  */
 export const FlowParameterTypeDropdown: FlowParameterType = "dropdown";
+/**
+ * MaxParameterOptions is how many options a dropdown parameter can have, as
+ * many as a Discord select menu.
+ */
+export const MaxParameterOptions = 25;
 export interface FlowParameterOption {
   label: string;
   value: string;

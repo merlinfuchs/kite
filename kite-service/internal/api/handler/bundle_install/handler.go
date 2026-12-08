@@ -428,12 +428,14 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 		return nil, handler.ErrBadRequest("bundle_install_up_to_date", "the install already has the latest version")
 	}
 
-	// Parameters the new version doesn't have anymore are dropped.
+	// Parameters the new version doesn't have anymore are dropped, and so are
+	// values that don't fit it anymore, like a removed dropdown option. The
+	// update asks for those again.
 	params := make(map[string]string, len(b.Parameters))
 	for _, p := range b.Parameters {
 		if value, ok := req.Parameters[p.Key]; ok {
 			params[p.Key] = value
-		} else if value, ok := install.Parameters[p.Key]; ok {
+		} else if value, ok := install.Parameters[p.Key]; ok && p.CheckValue(value) == nil {
 			params[p.Key] = value
 		}
 	}

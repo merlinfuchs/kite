@@ -9,7 +9,7 @@ import {
   useReferencedParameters,
   useSyncedParameters,
 } from "@/lib/flow/parametersStore";
-import { parameterTypeLabels } from "@/lib/flow/templates";
+import { maxParameterOptions, parameterTypeLabels } from "@/lib/flow/templates";
 import { useAppStateGuilds } from "@/lib/hooks/api";
 import { FlowParameter } from "@/lib/types/flow.gen";
 import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -298,21 +298,24 @@ export default function FlowParameterList({
                           </Button>
                         </div>
                       ))}
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          update(parameter.key, {
-                            options: [
-                              ...(parameter.options ?? []),
-                              { label: "", value: "" },
-                            ],
-                          })
-                        }
-                      >
-                        <PlusIcon className="h-4 w-4 mr-1.5" />
-                        Add option
-                      </Button>
+                      {(parameter.options ?? []).length <
+                        maxParameterOptions && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            update(parameter.key, {
+                              options: [
+                                ...(parameter.options ?? []),
+                                { label: "", value: "" },
+                              ],
+                            })
+                          }
+                        >
+                          <PlusIcon className="h-4 w-4 mr-1.5" />
+                          Add option
+                        </Button>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       People choose one of these values.

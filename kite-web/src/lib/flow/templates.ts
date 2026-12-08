@@ -230,6 +230,9 @@ const flowSourceSchema = z.object({
   ),
 });
 
+// As many as a Discord select menu.
+export const maxParameterOptions = 25;
+
 const templateParameterShape = z.object({
   key: z.string().regex(parameterKeyPattern),
   label: z.string().min(1),
@@ -260,6 +263,7 @@ const templateParameterShape = z.object({
           .refine((s) => s.trim() !== ""),
       })
     )
+    .max(maxParameterOptions)
     .optional(),
   // The value it starts with when the template is added. Channels, categories
   // and roles don't have one.
@@ -327,10 +331,27 @@ export const parameterTypeLabels: Record<TemplateParameter["type"], string> = {
 
 const isBooleanValue = (value: string) => value === "true" || value === "false";
 
-// formatParameterValue is the value as it's shown, Yes or No for a yes/no.
-export function formatParameterValue(type: string, value: string): string {
-  if (type !== "boolean" || !isBooleanValue(value)) return value;
+// formatParameterValue is the value as it's shown, Yes or No for a yes/no and
+// the label of the option for a dropdown.
+export function formatParameterValue(
+  parameter: { type: string; options?: { label: string; value: string }[] },
+  value: string
+): string {
+  if (parameter.type === "dropdown") {
+    return parameter.options?.find((o) => o.value === value)?.label ?? value;
+  }
+  if (parameter.type !== "boolean" || !isBooleanValue(value)) return value;
   return value === "true" ? "Yes" : "No";
+}
+
+// parameterValueFits is whether a value fits the parameter, which a value of
+// a dropdown doesn't when a newer version of the template removed its option.
+export function parameterValueFits(
+  parameter: { type: string; options?: { value: string }[] },
+  value: string
+): boolean {
+  if (!value || parameter.type !== "dropdown") return true;
+  return !!parameter.options?.some((o) => o.value === value);
 }
 
 // parameterDefaults are the values the parameters start with when the

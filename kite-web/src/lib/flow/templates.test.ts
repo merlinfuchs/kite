@@ -7,6 +7,9 @@ import { getTemplates, templateFiles } from "./templateFiles";
 import { parameterKeys, referencedParameters } from "./parameters";
 import {
   featuredTemplates,
+  formatParameterValue,
+  maxParameterOptions,
+  parameterValueFits,
   Template,
   templateParameterSchema,
   templateFileSchema,
@@ -140,6 +143,21 @@ describe("templates", () => {
         options: [{ label: "Blank", value: "  " }],
       }).success
     ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: Array.from({ length: maxParameterOptions + 1 }, (_, i) => ({
+          label: `Option ${i}`,
+          value: `${i}`,
+        })),
+      }).success
+    ).toBe(false);
+
+    // Values are shown as their label, and a removed option doesn't fit.
+    expect(formatParameterValue(parameter, "second")).toBe("Second choice");
+    expect(parameterValueFits(parameter, "second")).toBe(true);
+    expect(parameterValueFits(parameter, "removed")).toBe(false);
+    expect(parameterValueFits(parameter, "")).toBe(true);
   });
 
   // Apps see the notes when they update, so every new version needs some.

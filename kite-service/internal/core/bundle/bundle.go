@@ -68,6 +68,12 @@ type Parameter struct {
 }
 
 // flowParameter is the parameter as the flows that use it get it.
+// CheckValue reports a value that doesn't fit the parameter, like a dropdown
+// option that a newer version removed.
+func (p Parameter) CheckValue(value string) error {
+	return p.flowParameter().CheckValue(value)
+}
+
 func (p Parameter) flowParameter() flow.FlowParameter {
 	return flow.FlowParameter{
 		Key:         p.Key,
