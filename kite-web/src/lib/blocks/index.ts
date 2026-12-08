@@ -57,6 +57,7 @@ import { discordEntryEvent } from "./discordEntryEvent";
 import { discordForumPostCreate } from "./discordForumPostCreate";
 import { discordGuildGet } from "./discordGuildGet";
 import { discordInviteCreate } from "./discordInviteCreate";
+import { discordInviteDelete } from "./discordInviteDelete";
 import { discordMemberBan } from "./discordMemberBan";
 import { discordMemberEdit } from "./discordMemberEdit";
 import { discordMemberGet } from "./discordMemberGet";
@@ -186,6 +187,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordThreadMemberAdd,
   discordThreadMemberRemove,
   discordInviteCreate,
+  discordInviteDelete,
   discordVoiceChannelJoin,
   discordVoiceChannelLeave,
   discordMemberVoiceEdit,
@@ -358,6 +360,7 @@ const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   emoji: null,
   seconds: [decimalRegex, "Must be a number of seconds"],
   seconds_until: [decimalRegex, "Must be a number of seconds"],
+  invite_code: null,
   json_object: null,
 };
 
