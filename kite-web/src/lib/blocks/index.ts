@@ -120,6 +120,8 @@ import { log } from "./log";
 import { randomGenerate } from "./randomGenerate";
 import { robloxUserGet } from "./robloxUserGet";
 import { bloxlinkUserGet } from "./bloxlinkUserGet";
+import { bloxlinkMemberList } from "./bloxlinkMemberList";
+import { bloxlinkUserUpdate } from "./bloxlinkUserUpdate";
 import { robloxGroupMemberGet } from "./robloxGroupMemberGet";
 import { robloxGroupMemberRoleEdit } from "./robloxGroupMemberRoleEdit";
 import { robloxGroupJoinRequestRespond } from "./robloxGroupJoinRequestRespond";
@@ -205,6 +207,8 @@ export const blockDefinitions: BlockDefinition[] = [
   variableList,
   robloxUserGet,
   bloxlinkUserGet,
+  bloxlinkMemberList,
+  bloxlinkUserUpdate,
   robloxGroupMemberGet,
   robloxGroupMemberRoleEdit,
   robloxGroupJoinRequestRespond,

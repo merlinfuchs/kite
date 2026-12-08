@@ -272,19 +272,21 @@ func (t *TestRun) runWebhookVerify(n *CompiledFlowNode, ctx *FlowContext) error 
 }
 
 // callsExternalService reports whether n sends requests to a service other
-// than Discord, which test runs don't do.
+// than Discord, which test runs don't do. Those are the blocks that need an
+// integration other than Discord, and the ones that call any website or AI.
 func (n *CompiledFlowNode) callsExternalService() bool {
 	switch n.Type {
 	case FlowNodeTypeActionHTTPRequest,
-		FlowNodeTypeActionRobloxUserGet,
 		FlowNodeTypeActionAIChatCompletion,
 		FlowNodeTypeActionAISearchWeb,
 		FlowNodeTypeActionAIScore:
 		return true
 	}
 
-	if block, ok := blockDefinitions[n.Type]; ok && block.Run.Kind == "request" {
-		return integrations[block.Run.Integration].Auth.Type != "discord_bot"
+	for _, id := range blockDefinitions[n.Type].Requires {
+		if integrations[id].Auth.Type != "discord_bot" {
+			return true
+		}
 	}
 	return false
 }

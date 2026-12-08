@@ -182,6 +182,131 @@ func TestBloxlinkUserGetErrors(t *testing.T) {
 	assert.Nil(t, httpProvider.req)
 }
 
+func executeBloxlinkMemberList(t *testing.T, data FlowNodeData, httpProvider *redirectCheckingHTTPProvider) (thing.Thing, error) {
+	c, err := executeIntegrationBlock(t, FlowNodeTypeActionBloxlinkMemberList, data, map[string]string{"bloxlink": "k3y"}, httpProvider)
+	return c.GetNodeResult("1"), err
+}
+
+func thingStrings(v thing.Thing) []string {
+	var res []string
+	for _, item := range v.Array() {
+		res = append(res, item.String())
+	}
+	return res
+}
+
+func TestBloxlinkMemberList(t *testing.T) {
+	for _, data := range []FlowNodeData{
+		{RobloxUserTarget: "156", GuildTarget: "456"},
+		{RobloxUserTarget: "builderman", RobloxLookupMode: RobloxLookupTypeName, GuildTarget: "456"},
+	} {
+		httpProvider := &redirectCheckingHTTPProvider{body: `{"discordIDs":["123","789"]}`}
+		members, err := executeBloxlinkMemberList(t, data, httpProvider)
+		require.NoError(t, err)
+
+		assert.Equal(t, "https://api.blox.link/v4/public/guilds/456/roblox-to-discord/156", httpProvider.req.URL.String())
+		assert.Equal(t, http.MethodGet, httpProvider.req.Method)
+		assert.Equal(t, "k3y", httpProvider.req.Header.Get("Authorization"))
+		assert.Equal(t, "123", members.Object()["user_id"].String())
+		assert.Equal(t, []string{"123", "789"}, thingStrings(members.Object()["user_ids"]))
+		assert.Equal(t, "156", members.Object()["roblox_id"].String())
+	}
+}
+
+// Nobody verified as the user, so flows can check for null.
+func TestBloxlinkMemberListNotLinked(t *testing.T) {
+	for _, httpProvider := range []*redirectCheckingHTTPProvider{
+		{body: `{"discordIDs":[]}`},
+		{status: 404, body: `{"error":"User not found"}`},
+	} {
+		members, err := executeBloxlinkMemberList(t, FlowNodeData{RobloxUserTarget: "156", GuildTarget: "456"}, httpProvider)
+		require.NoError(t, err)
+		assert.True(t, members.IsNil())
+	}
+
+	// No Roblox user has the username, Bloxlink isn't asked.
+	httpProvider := &redirectCheckingHTTPProvider{}
+	members, err := executeBloxlinkMemberList(t, FlowNodeData{RobloxUserTarget: "nobody", RobloxLookupMode: RobloxLookupTypeName, GuildTarget: "456"}, httpProvider)
+	require.NoError(t, err)
+	assert.True(t, members.IsNil())
+	assert.Nil(t, httpProvider.req)
+}
+
+func TestBloxlinkMemberListErrors(t *testing.T) {
+	_, err := executeBloxlinkMemberList(t, FlowNodeData{RobloxUserTarget: "156", GuildTarget: "456"},
+		&redirectCheckingHTTPProvider{status: 400, body: `{"error":"Invalid API Key"}`})
+	assert.ErrorContains(t, err, "Invalid API Key")
+
+	_, err = executeBloxlinkMemberList(t, FlowNodeData{RobloxUserTarget: "156", GuildTarget: "456"},
+		&redirectCheckingHTTPProvider{body: `{"discordIDs":["1.5"]}`})
+	assert.ErrorContains(t, err, "invalid Discord ID")
+
+	httpProvider := &redirectCheckingHTTPProvider{}
+	_, err = executeBloxlinkMemberList(t, FlowNodeData{RobloxUserTarget: "156"}, httpProvider)
+	assert.ErrorContains(t, err, "needs a server")
+	assert.Nil(t, httpProvider.req)
+}
+
+func executeBloxlinkUserUpdate(t *testing.T, data FlowNodeData, httpProvider *redirectCheckingHTTPProvider) error {
+	_, err := executeIntegrationBlock(t, FlowNodeTypeActionBloxlinkUserUpdate, data, map[string]string{"bloxlink": "k3y"}, httpProvider)
+	return err
+}
+
+// Bloxlink answers with null or nothing and applies the changes afterwards.
+func TestBloxlinkUserUpdate(t *testing.T) {
+	for _, body := range []string{"null", "", "{}"} {
+		httpProvider := &redirectCheckingHTTPProvider{body: body}
+		err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "{{ '123' }}", GuildTarget: "456"}, httpProvider)
+		require.NoError(t, err)
+
+		assert.Equal(t, "https://api.blox.link/v4/public/guilds/456/update-user/123", httpProvider.req.URL.String())
+		assert.Equal(t, http.MethodPost, httpProvider.req.Method)
+		assert.Equal(t, "k3y", httpProvider.req.Header.Get("Authorization"))
+	}
+}
+
+func TestBloxlinkUserUpdateErrors(t *testing.T) {
+	err := executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"},
+		&redirectCheckingHTTPProvider{status: 404, body: `{"error":"User not found"}`})
+	assert.ErrorContains(t, err, "may not be in the server")
+
+	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "abc", GuildTarget: "456"}, &redirectCheckingHTTPProvider{})
+	assert.ErrorContains(t, err, "user must be an ID")
+
+	// An error in a successful response still fails the block.
+	for body, msg := range map[string]string{
+		`{"error":"Missing permissions"}`: "Missing permissions",
+		`{"success":false}`:               "no reason given",
+	} {
+		err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"}, &redirectCheckingHTTPProvider{body: body})
+		assert.ErrorContains(t, err, msg, body)
+	}
+
+	httpProvider := &redirectCheckingHTTPProvider{}
+	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123"}, httpProvider)
+	assert.ErrorContains(t, err, "needs a server")
+	assert.Nil(t, httpProvider.req)
+}
+
+// Test runs don't call services other than Discord, which the integrations a
+// block needs tell.
+func TestCallsExternalService(t *testing.T) {
+	for _, nodeType := range []FlowNodeType{
+		FlowNodeTypeActionRobloxUserGet,
+		FlowNodeTypeActionBloxlinkUserGet,
+		FlowNodeTypeActionBloxlinkMemberList,
+		FlowNodeTypeActionBloxlinkUserUpdate,
+		FlowNodeTypeActionRobloxGroupMemberRoleEdit,
+		FlowNodeTypeActionHTTPRequest,
+		"action_erlc_command_run",
+	} {
+		assert.True(t, (&CompiledFlowNode{Type: nodeType}).callsExternalService(), nodeType)
+	}
+	for _, nodeType := range []FlowNodeType{FlowNodeTypeActionMessageCreate, FlowNodeTypeActionMemberBan, FlowNodeTypeActionLog} {
+		assert.False(t, (&CompiledFlowNode{Type: nodeType}).callsExternalService(), nodeType)
+	}
+}
+
 // openCloudTestProvider answers Open Cloud requests by method and path,
 // and records them.
 type openCloudTestProvider struct {

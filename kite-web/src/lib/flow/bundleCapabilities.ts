@@ -40,6 +40,7 @@ export const capabilityGroups = [
       "action_member_role_add",
       "action_member_role_remove",
       "action_member_edit",
+      "action_bloxlink_user_update",
       "action_role_create",
       "action_role_edit",
       "action_channel_create",
@@ -102,6 +103,7 @@ export const capabilityGroups = [
 // harmlessTypes are the action and control blocks that don't need to be
 // pointed out. Every one of them is in a group or here, a test checks it.
 export const harmlessTypes = [
+  "action_bloxlink_member_list",
   "action_bloxlink_user_get",
   "action_channel_get",
   "action_cookie_api_captcha_create",
