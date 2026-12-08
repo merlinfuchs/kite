@@ -21,30 +21,35 @@ type fakeWaitStore struct {
 	lookups int
 }
 
-func (f *fakeWaitStore) LatestWaitUntil(ctx context.Context, appID string) (null.Time, error) {
+func (f *fakeWaitStore) WaitChannels(ctx context.Context, now time.Time) ([]store.WaitChannel, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.lookups++
 
-	var res null.Time
+	var res []store.WaitChannel
 	for _, rp := range f.timers {
-		if rp.WaitUntil.Valid && rp.WaitUntil.Time.After(res.Time) {
-			res = rp.WaitUntil
+		if rp.WaitChannelID.Valid && rp.WaitUntil.Time.After(now) {
+			res = append(res, store.WaitChannel{AppID: rp.AppID, ChannelID: rp.WaitChannelID.String, Until: rp.WaitUntil.Time})
 		}
 	}
 	return res, nil
 }
 
+// WaitingResumePoints filters like the query, without the message and order
+// checks, which the database test covers.
 func (f *fakeWaitStore) WaitingResumePoints(ctx context.Context, appID string, reply store.WaitReply, now time.Time, limit int) ([]*model.ResumePoint, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	var res []*model.ResumePoint
 	for _, rp := range f.timers {
-		if rp.WaitChannelID.String == reply.ChannelID && rp.WaitType.String == reply.Type && rp.WaitUntil.Time.After(now) {
-			waiting := *rp
-			res = append(res, &waiting)
+		if rp.WaitChannelID.String != reply.ChannelID || rp.WaitType.String != reply.Type || !rp.WaitUntil.Time.After(now) {
+			continue
 		}
+		if rp.WaitUserID.Valid && rp.WaitUserID.String != reply.UserID || !rp.WaitUserID.Valid && reply.IsBot {
+			continue
+		}
+		waiting := *rp
+		res = append(res, &waiting)
 	}
 	sort.Slice(res, func(i, j int) bool { return res[i].CreatedAt.Before(res[j].CreatedAt) })
 	return res, nil
@@ -181,67 +186,51 @@ func TestWaitingFlowTimesOut(t *testing.T) {
 	}
 }
 
-func TestWaitTrackerSkipsAppsWithoutWaits(t *testing.T) {
+func TestWaitTracker(t *testing.T) {
 	waits := &fakeWaitStore{}
 	tracker := NewWaitTracker(waits)
 	now := time.Now().UTC()
 
-	if tracker.Active(context.Background(), "app", now, waitRecheckInterval) {
-		t.Fatal("app without waits is active")
+	if tracker.Waiting("app", 10, now) {
+		t.Fatal("channel without waits is waiting")
 	}
-	tracker.Active(context.Background(), "app", now.Add(time.Second), waitRecheckInterval)
-	if waits.lookups != 1 {
-		t.Fatalf("looked up %d times, want once until the recheck", waits.lookups)
+	tracker.Add("app", 10, now.Add(time.Minute))
+	if !tracker.Waiting("app", 10, now) {
+		t.Fatal("channel with a new wait isn't waiting")
+	}
+	if tracker.Waiting("app", 11, now) || tracker.Waiting("other", 10, now) {
+		t.Fatal("another channel is waiting")
+	}
+	if tracker.Waiting("app", 10, now.Add(2*time.Minute)) {
+		t.Fatal("channel is waiting after its wait is over")
 	}
 
-	tracker.Add("app", now.Add(time.Minute))
-	if !tracker.Active(context.Background(), "app", now.Add(2*time.Second), waitRecheckInterval) {
-		t.Fatal("app with a new wait isn't active")
+	// The wait was answered, so its row is gone, and another process stored
+	// one in channel 12.
+	waits.timers = []*model.ResumePoint{{
+		ID:            "other",
+		AppID:         "app",
+		WaitChannelID: null.StringFrom("12"),
+		WaitUntil:     null.TimeFrom(now.Add(time.Hour)),
+	}}
+	tracker.refresh(context.Background(), now)
+	if tracker.Waiting("app", 10, now) {
+		t.Fatal("channel is still waiting after its wait was answered")
 	}
-	if tracker.Active(context.Background(), "app", now.Add(2*time.Minute), waitRecheckInterval) {
-		t.Fatal("app is active after its wait is over")
+	if !tracker.Waiting("app", 12, now) {
+		t.Fatal("wait of another process wasn't loaded")
 	}
 }
 
-// Messages of an app the tracker knows has no waits aren't queued at all.
-func TestQueueWaitReplySkipsAppsWithoutWaits(t *testing.T) {
-	waits := &fakeWaitStore{}
-	tracker := NewWaitTracker(waits)
-	now := time.Now().UTC()
-	app := &App{id: "app", env: Env{Waits: tracker, ResumePointStore: waits}}
-
-	// Unknown apps are queued, so the lookup can run.
-	if !tracker.MaybeActive("app", now, waitRecheckIntervalIdle) {
-		t.Fatal("unknown app is skipped before its first lookup")
-	}
-	tracker.Active(context.Background(), "app", now, waitRecheckIntervalIdle)
-
-	app.queueWaitReply(nil, messageEvent(10, discord.User{ID: 5}, "hi"), 1, now.Add(time.Second))
-	app.waitReplies.mu.Lock()
-	queued := len(app.waitReplies.pending) > 0 || app.waitReplies.running
-	app.waitReplies.mu.Unlock()
-	if queued {
-		t.Fatal("message of an app without waits was queued")
-	}
-
-	tracker.Add("app", now.Add(time.Minute))
-	if !tracker.MaybeActive("app", now.Add(time.Second), waitRecheckIntervalIdle) {
-		t.Fatal("app with a new wait is skipped")
-	}
-	if !tracker.MaybeActive("app", now.Add(2*time.Minute+waitRecheckIntervalIdle), waitRecheckIntervalIdle) {
-		t.Fatal("app is skipped when its lookup is due")
-	}
-}
-
-// racingWaitStore stores a wait while the first lookup runs, after the lookup
+// racingWaitStore stores a wait while a refresh runs, after the refresh
 // already missed it.
 type racingWaitStore struct {
 	fakeWaitStore
 	during func()
 }
 
-func (f *racingWaitStore) LatestWaitUntil(ctx context.Context, appID string) (null.Time, error) {
-	res, err := f.fakeWaitStore.LatestWaitUntil(ctx, appID)
+func (f *racingWaitStore) WaitChannels(ctx context.Context, now time.Time) ([]store.WaitChannel, error) {
+	res, err := f.fakeWaitStore.WaitChannels(ctx, now)
 	if f.during != nil {
 		f.during()
 		f.during = nil
@@ -249,37 +238,36 @@ func (f *racingWaitStore) LatestWaitUntil(ctx context.Context, appID string) (nu
 	return res, err
 }
 
-func TestWaitTrackerKeepsWaitsAddedDuringTheFirstLookup(t *testing.T) {
+func TestWaitTrackerKeepsWaitsAddedDuringRefresh(t *testing.T) {
 	waits := &racingWaitStore{}
 	tracker := NewWaitTracker(waits)
 	now := time.Now().UTC()
 
-	waits.during = func() { tracker.Add("app", now.Add(time.Minute)) }
-	tracker.Active(context.Background(), "app", now, waitRecheckInterval)
-	if !tracker.Active(context.Background(), "app", now.Add(time.Second), waitRecheckInterval) {
-		t.Fatal("app with a wait added during the lookup isn't active")
+	waits.during = func() { tracker.Add("app", 10, now.Add(time.Minute)) }
+	tracker.refresh(context.Background(), now)
+	if !tracker.Waiting("app", 10, now) {
+		t.Fatal("wait added during the refresh was lost")
 	}
 }
 
-func TestWaitTrackerForgetsAnsweredWaits(t *testing.T) {
+// Messages in channels without waits aren't queued at all.
+func TestQueueWaitReplySkipsChannelsWithoutWaits(t *testing.T) {
 	waits := &fakeWaitStore{}
 	tracker := NewWaitTracker(waits)
 	now := time.Now().UTC()
+	app := &App{id: "app", env: Env{Waits: tracker, ResumePointStore: waits}}
 
-	waits.timers = append(waits.timers, &model.ResumePoint{ID: "wait", WaitUntil: null.TimeFrom(now.Add(time.Hour))})
-	tracker.Add("app", now.Add(time.Hour))
-	if !tracker.Active(context.Background(), "app", now, waitRecheckInterval) {
-		t.Fatal("app with a wait isn't active")
-	}
-
-	// Answered, so its row is gone long before its timeout.
-	waits.timers = nil
-	if tracker.Active(context.Background(), "app", now.Add(waitRecheckInterval), waitRecheckInterval) {
-		t.Fatal("app is still active after its wait was answered")
+	tracker.Add("app", 10, now.Add(time.Minute))
+	app.queueWaitReply(nil, messageEvent(11, discord.User{ID: 5}, "hi"), 1, now)
+	app.waitReplies.mu.Lock()
+	queued := len(app.waitReplies.pending) > 0 || app.waitReplies.running
+	app.waitReplies.mu.Unlock()
+	if queued {
+		t.Fatal("message in a channel without waits was queued")
 	}
 }
 
-func TestWaitReplyMatches(t *testing.T) {
+func TestWaitReplyOf(t *testing.T) {
 	reaction := &gateway.MessageReactionAddEvent{UserID: 5, ChannelID: 10, MessageID: 20, Emoji: discord.Emoji{Name: "✅"}}
 	received := time.Now().UTC()
 	reply, ok := waitReplyOf(reaction, 1, received)
@@ -288,42 +276,6 @@ func TestWaitReplyMatches(t *testing.T) {
 	}
 	if got := reply.result().Object()["emoji"].String(); got != "✅" {
 		t.Fatalf("emoji = %q", got)
-	}
-
-	tests := map[string]struct {
-		rp   model.ResumePoint
-		want bool
-	}{
-		"anyone":        {model.ResumePoint{}, true},
-		"same user":     {model.ResumePoint{WaitUserID: null.StringFrom("5")}, true},
-		"other user":    {model.ResumePoint{WaitUserID: null.StringFrom("6")}, false},
-		"same message":  {model.ResumePoint{WaitMessageID: null.StringFrom("20")}, true},
-		"other message": {model.ResumePoint{WaitMessageID: null.StringFrom("21")}, false},
-		// An answer to the previous question that came in while the flow
-		// already asked the next one.
-		"wait started after":  {model.ResumePoint{CreatedAt: received.Add(time.Millisecond)}, false},
-		"wait started before": {model.ResumePoint{CreatedAt: received.Add(-time.Millisecond)}, true},
-	}
-	for name, tt := range tests {
-		if got := reply.matches(&tt.rp); got != tt.want {
-			t.Errorf("%s: matches = %v, want %v", name, got, tt.want)
-		}
-	}
-
-	// A message Discord created before the flow asked the next question,
-	// which the gateway delivered only after the flow started to wait.
-	message := messageEvent(10, discord.User{ID: 5}, "quick")
-	message.ID = 300
-	reply, _ = waitReplyOf(message, 1, received)
-	if reply.matches(&model.ResumePoint{WaitAfterID: null.StringFrom("400")}) {
-		t.Error("message created before the question continues the wait")
-	}
-	if !reply.matches(&model.ResumePoint{WaitAfterID: null.StringFrom("200")}) {
-		t.Error("message created after the question doesn't continue the wait")
-	}
-	// Sent after the question, but in before the wait was stored.
-	if !reply.matches(&model.ResumePoint{WaitAfterID: null.StringFrom("200"), CreatedAt: received.Add(time.Millisecond)}) {
-		t.Error("message that came in before the wait was stored doesn't continue it")
 	}
 
 	if _, ok := waitReplyOf(&gateway.MessageReactionAddEvent{UserID: 1, ChannelID: 10}, 1, received); ok {
@@ -405,11 +357,4 @@ func TestWaitingFlowContinuesOncePerMessage(t *testing.T) {
 		t.Fatalf("log message = %q", msg)
 	}
 	waitForPending(t, waits, 0)
-}
-
-func TestAppHasWaitBlocks(t *testing.T) {
-	e, _, _, _ := startWaitingFlow(t)
-	if !e.appForID("app").hasWaitBlocks.Load() {
-		t.Fatal("app with a wait listener has no wait blocks")
-	}
 }

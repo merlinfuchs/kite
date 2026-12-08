@@ -5,7 +5,7 @@ import { BlockDefinition } from "./types";
 
 export const discordSuspendWaitReaction: BlockDefinition = {
   type: "suspend_wait_reaction",
-  id_prefix: "reacted",
+  id_prefix: "reaction",
   title: "Wait for reaction",
   description:
     "Pause the flow until a user reacts to a message, like picking an answer, and continue with the reaction.",

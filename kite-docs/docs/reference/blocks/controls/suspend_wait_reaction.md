@@ -13,7 +13,7 @@ The `Wait for reaction` block pauses the flow until a user reacts to a message, 
 
 The block has two outputs:
 
-- **Reacted** runs with the reaction once it's added. Read the emoji with `{{result('reacted_abc').emoji}}`, using the ID of your block. It's the emoji the way Discord shows it, like ✅ or `<:name:id>`, so you can compare it in an `If` block or send it in a message.
+- **Reacted** runs with the reaction once it's added. Read the emoji with `{{result('reaction_abc').emoji}}`, using the ID of your block. It's the emoji the way Discord shows it, like ✅ or `<:name:id>`, so you can compare it in an `If` block or send it in a message.
 - **Timed out** runs when nobody reacted in time.
 
 The result also has `emoji_name`, `emoji_id` (empty for a unicode emoji), `user_id`, `channel_id`, and `message_id`.

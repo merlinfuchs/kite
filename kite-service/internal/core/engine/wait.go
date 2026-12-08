@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/diamondburned/arikawa/v3/discord"
@@ -17,15 +19,10 @@ import (
 )
 
 const (
-	// waitRecheckInterval is how often the tracker looks up an app without
-	// waiting flows again, for waits created by another process, like a
-	// webhook listener that runs in the API.
-	waitRecheckInterval = 15 * time.Second
-	// waitRecheckIntervalIdle is that for apps whose commands and event
-	// listeners have no wait blocks. Their waits are in flows of buttons,
-	// which run in this process and tell the tracker, or were stored before
-	// the process started, which the first lookup finds.
-	waitRecheckIntervalIdle = 10 * time.Minute
+	// waitRefreshInterval is how often the tracker loads the channels flows
+	// wait in, which forgets waits that were answered and finds the ones
+	// another process stored.
+	waitRefreshInterval = 15 * time.Second
 	// maxWaitsPerEvent bounds how many waiting flows one message or reaction
 	// is matched against.
 	maxWaitsPerEvent = 25
@@ -34,97 +31,112 @@ const (
 	maxQueuedReplies = 1000
 )
 
-// WaitTracker knows until when each app may have flows that wait for a
-// message or reaction, so messages of apps without any don't have to be
-// looked up in the database.
+// WaitTracker knows the channels flows wait in for a message or reaction, so
+// messages and reactions in other channels aren't looked up in the database.
+// It's read for every message and reaction, so reads don't lock.
 type WaitTracker struct {
 	store store.ResumePointStore
 
-	mu   sync.Mutex
-	apps map[string]trackedWaits
+	// channels maps each channel to when its last wait ends. It's replaced,
+	// never changed.
+	channels atomic.Pointer[map[waitChannel]time.Time]
+
+	mu sync.Mutex
+	// added collects the waits stored while a refresh runs, which its result
+	// may miss. It's nil when no refresh runs.
+	added map[waitChannel]time.Time
 }
 
-type trackedWaits struct {
-	until     time.Time
-	checkedAt time.Time
+type waitChannel struct {
+	appID     string
+	channelID discord.ChannelID
 }
 
 func NewWaitTracker(store store.ResumePointStore) *WaitTracker {
-	return &WaitTracker{
-		store: store,
-		apps:  make(map[string]trackedWaits),
-	}
+	t := &WaitTracker{store: store}
+	t.channels.Store(&map[waitChannel]time.Time{})
+	return t
 }
 
-// Add records a flow of the app that waits until until.
-func (t *WaitTracker) Add(appID string, until time.Time) {
+// Add records a flow of the app that waits in the channel until until.
+func (t *WaitTracker) Add(appID string, channelID discord.ChannelID, until time.Time) {
 	if t == nil {
 		return
 	}
 
+	key := waitChannel{appID: appID, channelID: channelID}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	// Also for apps that weren't looked up yet, so a lookup that runs right
-	// now and misses the wait can't record that the app has none.
-	tracked := t.apps[appID]
-	if until.After(tracked.until) {
-		tracked.until = until
+	if t.added != nil && until.After(t.added[key]) {
+		t.added[key] = until
 	}
-	t.apps[appID] = tracked
+	channels := *t.channels.Load()
+	if until.After(channels[key]) {
+		next := maps.Clone(channels)
+		next[key] = until
+		t.channels.Store(&next)
+	}
 }
 
-// MaybeActive reports whether the app may have flows that wait at now, from
-// what the tracker knows without looking it up. It's also true when a lookup
-// is due, which Active then makes. Apps without waits skip the rest of the
-// work for each message and reaction with it.
-func (t *WaitTracker) MaybeActive(appID string, now time.Time, recheck time.Duration) bool {
-	if t == nil || t.store == nil {
+// Waiting reports whether a flow of the app may wait in the channel at now.
+func (t *WaitTracker) Waiting(appID string, channelID discord.ChannelID, now time.Time) bool {
+	if t == nil {
 		return false
 	}
-
-	t.mu.Lock()
-	tracked, ok := t.apps[appID]
-	t.mu.Unlock()
-	return !ok || now.Sub(tracked.checkedAt) >= recheck || now.Before(tracked.until)
+	until, ok := (*t.channels.Load())[waitChannel{appID: appID, channelID: channelID}]
+	return ok && now.Before(until)
 }
 
-// Active reports whether the app may have flows that wait at now. It looks
-// the app up again after recheck, also while it has waiting flows, so a wait
-// that was answered early doesn't keep the app looking up every message until
-// its timeout.
-func (t *WaitTracker) Active(ctx context.Context, appID string, now time.Time, recheck time.Duration) bool {
-	if t == nil || t.store == nil {
-		return false
-	}
+// Run refreshes the channels until ctx is done.
+func (t *WaitTracker) Run(ctx context.Context) {
+	ticker := time.NewTicker(waitRefreshInterval)
+	defer ticker.Stop()
 
+	for {
+		t.refresh(ctx, time.Now().UTC())
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// refresh replaces the channels with the ones flows wait in at now.
+func (t *WaitTracker) refresh(ctx context.Context, now time.Time) {
 	t.mu.Lock()
-	tracked, ok := t.apps[appID]
+	t.added = make(map[waitChannel]time.Time)
 	t.mu.Unlock()
 
-	if ok && now.Sub(tracked.checkedAt) < recheck {
-		return now.Before(tracked.until)
-	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	waits, err := t.store.WaitChannels(ctx, now)
 
-	until, err := t.store.LatestWaitUntil(ctx, appID)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	added := t.added
+	t.added = nil
 	if err != nil {
-		slog.Error(
-			"Failed to look up waiting flows",
-			slog.String("app_id", appID),
-			slog.String("error", err.Error()),
-		)
-		return now.Before(tracked.until)
+		// The waits added meanwhile are in the channels already.
+		slog.Error("Failed to load the channels flows wait in", slog.String("error", err.Error()))
+		return
 	}
 
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	next := trackedWaits{until: until.Time, checkedAt: now}
-	// A wait added during the lookup may be missing from its result.
-	if latest := t.apps[appID]; latest.until.After(tracked.until) && latest.until.After(next.until) {
-		next.until = latest.until
+	channels := make(map[waitChannel]time.Time, len(waits)+len(added))
+	for _, wait := range waits {
+		id, err := discord.ParseSnowflake(wait.ChannelID)
+		if err != nil {
+			continue
+		}
+		channels[waitChannel{appID: wait.AppID, channelID: discord.ChannelID(id)}] = wait.Until
 	}
-	t.apps[appID] = next
-	return now.Before(next.until)
+	for key, until := range added {
+		if until.After(channels[key]) {
+			channels[key] = until
+		}
+	}
+	t.channels.Store(&channels)
 }
 
 // waitReply is a message or reaction that waiting flows may continue with.
@@ -142,7 +154,8 @@ type waitReply struct {
 	// receivedAt is when the event came in. Reactions only count for waits
 	// that started before it, otherwise a quick answer to the previous
 	// question would also answer the next one, which the flow asks right
-	// after it. Messages use the wait's WaitAfterID instead.
+	// after it. Messages use the wait's WaitAfterID instead, as one can come
+	// in before the wait is stored and still be sent after the question.
 	receivedAt time.Time
 }
 
@@ -196,60 +209,6 @@ func (r waitReply) result() thing.Thing {
 	return thing.Null
 }
 
-// matches reports whether the waiting flow continues with the reply.
-func (r waitReply) matches(resumePoint *model.ResumePoint) bool {
-	// A message can come in before the wait is stored and still be sent after
-	// the question, like while the flow adds reactions to it.
-	if r.waitType == flow.WaitTypeReaction && r.receivedAt.Before(resumePoint.CreatedAt) {
-		return false
-	}
-
-	if resumePoint.WaitUserID.Valid {
-		if resumePoint.WaitUserID.String != r.userID.String() {
-			return false
-		}
-	} else if r.isBot {
-		return false
-	}
-
-	// Reactions have to be on the message, a message is its own ID.
-	if r.waitType == flow.WaitTypeReaction && resumePoint.WaitMessageID.Valid && resumePoint.WaitMessageID.String != r.messageID.String() {
-		return false
-	}
-
-	// Discord's IDs tell the order it got things in, also when the gateway
-	// delivers a message only after the flow asked the next question.
-	if r.waitType == flow.WaitTypeMessage && resumePoint.WaitAfterID.Valid {
-		after, err := discord.ParseSnowflake(resumePoint.WaitAfterID.String)
-		if err == nil && discord.Snowflake(r.messageID) <= after {
-			return false
-		}
-	}
-	return true
-}
-
-// updateHasWaitBlocks sets hasWaitBlocks from the commands and event
-// listeners. Callers must hold the write lock.
-func (a *App) updateHasWaitBlocks() {
-	waits := func(data flow.FlowData) bool {
-		for _, node := range data.Nodes {
-			if node.Type == flow.FlowNodeTypeSuspendWaitMessage || node.Type == flow.FlowNodeTypeSuspendWaitReaction {
-				return true
-			}
-		}
-		return false
-	}
-
-	has := false
-	for _, cmd := range a.commands {
-		has = has || waits(cmd.cmd.FlowSource)
-	}
-	for _, listener := range a.listeners {
-		has = has || waits(listener.listener.FlowSource)
-	}
-	a.hasWaitBlocks.Store(has)
-}
-
 // waitReplyQueue holds the messages and reactions of an app until they're
 // matched against its waiting flows. They're matched one at a time, in the
 // order they came in, so the first answer is the one a flow continues with.
@@ -257,6 +216,9 @@ type waitReplyQueue struct {
 	mu      sync.Mutex
 	pending []queuedWaitReply
 	running bool
+	// droppedAt is when a reply was last dropped because the queue was full,
+	// so a flood of them logs once a minute.
+	droppedAt time.Time
 }
 
 type queuedWaitReply struct {
@@ -267,19 +229,22 @@ type queuedWaitReply struct {
 // queueWaitReply queues the message or reaction of the event for the flows
 // that wait for one.
 func (a *App) queueWaitReply(session *state.State, event gateway.Event, botID discord.UserID, receivedAt time.Time) {
-	if !a.env.Waits.MaybeActive(a.id, receivedAt, a.waitRecheckInterval()) {
-		return
-	}
 	reply, ok := waitReplyOf(event, botID, receivedAt)
-	if !ok {
+	if !ok || !a.env.Waits.Waiting(a.id, reply.channelID, receivedAt) {
 		return
 	}
 
 	q := &a.waitReplies
 	q.mu.Lock()
 	if len(q.pending) >= maxQueuedReplies {
+		logDrop := receivedAt.Sub(q.droppedAt) >= time.Minute
+		if logDrop {
+			q.droppedAt = receivedAt
+		}
 		q.mu.Unlock()
-		slog.Warn("Dropping message or reaction for waiting flows, too many are queued", slog.String("app_id", a.id))
+		if logDrop {
+			slog.Warn("Dropping messages or reactions for waiting flows, too many are queued", slog.String("app_id", a.id))
+		}
 		return
 	}
 	q.pending = append(q.pending, queuedWaitReply{session: session, reply: reply})
@@ -321,18 +286,14 @@ func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	now := time.Now().UTC()
-	if !a.env.Waits.Active(ctx, a.id, now, a.waitRecheckInterval()) {
-		return
-	}
-
 	resumePoints, err := a.env.ResumePointStore.WaitingResumePoints(ctx, a.id, store.WaitReply{
-		Type:      string(reply.waitType),
-		ChannelID: reply.channelID.String(),
-		UserID:    reply.userID.String(),
-		MessageID: reply.messageID.String(),
-		IsBot:     reply.isBot,
-	}, now, maxWaitsPerEvent)
+		Type:       string(reply.waitType),
+		ChannelID:  reply.channelID.String(),
+		UserID:     reply.userID.String(),
+		MessageID:  reply.messageID.String(),
+		IsBot:      reply.isBot,
+		ReceivedAt: reply.receivedAt,
+	}, time.Now().UTC(), maxWaitsPerEvent)
 	if err != nil {
 		slog.Error(
 			"Failed to get waiting resume points",
@@ -346,7 +307,7 @@ func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 	var result *thing.Thing
 	for _, resumePoint := range resumePoints {
 		owner := waitOwner(resumePoint)
-		if continued[owner] || !reply.matches(resumePoint) {
+		if continued[owner] {
 			continue
 		}
 		if result == nil {
@@ -359,15 +320,6 @@ func (a *App) resumeWaitingFlows(session *state.State, reply waitReply) {
 			go run()
 		}
 	}
-}
-
-// waitRecheckInterval is how often the app looks up waits it doesn't know
-// about, see WaitTracker.Active.
-func (a *App) waitRecheckInterval() time.Duration {
-	if a.hasWaitBlocks.Load() {
-		return waitRecheckInterval
-	}
-	return waitRecheckIntervalIdle
 }
 
 // waitOwner is the command, event listener or flow of a message the waiting

@@ -453,7 +453,7 @@ func (n *CompiledFlowNode) sleepDurable(ctx *FlowContext, duration time.Duration
 		return err
 	}
 
-	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration))
+	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration), nil)
 }
 
 // ResumeAfterSleep continues a flow that suspended in the sleep block n. A

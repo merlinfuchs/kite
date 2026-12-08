@@ -65,15 +65,20 @@ RETURNING *;
 -- Deleting is the commit point: a timer only resumes if this deleted it.
 DELETE FROM resume_points WHERE id = $1 AND app_id = $2 AND resume_at IS NOT NULL;
 
--- name: LatestWaitUntil :one
--- When the last of the app's flows that wait for a message or reaction stops
--- waiting, so apps without any skip looking them up for every message.
-SELECT MAX(wait_until)::TIMESTAMP FROM resume_points WHERE app_id = @app_id AND wait_channel_id IS NOT NULL;
+-- name: WaitChannels :many
+-- The channels flows wait in for a message or reaction, so messages and
+-- reactions in other channels skip looking them up.
+SELECT app_id, wait_channel_id::TEXT AS channel_id, MAX(wait_until)::TIMESTAMP AS until
+FROM resume_points
+WHERE wait_channel_id IS NOT NULL AND wait_until > @now
+GROUP BY app_id, wait_channel_id;
 
 -- name: WaitingResumePoints :many
--- Flows of the app that wait for a message or reaction of the user in the
--- channel, oldest first. The user and message are filtered here, so the limit
--- only counts waits that can match. Bots only count for waits for them by ID.
+-- Flows of the app that the message or reaction of the user in the channel
+-- continues, oldest first. Everything is filtered here, so the limit only
+-- counts waits that match. Bots only count for waits for them by ID. Messages
+-- only count when Discord created them after the flow started to wait, and
+-- reactions when they came in after it.
 SELECT * FROM resume_points
 WHERE app_id = @app_id
     AND wait_channel_id = @channel_id
@@ -81,5 +86,7 @@ WHERE app_id = @app_id
     AND wait_until > @now
     AND (wait_user_id = @user_id::TEXT OR (wait_user_id IS NULL AND NOT @is_bot::BOOLEAN))
     AND (wait_message_id IS NULL OR wait_message_id = @message_id::TEXT)
+    AND (wait_after_id IS NULL OR wait_after_id::BIGINT < CAST(@message_id::TEXT AS BIGINT))
+    AND (wait_type = 'message' OR created_at <= @received_at::TIMESTAMP)
 ORDER BY created_at
 LIMIT @max_results;

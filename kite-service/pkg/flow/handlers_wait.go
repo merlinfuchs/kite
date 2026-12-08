@@ -48,10 +48,11 @@ type Wait struct {
 	// MessageID is the message a reaction has to be added to, 0 for any
 	// message in the channel. Messages have none.
 	MessageID discord.MessageID
-	// AfterID is the newest Discord ID the flow knows before it waits, like
-	// that of the question it sent. Only messages Discord created after it
-	// count, so an answer to the previous question that was sent before the
-	// next one isn't taken as the answer to that too.
+	// AfterID is the newest Discord ID the flow knows before it waits for a
+	// message, like that of the question it sent. Only messages Discord
+	// created after it count, so an answer to the previous question that was
+	// sent before the next one isn't taken as the answer to that too. It's 0
+	// for reactions, which may be on older messages.
 	AfterID discord.Snowflake
 	Until   time.Time
 }
@@ -96,8 +97,10 @@ func executeSuspendWait(n *CompiledFlowNode, ctx *FlowContext) error {
 		return err
 	}
 
-	wait.AfterID = ctx.latestSnowflake()
-	return ctx.suspendWait(n.ID, wait)
+	if wait.Type == WaitTypeMessage {
+		wait.AfterID = ctx.latestSnowflake()
+	}
+	return ctx.suspendTimer(n.ID, wait.Until, &wait)
 }
 
 // latestSnowflake returns the newest Discord ID of the interaction or event
@@ -144,13 +147,9 @@ func (n *CompiledFlowNode) evalWait(ctx *FlowContext) (Wait, error) {
 	if n.Data.WaitFrom != WaitFromAnyone {
 		userID := ctx.Data.UserID()
 		if n.Data.UserTarget != "" {
-			target, err := ctx.EvalTemplate(n.Data.UserTarget)
+			id, err := evalSnowflake(ctx, n.Data.UserTarget, "user")
 			if err != nil {
 				return wait, err
-			}
-			id, err := discordSnowflake(target)
-			if err != nil {
-				return wait, fmt.Errorf("user %w", err)
 			}
 			userID = discord.UserID(id)
 		}
@@ -176,13 +175,9 @@ func (n *CompiledFlowNode) evalWait(ctx *FlowContext) (Wait, error) {
 	} else {
 		wait.ChannelID = ctx.Data.ChannelID()
 		if n.Data.ChannelTarget != "" {
-			target, err := ctx.EvalTemplate(n.Data.ChannelTarget)
+			id, err := evalSnowflake(ctx, n.Data.ChannelTarget, "channel")
 			if err != nil {
 				return wait, err
-			}
-			id, err := discordSnowflake(target)
-			if err != nil {
-				return wait, fmt.Errorf("channel %w", err)
 			}
 			wait.ChannelID = discord.ChannelID(id)
 		}
@@ -192,13 +187,9 @@ func (n *CompiledFlowNode) evalWait(ctx *FlowContext) (Wait, error) {
 	}
 
 	if wait.Type == WaitTypeReaction && n.Data.MessageTarget != "" {
-		target, err := ctx.EvalTemplate(n.Data.MessageTarget)
+		id, err := evalSnowflake(ctx, n.Data.MessageTarget, "message")
 		if err != nil {
 			return wait, err
-		}
-		id, err := discordSnowflake(target)
-		if err != nil {
-			return wait, fmt.Errorf("message %w", err)
 		}
 		wait.MessageID = discord.MessageID(id)
 	}

@@ -376,7 +376,10 @@ function nodeTypeDocsPage(nodeType: string) {
   let group: string | null = null;
   if (nodeType.startsWith("action_")) {
     group = "actions";
-  } else if (nodeType.startsWith("control_")) {
+  } else if (
+    nodeType.startsWith("control_") ||
+    nodeType.startsWith("suspend_wait_")
+  ) {
     group = "controls";
   } else if (nodeType.startsWith("option_")) {
     group = "options";

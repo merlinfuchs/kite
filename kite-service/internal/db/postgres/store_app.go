@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/db/postgres/pgmodel"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
+	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -310,16 +312,18 @@ func (c *Client) AppGatewayRequirements(ctx context.Context, appID string) (*sto
 		PluginResources:     row.PluginResources,
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
-		WaitsForMessages:    row.WaitsForMessages,
-		WaitsForReactions:   row.WaitsForReactions,
 	}
-	if row.WaitsForMessages || row.WaitsForReactions {
-		waits, err := c.Q.GetAppChannelWaits(ctx, appID)
-		if err != nil {
-			return nil, err
+	for _, block := range row.WaitBlocks {
+		nodeType, location, _ := strings.Cut(block, ":")
+		inChannel := location != string(flow.WaitLocationDM)
+		switch flow.FlowNodeType(nodeType) {
+		case flow.FlowNodeTypeSuspendWaitMessage:
+			res.WaitsForMessages = true
+			res.WaitsInChannelsForMessages = res.WaitsInChannelsForMessages || inChannel
+		case flow.FlowNodeTypeSuspendWaitReaction:
+			res.WaitsForReactions = true
+			res.WaitsInChannelsForReactions = res.WaitsInChannelsForReactions || inChannel
 		}
-		res.WaitsInChannelsForMessages = waits.Messages
-		res.WaitsInChannelsForReactions = waits.Reactions
 	}
 	return res, nil
 }

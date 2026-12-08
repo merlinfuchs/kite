@@ -1154,8 +1154,8 @@ func (p *ResumePointProvider) CreateResumePoint(ctx context.Context, s flow.Resu
 		WaitUntil:         waitUntil,
 		WaitAfterID:       waitAfterID,
 	})
-	if err == nil && waitUntil.Valid {
-		p.waits.Add(p.appID, waitUntil.Time)
+	if err == nil && s.Type == flow.ResumePointTypeWait && s.Wait != nil {
+		p.waits.Add(p.appID, s.Wait.ChannelID, s.Wait.Until)
 	}
 
 	return s, err

@@ -65,9 +65,9 @@ type AppGatewayRequirementsRow struct {
 	PluginResources     []string
 	HasMessageInstances bool
 	UsesVoice           bool
-	WaitsForMessages    bool
-	WaitsForReactions   bool
-	// Only set when the app waits for messages or reactions at all.
+
+	WaitsForMessages            bool
+	WaitsForReactions           bool
 	WaitsInChannelsForMessages  bool
 	WaitsInChannelsForReactions bool
 }

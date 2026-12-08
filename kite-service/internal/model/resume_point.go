@@ -35,7 +35,7 @@ type ResumePoint struct {
 	WaitUserID    null.String
 	WaitMessageID null.String
 	// WaitAfterID is the newest Discord ID the flow knew when it started to
-	// wait, only messages created after it count.
+	// wait for a message, only messages created after it count.
 	WaitAfterID null.String
 	WaitUntil   null.Time
 }

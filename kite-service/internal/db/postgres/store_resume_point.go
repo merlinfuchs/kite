@@ -107,12 +107,17 @@ func (c *Client) DeleteTimerResumePoint(ctx context.Context, appID string, id st
 	return n == 1, err
 }
 
-func (c *Client) LatestWaitUntil(ctx context.Context, appID string) (null.Time, error) {
-	res, err := c.Q.LatestWaitUntil(ctx, appID)
+func (c *Client) WaitChannels(ctx context.Context, now time.Time) ([]store.WaitChannel, error) {
+	rows, err := c.Q.WaitChannels(ctx, pgtype.Timestamp{Time: now.UTC(), Valid: true})
 	if err != nil {
-		return null.Time{}, err
+		return nil, err
 	}
-	return null.NewTime(res.Time, res.Valid), nil
+
+	res := make([]store.WaitChannel, len(rows))
+	for i, row := range rows {
+		res[i] = store.WaitChannel{AppID: row.AppID, ChannelID: row.ChannelID, Until: row.Until.Time}
+	}
+	return res, nil
 }
 
 func (c *Client) WaitingResumePoints(ctx context.Context, appID string, reply store.WaitReply, now time.Time, limit int) ([]*model.ResumePoint, error) {
@@ -124,6 +129,7 @@ func (c *Client) WaitingResumePoints(ctx context.Context, appID string, reply st
 		UserID:     reply.UserID,
 		IsBot:      reply.IsBot,
 		MessageID:  reply.MessageID,
+		ReceivedAt: pgtype.Timestamp{Time: reply.ReceivedAt.UTC(), Valid: true},
 		MaxResults: int32(limit),
 	})
 	if err != nil {

@@ -26,7 +26,7 @@ The block has two outputs:
 | Channel  | The channel to wait in. Leave it empty for the channel the flow runs in.                                                                                                       |
 | Timeout  | How many seconds to wait before **Timed out** runs, up to 7 days. Leave it empty for 5 minutes.                                                                                |
 
-Messages of the bot itself, bots, webhooks, and system messages, like a member joining, never count. To ask in DMs, send the question with a `Send direct message` block first and set **Wait in** to `The user's DMs`.
+Messages of the bot itself and system messages, like a member joining, never count. Other bots and webhooks only count when you wait for their ID. To ask in DMs, send the question with a `Send direct message` block first and set **Wait in** to `The user's DMs`.
 
 ## Examples
 

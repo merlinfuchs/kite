@@ -61,6 +61,10 @@ func NewEngine(
 }
 
 func (e *Engine) Run(ctx context.Context) {
+	if e.env.Waits != nil {
+		go e.env.Waits.Run(ctx)
+	}
+
 	populateInterval := util.IntervalOrDefault(e.env.Config.PopulateInterval, 5*time.Second)
 	removeDanglingInterval := util.IntervalOrDefault(e.env.Config.RemoveDanglingInterval, 5*time.Minute)
 

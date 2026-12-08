@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/diamondburned/arikawa/v3/api"
@@ -44,11 +43,6 @@ type App struct {
 	commandsByKey   map[command.Key]commandHandler
 	listenersByType map[model.EventListenerType][]eventRoute
 	scheduled       []*EventListener
-
-	// hasWaitBlocks is whether a command or event listener has a block that
-	// waits for a message or reaction. Apps without one rarely look up
-	// waiting flows, see queueWaitReply.
-	hasWaitBlocks atomic.Bool
 	// waitReplies continues waiting flows in the order messages and
 	// reactions came in.
 	waitReplies waitReplyQueue
@@ -80,7 +74,6 @@ func (a *App) rebuildCommandIndex() {
 		}
 	}
 	a.commandsByKey = index
-	a.updateHasWaitBlocks()
 }
 
 // rebuildListenerIndex regenerates the event type lookup of Discord listeners
@@ -99,7 +92,6 @@ func (a *App) rebuildListenerIndex() {
 	}
 	a.listenersByType = index
 	a.scheduled = scheduled
-	a.updateHasWaitBlocks()
 }
 
 func (a *App) scheduledEventListeners() []*EventListener {
