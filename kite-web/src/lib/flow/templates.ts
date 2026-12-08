@@ -401,6 +401,7 @@ export const templateFileSchema = z.object({
           .max(100)
           .regex(/^[a-zA-Z0-9_]+$/),
         scoped: z.boolean(),
+        max_age_seconds: z.number().int().min(0).optional(),
       })
     )
     .optional(),
@@ -472,7 +473,12 @@ export const bundleContentSchema = z.object({
     })
   ),
   variables: z.array(
-    z.object({ id: z.string(), name: z.string(), scoped: z.boolean() })
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      scoped: z.boolean(),
+      max_age_seconds: z.number().int().min(0).optional(),
+    })
   ),
 });
 

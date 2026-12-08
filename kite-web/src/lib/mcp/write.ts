@@ -375,19 +375,29 @@ export function registerWriteTools(
           .describe(
             "Whether it keeps a value per scope, like per user, which blocks set with their scope setting."
           ),
+        max_age_seconds: z
+          .number()
+          .int()
+          .min(60)
+          .max(365 * 86400)
+          .optional()
+          .describe(
+            "Deletes each value when it hasn't been changed for this many seconds, like for cooldowns. Reading a value doesn't count as a change. Leave it out to keep values until they're deleted."
+          ),
       },
       annotations: create,
     },
-    async ({ app_id, name, scoped }) => {
+    async ({ app_id, name, scoped, max_age_seconds }) => {
       const variable = await send<Variable>(
         "POST",
         appPath(app_id, "variables"),
-        { name, scoped } satisfies VariableCreateRequest
+        { name, scoped, max_age_seconds } satisfies VariableCreateRequest
       );
       return json({
         id: variable.id,
         name: variable.name,
         scoped: variable.scoped,
+        max_age_seconds: variable.max_age_seconds || undefined,
       });
     }
   );

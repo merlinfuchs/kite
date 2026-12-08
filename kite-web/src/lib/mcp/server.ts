@@ -245,6 +245,7 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
           id: variable.id,
           name: variable.name,
           scoped: variable.scoped,
+          max_age_seconds: variable.max_age_seconds || undefined,
         }))
       );
     }
