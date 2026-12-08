@@ -21,6 +21,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/guildevent"
 	"github.com/kitecloud/kite/kite-service/pkg/message"
+	"github.com/kitecloud/kite/kite-service/pkg/thing"
 )
 
 type App struct {
@@ -42,6 +43,9 @@ type App struct {
 	commandsByKey   map[command.Key]commandHandler
 	listenersByType map[model.EventListenerType][]eventRoute
 	scheduled       []*EventListener
+	// waitReplies continues waiting flows in the order messages and
+	// reactions came in.
+	waitReplies waitReplyQueue
 	// TODO?: Cache messages (LRUCache<*MessageInstance>)
 }
 
@@ -338,6 +342,15 @@ func (a *App) HandleEvent(appID string, session *state.State, event gateway.Even
 		if session != nil {
 			botID = session.Ready().User.ID
 		}
+
+		// Before routing, which drops DMs that no listener handles. The time
+		// is taken here, as the lookup runs later and may find waits that
+		// only started after a reaction came in.
+		switch event.(type) {
+		case *gateway.MessageCreateEvent, *gateway.MessageReactionAddEvent:
+			a.queueWaitReply(session, event, botID, time.Now().UTC())
+		}
+
 		routes, event := a.routesForEvent(event, botID)
 		for _, route := range routes {
 			go route.handler.handleEvent(route.eventType, session, event)
@@ -473,6 +486,7 @@ func (a *App) resumeFlow(
 	// from zero. Menus whose buttons wait before sending the next menu would
 	// otherwise run into the limit after a few clicks.
 	resumePoint.FlowState.DurableSleeps = 0
+	resumePoint.FlowState.ReplyWaits = 0
 
 	go a.env.executeFlowEvent(
 		context.Background(),
@@ -505,33 +519,50 @@ func (a *App) resumeNode(resumePoint *model.ResumePoint) *flow.CompiledFlowNode 
 	return node
 }
 
-// resumeFlowAfterSleep continues a flow whose durable sleep is over. The timer
-// is leased, and only deleted once everything needed to resume was found, so
-// a timer that can't resume yet, e.g. because the engine is still loading,
-// is retried when the lease is over.
+// resumeFlowAfterSleep continues a flow whose durable sleep is over, or whose
+// wait for a message or reaction timed out. The timer is leased, and only
+// deleted once everything needed to resume was found, so a timer that can't
+// resume yet, e.g. because the engine is still loading, is retried when the
+// lease is over.
 func (a *App) resumeFlowAfterSleep(resumePoint *model.ResumePoint, session *state.State) {
+	a.resumeTimer(resumePoint, session, nil)
+}
+
+// resumeTimer continues the flow of a timer, with the reply it waited for if
+// there is one.
+func (a *App) resumeTimer(resumePoint *model.ResumePoint, session *state.State, reply *thing.Thing) {
+	if run, ok := a.claimTimer(resumePoint, session, reply); ok {
+		run()
+	}
+}
+
+// claimTimer deletes the timer, so nothing else can resume it, and returns
+// what continues its flow. It's false if the timer can't resume, like when
+// it was resumed already, or its flow isn't loaded yet and it waits for its
+// lease to retry.
+func (a *App) claimTimer(resumePoint *model.ResumePoint, session *state.State, reply *thing.Thing) (func(), bool) {
 	// Deleting the owner clears its link, so the timer can never resume.
 	if !resumePoint.CommandID.Valid && !resumePoint.EventListenerID.Valid && !resumePoint.MessageInstanceID.Valid {
 		a.dropTimer(resumePoint, "its command, event listener or message was deleted")
-		return
+		return nil, false
 	}
 
 	// Not loaded yet or disabled, retried after the lease.
 	targetFlow := a.resumeFlowTarget(resumePoint)
 	if targetFlow == nil {
-		return
+		return nil, false
 	}
 
 	node := targetFlow.FindChildWithID(resumePoint.FlowNodeID, true)
 	if node == nil {
 		a.dropTimer(resumePoint, "its Wait block was deleted")
-		return
+		return nil, false
 	}
 
 	event, state, err := a.timerResumeEvent(resumePoint)
 	if err != nil {
 		a.dropTimer(resumePoint, err.Error())
-		return
+		return nil, false
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -544,22 +575,25 @@ func (a *App) resumeFlowAfterSleep(resumePoint *model.ResumePoint, session *stat
 			slog.String("resume_point_id", resumePoint.ID),
 			slog.String("error", err.Error()),
 		)
-		return
+		return nil, false
 	}
 	if !deleted {
 		// Resumed by someone else after the lease ran out.
-		return
+		return nil, false
 	}
 
-	a.env.executeFlowAfterSleep(
-		context.Background(),
-		a.id,
-		node,
-		session,
-		event,
-		a.entityLinksFromResumePoint(resumePoint),
-		&state,
-	)
+	return func() {
+		a.env.executeFlowAfterSleep(
+			context.Background(),
+			a.id,
+			node,
+			session,
+			event,
+			a.entityLinksFromResumePoint(resumePoint),
+			&state,
+			reply,
+		)
+	}, true
 }
 
 // dropTimer deletes a timer that can never resume, so it doesn't count

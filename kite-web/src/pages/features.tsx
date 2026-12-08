@@ -259,7 +259,8 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
 
 // The folders of the block reference in kite-docs.
 function docsFolder(type: string) {
-  if (type.startsWith("control_")) return "controls";
+  if (type.startsWith("control_") || type.startsWith("suspend_wait_"))
+    return "controls";
   if (type.startsWith("entry_")) return "entries";
   if (type.startsWith("option_")) return "options";
   return "actions";

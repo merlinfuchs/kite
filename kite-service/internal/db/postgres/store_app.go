@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -13,6 +14,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/db/postgres/pgmodel"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
+	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -305,12 +307,25 @@ func (c *Client) AppGatewayRequirements(ctx context.Context, appID string) (*sto
 		listenerTypes[i] = model.EventListenerType(t)
 	}
 
-	return &store.AppGatewayRequirementsRow{
+	res := &store.AppGatewayRequirementsRow{
 		EventListenerTypes:  listenerTypes,
 		PluginResources:     row.PluginResources,
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
-	}, nil
+	}
+	for _, block := range row.WaitBlocks {
+		nodeType, location, _ := strings.Cut(block, ":")
+		inChannel := location != string(flow.WaitLocationDM)
+		switch flow.FlowNodeType(nodeType) {
+		case flow.FlowNodeTypeSuspendWaitMessage:
+			res.WaitsForMessages = true
+			res.WaitsInChannelsForMessages = res.WaitsInChannelsForMessages || inChannel
+		case flow.FlowNodeTypeSuspendWaitReaction:
+			res.WaitsForReactions = true
+			res.WaitsInChannelsForReactions = res.WaitsInChannelsForReactions || inChannel
+		}
+	}
+	return res, nil
 }
 
 func (c *Client) DisabledAppIDsUpdatedSince(ctx context.Context, updatedSince time.Time) ([]string, error) {

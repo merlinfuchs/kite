@@ -377,6 +377,12 @@ type ResumePoint struct {
 	LastUsedAt        pgtype.Timestamp
 	ResumeAt          pgtype.Timestamp
 	InteractionToken  pgtype.Text
+	WaitType          pgtype.Text
+	WaitChannelID     pgtype.Text
+	WaitUserID        pgtype.Text
+	WaitMessageID     pgtype.Text
+	WaitUntil         pgtype.Timestamp
+	WaitAfterID       pgtype.Text
 }
 
 type Session struct {

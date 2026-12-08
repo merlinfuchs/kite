@@ -65,6 +65,11 @@ type AppGatewayRequirementsRow struct {
 	PluginResources     []string
 	HasMessageInstances bool
 	UsesVoice           bool
+
+	WaitsForMessages            bool
+	WaitsForReactions           bool
+	WaitsInChannelsForMessages  bool
+	WaitsInChannelsForReactions bool
 }
 
 type AppStore interface {

@@ -38,6 +38,9 @@ const (
 	ResumePointTypeModal             ResumePointType = "modal"
 	ResumePointTypeMessageComponents ResumePointType = "message_components"
 	ResumePointTypeTimer             ResumePointType = "timer"
+	// ResumePointTypeWait waits for a message or reaction. It's a timer too,
+	// which continues with the timeout branch at ResumeAt.
+	ResumePointTypeWait ResumePointType = "wait"
 )
 
 type ResumePoint struct {
@@ -46,7 +49,10 @@ type ResumePoint struct {
 	NodeID string
 	State  FlowContextState
 
-	// ResumeAt and InteractionToken are only set for timers.
+	// ResumeAt and InteractionToken are only set for timers and waits.
 	ResumeAt         time.Time
 	InteractionToken string
+
+	// Wait is only set for waits.
+	Wait *Wait
 }

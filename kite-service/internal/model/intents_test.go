@@ -23,3 +23,25 @@ func TestIntentsJSON(t *testing.T) {
 		t.Error("unknown intent parsed")
 	}
 }
+
+// Waits in the user's DMs only need the DM intents. Waits in a channel also
+// need them, as the channel is a DM when the flow runs in one.
+func TestWaitIntents(t *testing.T) {
+	inDMs := AppGatewayRequirements{WaitsForMessages: true, WaitsForReactions: true}.Intents()
+	want := Intents(gateway.IntentDirectMessages | gateway.IntentDirectMessageReactions)
+	if inDMs&want != want {
+		t.Errorf("waits in DMs lack DM intents: %v", inDMs)
+	}
+	if gateway.Intents(inDMs)&(gateway.IntentGuildMessages|gateway.IntentGuildMessageReactions) != 0 {
+		t.Errorf("waits in DMs request server intents: %v", inDMs)
+	}
+
+	inChannels := AppGatewayRequirements{
+		WaitsForMessages: true, WaitsForReactions: true,
+		WaitsInChannelsForMessages: true, WaitsInChannelsForReactions: true,
+	}.Intents()
+	want |= Intents(gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions)
+	if inChannels&want != want {
+		t.Errorf("waits in channels lack intents: %v", inChannels)
+	}
+}

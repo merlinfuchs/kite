@@ -172,18 +172,25 @@ func (c *FlowContext) IsEntry() bool {
 
 // suspendTimer saves the flow so it continues after the node at resumeAt. The
 // interaction token is kept so the flow can still respond afterwards, as long
-// as Discord accepts the token.
-func (c *FlowContext) suspendTimer(nodeID string, resumeAt time.Time) error {
+// as Discord accepts the token. With a wait, the flow continues earlier with
+// the message or reaction it waits for, and at resumeAt with its timeout
+// branch.
+func (c *FlowContext) suspendTimer(nodeID string, resumeAt time.Time, wait *Wait) error {
 	var token string
 	if interaction := c.Data.Interaction(); interaction != nil {
 		token = interaction.Token
 	}
 
+	t := ResumePointTypeTimer
+	if wait != nil {
+		t = ResumePointTypeWait
+	}
 	_, err := c.saveResumePoint(ResumePoint{
-		Type:             ResumePointTypeTimer,
+		Type:             t,
 		NodeID:           nodeID,
 		ResumeAt:         resumeAt,
 		InteractionToken: token,
+		Wait:             wait,
 	})
 	return err
 }
@@ -199,11 +206,17 @@ func (c *FlowContext) suspend(t ResumePointType, resumePointID string, nodeID st
 // saveResumePoint stores rp with a snapshot of the current state.
 func (c *FlowContext) saveResumePoint(rp ResumePoint) (*ResumePoint, error) {
 	rp.State = c.FlowContextState.Copy()
-	if rp.Type == ResumePointTypeTimer {
+	switch rp.Type {
+	case ResumePointTypeTimer:
 		// The flow continues with the same trigger, so it isn't an earlier one.
 		rp.State.ResumeTrigger = newFlowTrigger(c.Data)
 		rp.State.DurableSleeps++
-	} else {
+	case ResumePointTypeWait:
+		// The message or reaction is the block's result, the flow continues
+		// with the same trigger.
+		rp.State.ResumeTrigger = newFlowTrigger(c.Data)
+		rp.State.ReplyWaits++
+	default:
 		rp.State.recordTrigger(c.Data)
 	}
 

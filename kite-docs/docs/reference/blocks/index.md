@@ -152,6 +152,8 @@ Integration blocks use services outside of Discord. They have their own **Integr
 - [Exit loop](./controls/control_loop_exit.md) - Exit loops early
 - [End flow](./controls/control_flow_end.md) - Stop the flow early
 - [Wait](./controls/control_sleep.md) - Pause flow execution
+- [Wait for message](./controls/suspend_wait_message.md) - Pause the flow until a user sends a message
+- [Wait for reaction](./controls/suspend_wait_reaction.md) - Pause the flow until a user reacts to a message
 
 ## Command options
 

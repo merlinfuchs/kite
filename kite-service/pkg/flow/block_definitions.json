@@ -3095,6 +3095,40 @@
       "result": null
     },
     {
+      "type": "suspend_wait_message",
+      "title": "Wait for message",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "discord_message",
+        "list": false
+      }
+    },
+    {
+      "type": "suspend_wait_reaction",
+      "title": "Wait for reaction",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
       "type": "control_flow_end",
       "title": "End flow",
       "credits": null,

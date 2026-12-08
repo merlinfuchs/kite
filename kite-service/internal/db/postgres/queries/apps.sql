@@ -228,15 +228,18 @@ WHERE id = @id RETURNING *;
 -- name: GetAppIDsWithGatewayRequirementsChangedSince :many
 SELECT el.app_id FROM event_listeners el
 WHERE el.updated_at > $1
-    AND (el.source = 'discord' OR el.flow_source::text LIKE '%"action_voice_audio_play"%')
+    AND (el.source = 'discord'
+        OR el.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%']))
 UNION
 SELECT pi.app_id FROM plugin_instances pi WHERE pi.updated_at > $1
 UNION
 SELECT c.app_id FROM commands c
-WHERE c.enabled AND c.updated_at > $1 AND c.flow_source::text LIKE '%"action_voice_audio_play"%'
+WHERE c.enabled AND c.updated_at > $1
+    AND c.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%'])
 UNION
 SELECT m.app_id FROM message_instances mi JOIN messages m ON m.id = mi.message_id
-WHERE mi.updated_at > $1 AND mi.flow_sources::text LIKE '%"action_voice_audio_play"%';
+WHERE mi.updated_at > $1
+    AND mi.flow_sources::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%']);
 
 -- Everything the gateway needs to decide which intents to identify with.
 -- Plugin resources come back as "plugin_id:resource_id" so this stays a single
@@ -248,6 +251,11 @@ WHERE mi.updated_at > $1 AND mi.flow_sources::text LIKE '%"action_voice_audio_pl
 --
 -- uses_voice turns GUILD_VOICE_STATES on for apps with flows that play audio,
 -- which needs the bot's own voice state updates to join voice channels.
+--
+-- wait_blocks are the wait blocks of the app's flows as "type:location", like
+-- "suspend_wait_message:dm". A wait turns on the DM intents for its event, as
+-- a wait in "a channel" is in a DM when the flow runs in one, and the server
+-- intents unless it waits in the user's DMs.
 -- name: GetAppGatewayRequirements :one
 SELECT
     coalesce(
@@ -280,7 +288,27 @@ SELECT
         JOIN message_instances mi ON mi.message_id = m.id
         WHERE m.app_id = $1
             AND mi.flow_sources::text LIKE '%"action_voice_audio_play"%'
-    ) AS uses_voice;
+    ) AS uses_voice,
+    coalesce((
+        SELECT array_agg(DISTINCT (w.node->>'type') || ':' || coalesce(w.node->'data'->>'wait_location', 'channel'))
+        FROM (
+            SELECT jsonb_path_query(c.flow_source, '$.nodes[*] ? (@.type starts with "suspend_wait_")') AS node
+            FROM commands c
+            WHERE c.app_id = $1 AND c.enabled
+                AND c.flow_source::text LIKE '%"suspend_wait_%'
+            UNION ALL
+            SELECT jsonb_path_query(el.flow_source, '$.nodes[*] ? (@.type starts with "suspend_wait_")')
+            FROM event_listeners el
+            WHERE el.app_id = $1 AND el.enabled
+                AND el.flow_source::text LIKE '%"suspend_wait_%'
+            UNION ALL
+            SELECT jsonb_path_query(mi.flow_sources, '$.*.nodes[*] ? (@.type starts with "suspend_wait_")')
+            FROM messages m
+            JOIN message_instances mi ON mi.message_id = m.id
+            WHERE m.app_id = $1
+                AND mi.flow_sources::text LIKE '%"suspend_wait_%'
+        ) w
+    ), '{}')::TEXT[] AS wait_blocks;
 
 -- name: HasAppFlows :one
 -- Messages only count once they're posted with flows, otherwise they can't run.

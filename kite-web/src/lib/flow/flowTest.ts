@@ -8,6 +8,7 @@ import {
   TestNoteAIChoiceNotAsked,
   TestNoteMocked,
   TestNoteNotRun,
+  TestNoteReplyNotWaited,
   TestNoteSignatureNotChecked,
   TestNoteWaitSkipped,
 } from "../types/flow.gen";
@@ -197,6 +198,8 @@ const noteTexts: Record<string, string> = {
     "The signature isn't checked in tests, so the request counts as valid. Set a test result to test an invalid one.",
   [TestNoteMocked]: "Used the test result you set.",
   [TestNoteWaitSkipped]: "Tests don't wait, so the flow went on right away.",
+  [TestNoteReplyNotWaited]:
+    "Nobody can reply in tests, so it timed out. Set a test result to test a reply.",
 };
 
 // The notes of blocks that can be given a test result.
@@ -205,6 +208,7 @@ const mockableNotes = new Set<string>([
   TestNoteAIChoiceNotAsked,
   TestNoteAICheckNotAsked,
   TestNoteSignatureNotChecked,
+  TestNoteReplyNotWaited,
   TestNoteMocked,
 ]);
 

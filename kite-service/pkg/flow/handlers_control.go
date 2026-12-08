@@ -453,19 +453,33 @@ func (n *CompiledFlowNode) sleepDurable(ctx *FlowContext, duration time.Duration
 		return err
 	}
 
-	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration))
+	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration), nil)
 }
 
-// ResumeAfterSleep continues a flow that suspended in the sleep block n. The
-// blocks that led to the sleep don't run again, so errors are handled here
-// like they would have been by them.
+// ResumeAfterSleep continues a flow that suspended in the sleep block n. A
+// block that waits for a message or reaction continues with its timeout
+// branch, as nothing came in time.
 func (n *CompiledFlowNode) ResumeAfterSleep(ctx *FlowContext) error {
+	if n.IsWait() {
+		return n.resume(ctx, func() error {
+			return n.ExecuteChildrenByHandle(ctx, "timeout")
+		})
+	}
+	return n.resume(ctx, func() error {
+		return n.ExecuteChildren(ctx)
+	})
+}
+
+// resume continues a flow that suspended in n with run. The blocks that led
+// to n don't run again, so errors are handled here like they would have been
+// by them.
+func (n *CompiledFlowNode) resume(ctx *FlowContext, run func() error) error {
 	if err := ctx.startOperation(0); err != nil {
 		return traceError(n, err)
 	}
 	defer ctx.endOperation()
 
-	err := n.ExecuteChildren(ctx)
+	err := run()
 
 	// Like normal execution, an error goes to the nearest Error Handler, and
 	// an error in its error branch to the next one.

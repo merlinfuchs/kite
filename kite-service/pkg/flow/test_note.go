@@ -16,6 +16,8 @@ const (
 	// Verify Webhook, which takes the valid branch.
 	TestNoteSignatureNotChecked TestNoteCode = "signature_not_checked"
 	TestNoteWaitSkipped         TestNoteCode = "wait_skipped"
+	// Wait for message and Wait for reaction, which time out.
+	TestNoteReplyNotWaited TestNoteCode = "reply_not_waited"
 )
 
 // TestNote is how a block ran differently than it would outside of a test.
