@@ -226,13 +226,26 @@ func executeActionBloxlinkUserUpdate(n *CompiledFlowNode, ctx *FlowContext) erro
 	}
 
 	path := fmt.Sprintf("/v4/public/guilds/%s/update-user/%s", guildID, userID)
-	err = integrationJSONRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil, nil)
+	resp, err := integrationRequest(ctx, integrations["bloxlink"], http.MethodPost, path, nil)
 	var integrationErr *integrationError
 	if errors.As(err, &integrationErr) && integrationErr.Status == http.StatusNotFound {
 		return fmt.Errorf("Bloxlink couldn't update the member, they may not be in the server: %w", err)
 	}
 	if err != nil {
 		return err
+	}
+
+	// Bloxlink answers null once it accepted the update. Its errors have an
+	// error field, which a successful status doesn't rule out.
+	var res struct {
+		Error   string `json:"error"`
+		Success *bool  `json:"success"`
+	}
+	if json.Unmarshal(resp, &res) == nil && (res.Error != "" || (res.Success != nil && !*res.Success)) {
+		if res.Error == "" {
+			res.Error = "no reason given"
+		}
+		return fmt.Errorf("Bloxlink couldn't update the member: %s", res.Error)
 	}
 	return n.ExecuteChildren(ctx)
 }

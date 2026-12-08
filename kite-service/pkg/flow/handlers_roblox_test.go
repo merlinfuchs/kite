@@ -273,10 +273,38 @@ func TestBloxlinkUserUpdateErrors(t *testing.T) {
 	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "abc", GuildTarget: "456"}, &redirectCheckingHTTPProvider{})
 	assert.ErrorContains(t, err, "user must be an ID")
 
+	// An error in a successful response still fails the block.
+	for body, msg := range map[string]string{
+		`{"error":"Missing permissions"}`: "Missing permissions",
+		`{"success":false}`:               "no reason given",
+	} {
+		err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123", GuildTarget: "456"}, &redirectCheckingHTTPProvider{body: body})
+		assert.ErrorContains(t, err, msg, body)
+	}
+
 	httpProvider := &redirectCheckingHTTPProvider{}
 	err = executeBloxlinkUserUpdate(t, FlowNodeData{UserTarget: "123"}, httpProvider)
 	assert.ErrorContains(t, err, "needs a server")
 	assert.Nil(t, httpProvider.req)
+}
+
+// Test runs don't call services other than Discord, which the integrations a
+// block needs tell.
+func TestCallsExternalService(t *testing.T) {
+	for _, nodeType := range []FlowNodeType{
+		FlowNodeTypeActionRobloxUserGet,
+		FlowNodeTypeActionBloxlinkUserGet,
+		FlowNodeTypeActionBloxlinkMemberList,
+		FlowNodeTypeActionBloxlinkUserUpdate,
+		FlowNodeTypeActionRobloxGroupMemberRoleEdit,
+		FlowNodeTypeActionHTTPRequest,
+		"action_erlc_command_run",
+	} {
+		assert.True(t, (&CompiledFlowNode{Type: nodeType}).callsExternalService(), nodeType)
+	}
+	for _, nodeType := range []FlowNodeType{FlowNodeTypeActionMessageCreate, FlowNodeTypeActionMemberBan, FlowNodeTypeActionLog} {
+		assert.False(t, (&CompiledFlowNode{Type: nodeType}).callsExternalService(), nodeType)
+	}
 }
 
 // openCloudTestProvider answers Open Cloud requests by method and path,
