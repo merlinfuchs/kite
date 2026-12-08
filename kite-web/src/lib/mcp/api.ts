@@ -10,7 +10,7 @@ export type KiteAPI = <T>(
   init?: RequestInit
 ) => Promise<APIResponse<T>>;
 
-// clientIp is the IP of the MCP client. nginx trusts X-Real-IP from the same
+// clientIp is the IP of the MCP client. Caddy trusts X-Real-IP from the same
 // machine, so it limits each client by its own IP. Without it, the
 // requests count towards the limit of the pages the server renders.
 export function kiteAPI(token: string, clientIp?: string): KiteAPI {

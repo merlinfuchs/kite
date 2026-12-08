@@ -19,10 +19,30 @@ import (
 
 var variableNameRegex = regexp.MustCompile(`^[a-zA-Z0-9_]+$`)
 
+// MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+// its last update a stored variable value can be kept before auto-deletion
+// (when MaxAgeSeconds is not 0).
+const (
+	MinVariableMaxAgeSeconds = 60          // 1 minute
+	MaxVariableMaxAgeSeconds = 365 * 86400 // 365 days
+)
+
+func validateVariableMaxAgeSeconds(value any) error {
+	seconds, _ := value.(int)
+	if seconds == 0 {
+		return nil
+	}
+	if seconds < MinVariableMaxAgeSeconds || seconds > MaxVariableMaxAgeSeconds {
+		return errors.New("must be between 1 minute and 365 days")
+	}
+	return nil
+}
+
 type Variable struct {
 	ID              string      `json:"id"`
 	Name            string      `json:"name"`
 	Scoped          bool        `json:"scoped"`
+	MaxAgeSeconds   int         `json:"max_age_seconds"`
 	AppID           string      `json:"app_id"`
 	BundleInstallID null.String `json:"bundle_install_id"`
 	TotalValues     null.Int    `json:"total_values"`
@@ -35,8 +55,9 @@ type VariableGetResponse = Variable
 type VariableListResponse = []*Variable
 
 type VariableCreateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name          string `json:"name"`
+	Scoped        bool   `json:"scoped"`
+	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
 }
 
 func (req VariableCreateRequest) Validate() error {
@@ -47,6 +68,10 @@ func (req VariableCreateRequest) Validate() error {
 			validation.Length(1, 100),
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
+		),
+		validation.Field(
+			&req.MaxAgeSeconds,
+			validation.By(validateVariableMaxAgeSeconds),
 		),
 	)
 }
@@ -66,8 +91,9 @@ func (req VariablesImportRequest) Validate() error {
 type VariablesImportResponse = []*Variable
 
 type VariableUpdateRequest struct {
-	Name   string `json:"name"`
-	Scoped bool   `json:"scoped"`
+	Name          string `json:"name"`
+	Scoped        bool   `json:"scoped"`
+	MaxAgeSeconds int    `json:"max_age_seconds,omitempty"`
 }
 
 func (req VariableUpdateRequest) Validate() error {
@@ -78,6 +104,10 @@ func (req VariableUpdateRequest) Validate() error {
 			validation.Length(1, 100),
 			validation.Match(variableNameRegex).
 				Error("must only consist of letters, numbers, and underscores"),
+		),
+		validation.Field(
+			&req.MaxAgeSeconds,
+			validation.By(validateVariableMaxAgeSeconds),
 		),
 	)
 }
@@ -95,6 +125,7 @@ func VariableToWire(variable *model.Variable) *Variable {
 		ID:              variable.ID,
 		Name:            variable.Name,
 		Scoped:          variable.Scoped,
+		MaxAgeSeconds:   variable.MaxAgeSeconds,
 		AppID:           variable.AppID,
 		BundleInstallID: variable.BundleInstallID,
 		CreatedAt:       variable.CreatedAt,

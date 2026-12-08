@@ -144,3 +144,42 @@ func TestVariableNameTaken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, code)
 	assert.Equal(t, "duplicate_name", errorCode(res))
 }
+
+type captureVariableStore struct {
+	store.VariableStore
+	saved *model.Variable
+}
+
+func (s *captureVariableStore) CreateVariable(ctx context.Context, variable *model.Variable) (*model.Variable, error) {
+	s.saved = variable
+	return variable, nil
+}
+
+func (s *captureVariableStore) UpdateVariable(ctx context.Context, variable *model.Variable) (*model.Variable, error) {
+	s.saved = variable
+	return variable, nil
+}
+
+func TestVariableMaxAgeSeconds(t *testing.T) {
+	s := &captureVariableStore{}
+	h := NewVariableHandler(s, &memoryValueStore{})
+	variable := &model.Variable{ID: "var"}
+
+	code, res := request(t, nil, http.MethodPost, "/variables", `{"name":"xp","scoped":true,"max_age_seconds":86400}`, handler.TypedWithBody(h.HandleVariableCreate))
+	require.Equal(t, http.StatusOK, code, res)
+	assert.Equal(t, 86400, s.saved.MaxAgeSeconds)
+
+	code, res = request(t, variable, http.MethodPatch, "/variables/var", `{"name":"xp","scoped":false,"max_age_seconds":300}`, handler.TypedWithBody(h.HandleVariableUpdate))
+	require.Equal(t, http.StatusOK, code, res)
+	assert.Equal(t, 300, s.saved.MaxAgeSeconds)
+
+	for _, invalid := range []string{"-1", "1", "59", "31536001"} {
+		code, res = request(t, nil, http.MethodPost, "/variables", `{"name":"xp","scoped":false,"max_age_seconds":`+invalid+`}`, handler.TypedWithBody(h.HandleVariableCreate))
+		assert.Equal(t, http.StatusBadRequest, code, invalid)
+		assert.Equal(t, "validation_failed", errorCode(res), invalid)
+
+		code, res = request(t, variable, http.MethodPatch, "/variables/var", `{"name":"xp","scoped":false,"max_age_seconds":`+invalid+`}`, handler.TypedWithBody(h.HandleVariableUpdate))
+		assert.Equal(t, http.StatusBadRequest, code, invalid)
+		assert.Equal(t, "validation_failed", errorCode(res), invalid)
+	}
+}

@@ -104,6 +104,37 @@ func (m *SubscriptionManager) changePaddlePlan(
 	return m.Sync(ctx, sub, appID)
 }
 
+// ErrNotResumable is returned for subscriptions that aren't cancelled at the
+// end of their period, like ones that already ended.
+var ErrNotResumable = errors.New("subscription has no scheduled cancellation")
+
+// Resume removes the scheduled cancellation of the Paddle subscription, so it
+// renews again on the date it would have ended.
+func (m *SubscriptionManager) Resume(ctx context.Context, subscription *model.Subscription, appID string) (*model.Subscription, error) {
+	current, err := m.getPaddleSubscription(ctx, subscription.PaddleSubscriptionID.String)
+	if err != nil {
+		return nil, err
+	}
+	if current.Status != paddle.SubscriptionStatusActive || current.ScheduledChange == nil ||
+		current.ScheduledChange.Action != paddle.ScheduledChangeActionCancel {
+		return nil, ErrNotResumable
+	}
+
+	res, err := m.paddle.UpdateSubscription(ctx, &paddle.UpdateSubscriptionRequest{
+		SubscriptionID:  subscription.PaddleSubscriptionID.String,
+		ScheduledChange: paddle.NewNullPatchField[*paddle.SubscriptionScheduledChange](),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to remove scheduled cancellation in Paddle: %w", err)
+	}
+
+	sub, err := m.subscriptionFromPaddle(res, subscription.UserID)
+	if err != nil {
+		return nil, err
+	}
+	return m.Sync(ctx, sub, appID)
+}
+
 // paddleItems are the items of a subscription: its plan and any units of the
 // credit add-on.
 type paddleItems struct {

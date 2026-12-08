@@ -115,6 +115,10 @@ func (c *Client) CreateApp(ctx context.Context, app *model.App) (*model.App, err
 			String: app.DiscordVerifyKey.String,
 			Valid:  app.DiscordVerifyKey.Valid,
 		},
+		DiscordAvatar: pgtype.Text{
+			String: app.DiscordAvatar.String,
+			Valid:  app.DiscordAvatar.Valid,
+		},
 		CreatedAt: pgtype.Timestamp{Time: app.CreatedAt.UTC(), Valid: true},
 		UpdatedAt: pgtype.Timestamp{Time: app.UpdatedAt.UTC(), Valid: true},
 	})
@@ -248,6 +252,7 @@ func (c *Client) SwitchSharedAppToOwn(ctx context.Context, opts store.SharedAppS
 		DiscordID:        pgtype.Text{String: opts.DiscordID, Valid: true},
 		DiscordToken:     pgtype.Text{String: opts.DiscordToken, Valid: true},
 		DiscordVerifyKey: pgtype.Text{String: opts.DiscordVerifyKey.String, Valid: opts.DiscordVerifyKey.Valid},
+		DiscordAvatar:    pgtype.Text{String: opts.DiscordAvatar.String, Valid: opts.DiscordAvatar.Valid},
 		UpdatedAt:        pgtype.Timestamp{Time: opts.UpdatedAt.UTC(), Valid: true},
 	})
 	if err != nil {
@@ -383,6 +388,14 @@ func (c *Client) UpdateAppDiscordVerifyKey(ctx context.Context, appID string, ve
 	})
 }
 
+func (c *Client) UpdateAppDiscordAvatar(ctx context.Context, appID string, avatar null.String) (bool, error) {
+	n, err := c.Q.UpdateAppDiscordAvatar(ctx, pgmodel.UpdateAppDiscordAvatarParams{
+		ID:            appID,
+		DiscordAvatar: pgtype.Text{String: avatar.String, Valid: avatar.Valid},
+	})
+	return n > 0, err
+}
+
 func marshalCommandsDeployError(deployErr *model.CommandsDeployError) ([]byte, error) {
 	if deployErr == nil {
 		return nil, nil
@@ -475,6 +488,7 @@ func rowToApp(row pgmodel.App) (*model.App, error) {
 		DiscordUserInstallCount: null.NewInt(int64(row.DiscordUserInstallCount.Int32), row.DiscordUserInstallCount.Valid),
 		DiscordCountsUpdatedAt:  null.NewTime(row.DiscordCountsUpdatedAt.Time, row.DiscordCountsUpdatedAt.Valid),
 		DiscordVerifyKey:        null.NewString(row.DiscordVerifyKey.String, row.DiscordVerifyKey.Valid),
+		DiscordAvatar:           null.NewString(row.DiscordAvatar.String, row.DiscordAvatar.Valid),
 
 		CreditsPausedAt:      null.NewTime(row.CreditsPausedAt.Time, row.CreditsPausedAt.Valid),
 		CreditNoticesEnabled: row.CreditNoticesEnabled,

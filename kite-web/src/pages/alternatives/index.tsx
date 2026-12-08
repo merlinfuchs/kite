@@ -40,7 +40,20 @@ const botMakers: {
     paidPlans: "$12.50 a month or $75 a year per bot.",
     bestFor:
       "Switching on ready-made modules like tickets, giveaways, and reaction roles instead of building commands.",
-    lastChecked: "November 2026",
+    lastChecked: "December 2026",
+  },
+  {
+    name: "MEE6 Bot Maker",
+    href: "/alternatives/mee6-bot-maker",
+    linkLabel: "Kite vs. MEE6 Bot Maker",
+    summary:
+      "MEE6's AI bot maker, in beta. You describe a module, the AI writes its code, and the module runs on the MEE6 bot. It has 158 ready-made modules you can try in a simulated server.",
+    freePlan:
+      "250 credits once to build and test with the AI. Running modules on a server is free for 3 days, then it needs a paid plan.",
+    paidPlans: "€19.99 a month for 1 server, or €49.99 for 5.",
+    bestFor:
+      "Servers that already use MEE6, with modules that give Levels XP or Economy coins.",
+    lastChecked: "December 2026",
   },
   {
     name: "Bot Designer for Discord (BDFD)",
@@ -52,7 +65,7 @@ const botMakers: {
       "Free, but your bot runs on hosting time that you earn with a button or by watching ads.",
     bestFor:
       "Building your bot on your phone, or if you already know BDScript.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
   {
     name: "inventor.bot",
@@ -64,19 +77,19 @@ const botMakers: {
       "2 bots, each on up to 15 servers, with 15 commands and events combined. The status shows an invt.bot ad, and a bot goes offline after 14 days without an event.",
     bestFor:
       "Building your bot with an AI agent of your choice, or storing data in a built-in database.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
   {
     name: "SCNX",
     href: "/alternatives/scnx",
     linkLabel: "Kite vs. SCNX",
     summary:
-      "A bot maker built around ready-made modules, like social media notifications, tickets, and modmail.",
+      "A bot maker built around ready-made modules, like social media notifications, tickets, and modmail. Its visual editor for custom commands is in beta.",
     freePlan:
-      'One server per bot and 10 custom triggers. Embeds say "Powered by scnx.xyz", and you watch an ad every 7 to 14 days to keep the bot online.',
+      'One server per bot and 10 custom triggers. Embeds say "Powered by scnx.xyz", and you watch an ad every 14 days to keep the bot online.',
     bestFor:
       "Dozens of modules you switch on, for a bot that only needs one server.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
   {
     name: "FromFlow",
@@ -87,17 +100,17 @@ const botMakers: {
     freePlan: "No free plan. The 3-day trial needs a $1 card check.",
     paidPlans: "$4.99 a month, or a one-time payment for lifetime access.",
     bestFor: "Ready-made apps, or paying once instead of every month.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
   {
     name: "BotWiz",
     href: "/alternatives/botwiz",
     linkLabel: "Kite vs. BotWiz",
     summary:
-      "A block-based bot builder that can also host bots you wrote yourself in Node.js or Python.",
+      "A block-based bot builder with an AI assistant. It can also host bots you wrote yourself in Node.js or Python.",
     freePlan: "No free plan. After a 7-day trial it needs a subscription.",
     bestFor: "Hosting your own Node.js or Python bot in the same place.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
   {
     name: "VibeBot",
@@ -110,7 +123,7 @@ const botMakers: {
     paidPlans: "$5 a month for your own bot, or $10 with the AI builder.",
     bestFor:
       "AI that writes real code, a music player, or exporting your bot's code.",
-    lastChecked: "October 2026",
+    lastChecked: "December 2026",
   },
 ];
 
@@ -132,7 +145,7 @@ export default function AlternativesPage() {
   return (
     <HomeLayout
       title="Best free Discord bot makers in 2026"
-      description="Eight Discord bot builders compared, including Kite, BotGhost, BDFD, and inventor.bot. See which ones are free, what each free plan includes, and when each one is the better choice."
+      description="Nine Discord bot builders compared, including Kite, BotGhost, MEE6 Bot Maker, and BDFD. See which ones are free, what each free plan includes, and when each one is the better choice."
       jsonLd={jsonLd}
     >
       <section className="container py-16 md:py-24 text-center max-w-3xl">
@@ -141,7 +154,7 @@ export default function AlternativesPage() {
         </h1>
         <p className="text-xl text-muted-foreground mt-6">
           See what each free plan includes and when each bot maker is the better
-          choice. We checked every plan in October or November 2026.
+          choice. We checked every plan in December 2026.
         </p>
       </section>
 

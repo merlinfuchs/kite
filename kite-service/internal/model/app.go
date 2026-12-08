@@ -45,6 +45,11 @@ type App struct {
 	// interactions and webhook events with. It's stored when the app is
 	// created, or for older apps the first time a flow needs it.
 	DiscordVerifyKey null.String
+	// DiscordAvatar is the avatar hash of the app's bot, null when it has
+	// none. It's stored when the token is set, the avatar is changed in Kite
+	// and the bot connects, so it's known while the bot isn't running. Shared
+	// apps never have one.
+	DiscordAvatar null.String
 
 	// CreditsPausedAt is when the app was paused for using all of its credits
 	// for the month. Paused apps stay enabled and connected, so their bot can

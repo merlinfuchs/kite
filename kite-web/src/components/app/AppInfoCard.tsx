@@ -108,11 +108,9 @@ export default function AppInfoCard() {
           </ul>
         </div>
         <Separator className="my-4" />
-        <div className="grid gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="font-semibold">Subscription plan</div>
-          <div>
-            <Badge className="px-3 py-1">{plan?.title ?? "-"}</Badge>
-          </div>
+          <Badge className="px-3 py-1">{plan?.title ?? "-"}</Badge>
         </div>
       </CardContent>
     </Card>

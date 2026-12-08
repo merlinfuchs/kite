@@ -26,6 +26,7 @@ type SharedAppSwitchOpts struct {
 	DiscordID        string
 	DiscordToken     string
 	DiscordVerifyKey null.String
+	DiscordAvatar    null.String
 	UpdatedAt        time.Time
 }
 
@@ -127,6 +128,9 @@ type AppStore interface {
 	DelayAppCommandsDeploy(ctx context.Context, appID string, err *model.CommandsDeployError) error
 	UpdateAppDiscordCounts(ctx context.Context, appID string, guildCount int, userInstallCount int) error
 	UpdateAppDiscordVerifyKey(ctx context.Context, appID string, verifyKey string) error
+	// UpdateAppDiscordAvatar stores the avatar hash of the app's bot, null for
+	// none, and reports whether it changed. Shared apps are left alone.
+	UpdateAppDiscordAvatar(ctx context.Context, appID string, avatar null.String) (bool, error)
 
 	Collaborator(ctx context.Context, appID string, userID string) (*model.AppCollaborator, error)
 	CollaboratorsByApp(ctx context.Context, appID string) ([]*model.AppCollaborator, error)

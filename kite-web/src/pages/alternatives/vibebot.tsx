@@ -8,10 +8,10 @@ const content: ComparisonPageContent = {
   description:
     "Looking for a VibeBot alternative? Kite is a free, open source Discord bot maker. Get your own bot with AI help and 24/7 hosting. No trial and no credit card.",
   competitor: "VibeBot",
-  lastChecked: "October 2026",
+  lastChecked: "December 2026",
   heading: "A free VibeBot alternative",
   intro:
-    "Kite and VibeBot both let you make a Discord bot by describing what it should do. VibeBot's AI writes code for your bot. Kite's Flow AI builds blocks you can see and change. On VibeBot your own bot costs $5 a month, or $10 with the AI builder, and the 3-day trial turns into the $10 plan. On Kite it's free.",
+    "On VibeBot, your own bot with your own name and avatar costs $5 a month, or $10 with the AI builder. Its 3-day trial turns into the $10 plan. On Kite your own bot is free. Both let you make a Discord bot by describing what it should do. VibeBot's AI writes code for your bot. Kite's Flow AI builds blocks you can see and change.",
   chooseKite: [
     "You want your own bot without paying",
     "You don't want to add a card to get started",

@@ -55,8 +55,10 @@ import { discordEntryCommand } from "./discordEntryCommand";
 import { discordEntryComponentButton } from "./discordEntryComponentButton";
 import { discordEntryEvent } from "./discordEntryEvent";
 import { discordForumPostCreate } from "./discordForumPostCreate";
+import { discordGuildEdit } from "./discordGuildEdit";
 import { discordGuildGet } from "./discordGuildGet";
 import { discordInviteCreate } from "./discordInviteCreate";
+import { discordInviteDelete } from "./discordInviteDelete";
 import { discordMemberBan } from "./discordMemberBan";
 import { discordMemberEdit } from "./discordMemberEdit";
 import { discordMemberGet } from "./discordMemberGet";
@@ -85,6 +87,7 @@ import { discordOptionCommandCooldown } from "./discordOptionCommandCooldown";
 import { discordOptionCommandPermissions } from "./discordOptionCommandPermissions";
 import { discordOptionEventFilter } from "./discordOptionEventFilter";
 import { discordPollCreate } from "./discordPollCreate";
+import { discordPollEnd } from "./discordPollEnd";
 import { discordPrivateMessageCreate } from "./discordPrivateMessageCreate";
 import { discordResponseCreate } from "./discordResponseCreate";
 import { discordResponseDefer } from "./discordResponseDefer";
@@ -161,6 +164,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordMessageUnpin,
   discordMessagePublish,
   discordPollCreate,
+  discordPollEnd,
   discordMessageList,
   discordMessageBulkDelete,
   discordMemberBan,
@@ -177,6 +181,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordRoleEdit,
   discordRoleDelete,
   discordGuildGet,
+  discordGuildEdit,
   discordChannelCreate,
   discordChannelEdit,
   discordChannelDelete,
@@ -186,6 +191,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordThreadMemberAdd,
   discordThreadMemberRemove,
   discordInviteCreate,
+  discordInviteDelete,
   discordVoiceChannelJoin,
   discordVoiceChannelLeave,
   discordMemberVoiceEdit,
@@ -360,6 +366,7 @@ const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   emoji: null,
   seconds: [decimalRegex, "Must be a number of seconds"],
   seconds_until: [decimalRegex, "Must be a number of seconds"],
+  invite_code: null,
   json_object: null,
 };
 

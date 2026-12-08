@@ -25,16 +25,25 @@ type SubscriptionMoveNotice struct {
 	NextPaymentAt time.Time
 	// URL opens the checkout of the move, see billing.MoveLink.
 	URL string
+	// Reminder is for those who got the notice before and haven't moved yet.
+	Reminder bool
 }
 
 func (n SubscriptionMoveNotice) message() api.SendMessageData {
+	headline := fmt.Sprintf("**Please move the Kite %s subscription for %s by December 31.**", n.Target.Plan.Title, escape(n.App.Name))
+	shutdown := "Lemon Squeezy, which bills you now, shuts down on March 31, 2027. The button moves your subscription to Paddle, and we cancel the Lemon Squeezy one for you."
+	if n.Reminder {
+		headline = fmt.Sprintf("**Reminder: your Kite %s subscription for %s still needs to move by December 31.**", n.Target.Plan.Title, escape(n.App.Name))
+		shutdown = "Lemon Squeezy, which bills you now, shuts down on March 31, 2027. It can't renew your plan after that. The button moves your subscription to Paddle, and we cancel the Lemon Squeezy one for you."
+	}
+
 	return api.SendMessageData{
 		Content: fmt.Sprintf(
-			"**Please move the Kite %s subscription for %s by December 31.**\n"+
+			"%s\n"+
 				"Moving costs nothing, and you keep your plan. Your next payment of $%.2f a %s stays on %s.\n"+
-				"-# Lemon Squeezy, which bills you now, shuts down on March 31, 2027. The button moves your subscription to Paddle, and we cancel the Lemon Squeezy one for you.\n"+
+				"-# %s\n"+
 				"-# You get this because you pay for this bot's plan on Kite. The button opens %s, no login needed.",
-			n.Target.Plan.Title, escape(n.App.Name), n.Target.Amount(), n.Target.Interval(), n.NextPaymentAt.Format("January 2, 2006"), n.host(),
+			headline, n.Target.Amount(), n.Target.Interval(), n.NextPaymentAt.Format("January 2, 2006"), shutdown, n.host(),
 		),
 		Components: discord.Components(&discord.ActionRowComponent{
 			&discord.ButtonComponent{

@@ -324,6 +324,7 @@ func (s *APIServer) RegisterRoutes(
 	appBillingGroup.Post("/checkout", handler.TypedWithBody(billingHandler.HandleAppCheckout))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/plan", handler.TypedWithBody(billingHandler.HandleSubscriptionPlanUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/move", handler.Typed(billingHandler.HandleSubscriptionMove))
+	appBillingGroup.Post("/subscriptions/{subscriptionID}/resume", handler.Typed(billingHandler.HandleSubscriptionResume))
 	appBillingGroup.Put("/subscriptions/{subscriptionID}/credit-addon", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonUpdate))
 	appBillingGroup.Post("/subscriptions/{subscriptionID}/credit-addon/preview", handler.TypedWithBody(billingHandler.HandleSubscriptionCreditAddonPreview))
 	// MCP clients read the plan's limits, like its monthly credits.
@@ -405,7 +406,7 @@ func (s *APIServer) RegisterRoutes(
 	)
 
 	// Public, and not in the apps group because the sender has no session.
-	// nginx routes the request to the cluster that runs the app by the app ID
+	// Caddy routes the request to the cluster that runs the app by the app ID
 	// that follows /webhooks/, like it does for routes of that group.
 	v1Group.Post("/webhooks/{appID}/{listenerID}/{secret}", eventListenerHandler.HandleEventListenerWebhook)
 
@@ -616,7 +617,7 @@ func (s *APIServer) RegisterRoutes(
 	appGroup.Get("/setup", handler.Typed(setupHandler.HandleAppSetupGet))
 
 	// State routes
-	stateHandler := appstate.NewAppStateHandler(appStateManager)
+	stateHandler := appstate.NewAppStateHandler(appStateManager, appStore)
 
 	stateGroup := appGroup.Group("/state")
 	stateGroup.AllowAPIToken().Get("/", handler.Typed(stateHandler.HandleStateStatusGet))

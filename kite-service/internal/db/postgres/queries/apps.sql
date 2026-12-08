@@ -32,10 +32,11 @@ INSERT INTO apps (
     discord_token,
     discord_id,
     discord_verify_key,
+    discord_avatar,
     created_at,
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 ) RETURNING *;
 
 -- name: UpdateApp :one
@@ -156,6 +157,7 @@ UPDATE apps SET
     discord_id = @discord_id,
     discord_token = @discord_token,
     discord_verify_key = @discord_verify_key,
+    discord_avatar = sqlc.narg(discord_avatar),
     name = @name,
     description = @description,
     enabled = TRUE,
@@ -410,3 +412,9 @@ WHERE id = $1;
 -- Doesn't touch updated_at either.
 -- name: UpdateAppDiscordVerifyKey :exec
 UPDATE apps SET discord_verify_key = $2 WHERE id = $1;
+
+-- Doesn't touch updated_at either, and only writes when the avatar changed.
+-- Shared apps run on the Kite bot, whose avatar isn't theirs.
+-- name: UpdateAppDiscordAvatar :execrows
+UPDATE apps SET discord_avatar = sqlc.narg(discord_avatar)
+WHERE id = @id AND bot_type = 'own' AND discord_avatar IS DISTINCT FROM sqlc.narg(discord_avatar);

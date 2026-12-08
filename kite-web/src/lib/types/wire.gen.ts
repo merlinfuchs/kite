@@ -84,6 +84,11 @@ export interface App {
    * their own.
    */
   discord_id: string;
+  /**
+   * AvatarURL is the avatar of the app's bot, Discord's default avatar if it
+   * has none. It's empty for apps on the Kite bot.
+   */
+  avatar_url: string;
   discord_status?: AppDiscordStatus;
   /**
    * BotType is "own" for apps with a custom bot and "shared" for apps on
@@ -434,6 +439,7 @@ export interface SubscriptionPlanUpdateRequest {
   interval: BillingInterval;
 }
 export type SubscriptionPlanUpdateResponse = Subscription;
+export type SubscriptionResumeResponse = Subscription;
 export interface SubscriptionManageResponse {
   update_payment_method_url: string;
   customer_portal_url: string;
@@ -472,6 +478,11 @@ export interface Subscription {
    * Paddle now, keeping its plan and billing date.
    */
   movable: boolean;
+  /**
+   * Resumable is whether the subscription is cancelled at the end of its
+   * period and can renew again instead.
+   */
+  resumable: boolean;
   /**
    * CreditAddonQuantity is how many units of extra credits it pays for.
    */
@@ -654,6 +665,12 @@ export interface BundleOwner {
    * templates.
    */
   badges?: UserBadge[];
+  /**
+   * InstallerCount is how many other users added any of their listed
+   * templates, which is what the template creator badges count. Only set in
+   * the list of all templates, and missing for users without a listed one.
+   */
+  installer_count?: number /* int */;
 }
 /**
  * BundleListing is how a bundle is shown on its page and in the marketplace.
@@ -2102,10 +2119,23 @@ export interface UserBanDeleteResponse {
 //////////
 // source: variable.go
 
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MinVariableMaxAgeSeconds = 60; // 1 minute
+/**
+ * MinVariableMaxAgeSeconds and MaxVariableMaxAgeSeconds bound how long after
+ * its last update a stored variable value can be kept before auto-deletion
+ * (when MaxAgeSeconds is not 0).
+ */
+export const MaxVariableMaxAgeSeconds = 365 * 86400; // 365 days
 export interface Variable {
   id: string;
   name: string;
   scoped: boolean;
+  max_age_seconds: number /* int */;
   app_id: string;
   bundle_install_id: null | string;
   total_values: null | number;
@@ -2117,6 +2147,7 @@ export type VariableListResponse = (Variable | undefined)[];
 export interface VariableCreateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableCreateResponse = Variable;
 export interface VariablesImportRequest {
@@ -2126,6 +2157,7 @@ export type VariablesImportResponse = (Variable | undefined)[];
 export interface VariableUpdateRequest {
   name: string;
   scoped: boolean;
+  max_age_seconds?: number /* int */;
 }
 export type VariableUpdateResponse = Variable;
 export type VariableDeleteResponse = Empty;

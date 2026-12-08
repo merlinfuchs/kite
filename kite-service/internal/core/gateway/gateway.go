@@ -207,6 +207,13 @@ func (g *Gateway) startGateway(session *state.State, ctx context.Context) {
 			g.readyGuilds.Store(int64(len(e.Guilds)))
 		}
 		g.mu.Unlock()
+
+		g.storeAvatar(e.User)
+	})
+
+	// Changes made in the Developer Portal come as USER_UPDATE.
+	session.AddHandler(func(e *gateway.UserUpdateEvent) {
+		g.storeAvatar(e.User)
 	})
 
 	if err := session.Connect(ctx); err != nil && ctx.Err() == nil {

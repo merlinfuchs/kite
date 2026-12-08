@@ -3,6 +3,7 @@ package flow
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -158,6 +159,21 @@ func TestBlockDefinitionMessagePublish(t *testing.T) {
 
 	assert.Equal(t, "POST", p.req.Method)
 	assert.Equal(t, "/channels/1/messages/2/crosspost", p.req.Path)
+	assert.Nil(t, p.req.Body)
+
+	result := c.GetNodeResult("1")
+	assert.Equal(t, thing.TypeDiscordMessage, result.Type)
+	assert.Equal(t, discord.MessageID(2), result.DiscordMessage().ID)
+}
+
+func TestBlockDefinitionPollEnd(t *testing.T) {
+	p := &blockTestProvider{response: `{"id":"2","channel_id":"6","content":""}`}
+	c, err := executeBlock(t, p, "action_poll_end", `{"message_target":"2"}`)
+	require.NoError(t, err)
+
+	assert.Equal(t, "POST", p.req.Method)
+	// Falls back to the channel the flow runs in when channel_target is omitted.
+	assert.Equal(t, "/channels/6/polls/2/expire", p.req.Path)
 	assert.Nil(t, p.req.Body)
 
 	result := c.GetNodeResult("1")
@@ -432,6 +448,30 @@ func TestBlockDefinitionTimeout(t *testing.T) {
 
 func TestOperationPolicies(t *testing.T) {
 	assert.True(t, operations["discord"]["ban_user_from_guild"].Policy.Destructive)
+	assert.True(t, operations["discord"]["invite_revoke"].Policy.Destructive)
 	assert.Equal(t, "channel", operations["discord"]["create_message"].Policy.Target)
 	assert.Zero(t, operations["discord"]["get_channel"].Credits)
+}
+
+func TestBlockDefinitionInviteDelete(t *testing.T) {
+	p := &blockTestProvider{}
+	_, err := executeBlock(t, p, "action_invite_delete", `{
+		"invite_code": "kite123",
+		"audit_log_reason": "cleanup"
+	}`)
+	require.NoError(t, err)
+	assert.Equal(t, "DELETE", p.req.Method)
+	assert.Equal(t, "/invites/kite123", p.req.Path)
+	assert.Equal(t, api.AuditLogReason("cleanup"), p.req.Reason)
+	assert.Nil(t, p.req.Body)
+
+	for _, code := range []string{" kite123 ", "discord.gg/kite123", "https://discord.gg/kite123", "https://discord.com/invite/kite123?event=1", "discordapp.com/invite/kite123/"} {
+		p := &blockTestProvider{}
+		_, err := executeBlock(t, p, "action_invite_delete", fmt.Sprintf(`{"invite_code": %q}`, code))
+		require.NoError(t, err, code)
+		assert.Equal(t, "/invites/kite123", p.req.Path, code)
+	}
+
+	_, err = executeBlock(t, &blockTestProvider{}, "action_invite_delete", `{"invite_code": "../other"}`)
+	assert.ErrorContains(t, err, "invalid value for path parameter code")
 }

@@ -49,6 +49,7 @@ type App struct {
 	BotType                 string
 	DiscordGuildID          pgtype.Text
 	Ref                     pgtype.Text
+	DiscordAvatar           pgtype.Text
 }
 
 type AppIntegration struct {
@@ -471,6 +472,7 @@ type Variable struct {
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	MaxAgeSeconds   int32
 }
 
 type VariableValue struct {

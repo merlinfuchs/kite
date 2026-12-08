@@ -13,10 +13,10 @@ const content: ComparisonPageContent = {
   description:
     "Looking for an SCNX alternative? Kite is a free, open source Discord bot maker. One bot can join up to 100 servers, with no ad check-ins and a free custom status.",
   competitor: "SCNX",
-  lastChecked: "October 2026",
+  lastChecked: "December 2026",
   heading: "A free SCNX alternative",
   intro:
-    "Kite and SCNX both give you your own Discord bot without code. SCNX is built around ready-made modules, while in Kite you build your own commands from blocks. On Kite's free plan, one bot can join up to 100 servers and you never need to watch an ad to keep it online.",
+    "On Kite's free plan, one bot can join up to 100 servers, and you never watch an ad to keep it online. A free SCNX bot works on 1 server and needs an ad every 14 days. Both give you your own Discord bot without code. SCNX is built around ready-made modules, and its visual editor for custom commands is in beta.",
   chooseKite: [
     "Your bot should work on more than one server",
     "You need more than 10 custom commands without paying",
@@ -42,7 +42,7 @@ const content: ComparisonPageContent = {
     {
       feature: "Keeping your bot online (free)",
       kite: "Always online",
-      competitor: "Watch an ad every 7 to 14 days",
+      competitor: "Watch an ad every 14 days",
     },
     {
       feature: "Branding on your bot (free)",
@@ -74,7 +74,7 @@ const content: ComparisonPageContent = {
     {
       title: "No ad check-ins",
       description:
-        "To keep a free SCNX bot online, you watch a short ad that adds 7 days, for at most 14 days ahead. Kite keeps your bot online without any check-ins.",
+        "To keep a free SCNX bot online, someone on your team watches a short ad every 14 days. Kite keeps your bot online without any check-ins.",
     },
     {
       title: "Remove branding for free",
