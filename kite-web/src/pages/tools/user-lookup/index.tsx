@@ -8,12 +8,12 @@ const faqs = [
   {
     question: "Why do I need to log in?",
     answer:
-      "Discord doesn't allow showing user profiles to anyone without an account. Logging in with Discord is free and takes a few seconds.",
+      "Discord profiles are only visible to people with a Discord account, so the lookup is too. Logging in with Discord is free and takes a few seconds.",
   },
   {
     question: "Can I look up a user by their username?",
     answer:
-      "No. Discord only lets bots look up users by their ID, so you need the ID first.",
+      "No. The lookup only works with a user ID, so you need the ID first.",
   },
   {
     question: "Can I look up someone I don't share a server with?",
@@ -28,7 +28,7 @@ const faqs = [
   {
     question: "Why don't I see their About Me or connections?",
     answer:
-      "Discord doesn't share them with bots. Only the avatar, banner, names, badges, and server tag are public.",
+      "The lookup only shows the avatar, banner, names, badges, and server tag. Everything else stays on Discord.",
   },
 ];
 
@@ -69,13 +69,13 @@ export default function UserLookupPage() {
             <code>&lt;@1083038298513887292&gt;</code> or a link to their
             profile. The lookup finds the ID in it.
           </p>
-          <h2>Where the data comes from</h2>
+          <h2>Who can see this</h2>
           <p>
-            Kite asks Discord for the profile with its own bot, because Discord
-            only shows profiles to bots. You need to log in with Discord to use
-            it. Results are kept for 10 minutes, so a new avatar can take that
-            long to show up.
+            The lookup shows the same profile any Discord user sees when they
+            click on someone&apos;s name. You need to log in with Discord to use
+            it, so people without a Discord account can&apos;t look anyone up.
           </p>
+          <p>A new avatar or name can take up to 10 minutes to show up here.</p>
         </ToolArticle>
       }
     >

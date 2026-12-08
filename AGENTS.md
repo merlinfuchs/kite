@@ -31,6 +31,10 @@ pnpm run lint     # eslint
 pnpm test -u      # also regenerates catalog.json
 pnpm run build    # typechecks
 
+# Caddy plugin, outside of go.work
+cd deploy/caddy
+GOWORK=off go test ./...
+
 # Docs
 cd kite-docs
 pnpm install

@@ -16,7 +16,7 @@ export default function AppListEntry({ app }: { app: App }) {
     <Card className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
       <CardHeader className="flex-row items-center gap-4 space-y-0">
         <BotAvatar
-          appId={app.id}
+          app={app}
           className="size-12 flex-none rounded-xl"
           fallbackClassName="rounded-xl bg-muted text-muted-foreground"
         />

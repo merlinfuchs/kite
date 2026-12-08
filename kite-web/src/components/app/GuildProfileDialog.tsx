@@ -163,7 +163,9 @@ export default function GuildProfileDialog({
           className="max-w-none"
           name={nick || current?.nick || user?.username || app?.name || ""}
           username={user?.username}
-          avatarUrl={avatar || current?.avatar_url || user?.avatar_url}
+          avatarUrl={
+            avatar || current?.avatar_url || user?.avatar_url || app?.avatar_url
+          }
           bannerUrl={banner || current?.banner_url || user?.banner_url}
           about={bio || app?.description || undefined}
           nameStyle={shownNameStyle && nameStyleCss(shownNameStyle)}

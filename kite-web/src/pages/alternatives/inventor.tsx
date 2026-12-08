@@ -13,10 +13,10 @@ const content: ComparisonPageContent = {
   description:
     "Looking for an inventor.bot alternative? Kite is a free, open source Discord bot maker. Make up to 10 bots for free, each in up to 100 servers, with no inactivity rule.",
   competitor: "inventor.bot",
-  lastChecked: "October 2026",
+  lastChecked: "December 2026",
   heading: "A free inventor.bot alternative",
   intro:
-    "Kite and inventor.bot (formerly inventor.gg) both let you make a Discord bot with a visual editor. Kite's free plan has higher limits, no ad in your bot's status and keeps your bot online even on quiet days. Kite is also open source.",
+    "Kite's free plan gives you up to 10 bots, each on up to 100 servers. Your bot has no ad in its status and stays online even on quiet days. inventor.bot (formerly inventor.gg) gives you 2 free bots on up to 15 servers. Both have a visual editor. Kite is also open source.",
   chooseKite: [
     "You want more than 2 bots for free",
     "Your bot should be in more than 15 servers without paying",

@@ -10,17 +10,17 @@ import {
 const content: ComparisonPageContent = {
   title: "Free Bot Designer for Discord (BDFD) alternative",
   description:
-    "Looking for a Bot Designer for Discord alternative? With Kite you build your Discord bot from visual blocks instead of BDScript. Free, open source and hosted 24/7.",
+    "Looking for a Bot Designer for Discord alternative? Kite hosts your Discord bot 24/7 for free, without earning hosting time or watching ads. Build it from visual blocks instead of BDScript.",
   competitor: "BDFD",
-  lastChecked: "October 2026",
+  lastChecked: "December 2026",
   heading: "A free Bot Designer for Discord alternative",
   intro:
-    "In Bot Designer for Discord (BDFD) you write your commands in BDScript, its own scripting language. In Kite you build them by connecting blocks in a visual editor, so you don't need to learn a language. Kite is free and open source.",
+    "A free Bot Designer for Discord (BDFD) bot only runs on hosting time you earn with a button or by watching ads. Kite keeps your bot online 24/7 for free. You build commands by connecting blocks instead of writing BDScript, so you don't need to learn a language. Kite is also open source.",
   chooseKite: [
+    "You want your bot online 24/7 without earning hosting time",
     "You'd rather connect blocks than learn a scripting language",
     "You want to see every step of a command at once",
     "You build your bot on a computer",
-    "You want your bot online 24/7 without earning hosting time",
   ],
   chooseCompetitor: [
     "You build your bot on your phone",
@@ -28,14 +28,19 @@ const content: ComparisonPageContent = {
   ],
   rows: [
     {
+      feature: "Hosting (free)",
+      kite: "24/7, no check-ins",
+      competitor: "Hosting time you earn with a button or by watching ads",
+    },
+    {
       feature: "How you build commands",
       kite: "Connect blocks",
       competitor: "Write BDScript",
     },
     {
-      feature: "Build with AI (free)",
-      kite: "Yes, with a monthly limit",
-      competitor: "No, Premium only",
+      feature: "Build with AI",
+      kite: "Yes, with a monthly limit on the free plan",
+      competitor: "Yes, an AI builder that writes BDScript",
     },
     {
       feature: "Web editor",
@@ -47,13 +52,13 @@ const content: ComparisonPageContent = {
       kite: "No",
       competitor: "Android and iOS",
     },
-    {
-      feature: "Hosting (free)",
-      kite: "24/7, no check-ins",
-      competitor: "Hosting time you earn with a button or by watching ads",
-    },
   ],
   reasons: [
+    {
+      title: "Hosting without ads",
+      description:
+        "A free BDFD bot runs on hosting time you earn. A button adds 30 minutes while the bot is offline, and watching an ad adds 200 minutes. Kite hosts your bot 24/7 for free, without buttons or ads.",
+    },
     {
       title: "Blocks instead of script",
       description:
@@ -63,11 +68,6 @@ const content: ComparisonPageContent = {
       title: "See how your command works",
       description:
         "Each command is shown as connected blocks, so you can see every step and every condition.",
-    },
-    {
-      title: "Hosting without ads",
-      description:
-        "A free BDFD bot runs on hosting time you earn: 30 minutes from a button while the bot is offline, or 200 minutes for watching an ad. Kite hosts your bot 24/7 for free, without buttons or ads.",
     },
     aiBuilderPoint,
     openSourcePoint,

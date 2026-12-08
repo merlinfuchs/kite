@@ -1590,9 +1590,9 @@ type aiModelTier struct {
 	aiModelCost
 }
 
-// Credits for a plain completion versus one with web search. Search adds about
-// 250 credits to Chat for the search itself, which OpenAI bills at about
-// $0.015 a call on top of the tokens.
+// Credits for a plain completion versus one with web search. A search costs
+// $0.001 through OpenRouter, or $0.01 with OpenAI's own search, plus about
+// 3,000 tokens of results.
 type aiModelCost struct {
 	Chat   int
 	Search int
@@ -1649,7 +1649,7 @@ var aiModelTiers = map[string]aiModelTier{
 		aiModelCost:     aiModelCost{Chat: 20, Search: 300},
 	},
 	AIModelLarge: {
-		Model:           "gpt-6-sol",
+		Model:           "gpt-6.1-terra",
 		ReasoningEffort: "none",
 		MaxInputLength:  8000,
 		aiModelCost:     aiModelCost{Chat: 100, Search: 600},

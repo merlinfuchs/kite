@@ -14,6 +14,7 @@ import {
   useAppSubscriptionsQuery,
   useBillingPlansQuery,
   useBillingSaleQuery,
+  useBillingCreditAddonQuery,
   useCommandQuery,
   useCommandsQuery,
   useEventListenerQuery,
@@ -442,6 +443,11 @@ export function useBillingSale() {
   return useResponseData(useBillingSaleQuery())?.sale ?? undefined;
 }
 
+// useBillingCreditAddon is the extra credits sold on top of plans.
+export function useBillingCreditAddon() {
+  return useResponseData(useBillingCreditAddonQuery());
+}
+
 export function useFlowAIUsage(
   callback?: (res: APIResponse<FlowAIUsageGetResponse>) => void
 ) {
@@ -465,12 +471,12 @@ export function useAppPlan() {
   const plans = useBillingPlans();
   if (!subscriptions || !plans) return undefined;
 
-  const activeProductIds = subscriptions
+  const activePlanIds = subscriptions
     .filter((s) => s!.active)
-    .map((s) => s!.lemonsqueezy_product_id);
+    .map((s) => s!.plan_id);
 
   return (
-    plans.find((p) => activeProductIds.includes(p!.lemonsqueezy_product_id)) ??
+    plans.find((p) => activePlanIds.includes(p!.id)) ??
     plans.find((p) => p!.default)
   );
 }

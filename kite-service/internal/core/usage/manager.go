@@ -54,6 +54,7 @@ type UsageManager struct {
 	apiTokenStore        store.APITokenStore
 	oauthCodeStore       store.OAuthCodeStore
 	notificationStore    store.NotificationStore
+	variableValueStore   store.VariableValueStore
 
 	planManager    *plan.PlanManager
 	creditNotifier CreditNotifier
@@ -81,6 +82,7 @@ func NewUsageManager(
 	apiTokenStore store.APITokenStore,
 	oauthCodeStore store.OAuthCodeStore,
 	notificationStore store.NotificationStore,
+	variableValueStore store.VariableValueStore,
 	planManager *plan.PlanManager,
 	creditNotifier CreditNotifier,
 ) *UsageManager {
@@ -96,6 +98,7 @@ func NewUsageManager(
 		apiTokenStore:        apiTokenStore,
 		oauthCodeStore:       oauthCodeStore,
 		notificationStore:    notificationStore,
+		variableValueStore:   variableValueStore,
 		planManager:          planManager,
 		creditNotifier:       creditNotifier,
 	}
@@ -167,6 +170,12 @@ func (m *UsageManager) Run(ctx context.Context) {
 				if err := m.cleanupNotifications(ctx); err != nil {
 					slog.Error(
 						"Failed to cleanup notifications",
+						slog.String("error", err.Error()),
+					)
+				}
+				if err := m.cleanupVariableValues(ctx); err != nil {
+					slog.Error(
+						"Failed to cleanup variable values",
 						slog.String("error", err.Error()),
 					)
 				}
@@ -469,6 +478,14 @@ func (m *UsageManager) cleanupOAuth(ctx context.Context) error {
 func (m *UsageManager) cleanupNotifications(ctx context.Context) error {
 	return deleteInBatches(ctx, func(ctx context.Context) (int64, error) {
 		return m.notificationStore.DeleteNotificationsBefore(ctx, time.Now().UTC().Add(-NotificationExpiry), cleanupBatchSize)
+	})
+}
+
+func (m *UsageManager) cleanupVariableValues(ctx context.Context) error {
+	now := time.Now().UTC()
+
+	return deleteInBatches(ctx, func(ctx context.Context) (int64, error) {
+		return m.variableValueStore.DeleteExpiredVariableValues(ctx, now, cleanupBatchSize)
 	})
 }
 

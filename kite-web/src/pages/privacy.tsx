@@ -43,12 +43,6 @@ export default function PrivacyPolicyPage() {
           IDs, and are deleted after 30 days.
         </p>
         <p>
-          kite.onl, its API and its docs are delivered through Cloudflare, which
-          protects them against attacks. Every request passes through
-          Cloudflare&apos;s network, including your IP address and what you send
-          to Kite (Art. 6(1)(f) GDPR).
-        </p>
-        <p>
           Avatars and emojis from Discord are loaded directly from
           Discord&apos;s servers, which receive your IP address. Our bot
           building guide has a video from YouTube (youtube-nocookie.com). It
@@ -247,10 +241,12 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             AI blocks send what their flow puts into the prompt to OpenAI. The
-            AI Choice, Check and Score blocks send it to OpenRouter, which
-            forwards it to the provider of the model. Which data that is depends
-            on how the bot is built, and it can include Discord messages. On the
-            Kite bot, our templates decide what is sent.
+            Search the Web, AI Choice, Check and Score blocks send it to
+            OpenRouter, which forwards it to the provider of the model. Search
+            the Web also sends what the model searches for to Parallel, the
+            search engine OpenRouter uses. Which data that is depends on how the
+            bot is built, and it can include Discord messages. On the Kite bot,
+            our templates decide what is sent.
           </li>
           <li>
             The support bot sends your question, and the earlier questions and
@@ -322,14 +318,13 @@ export default function PrivacyPolicyPage() {
             Hosting providers in Germany, currently Hetzner Online GmbH and
             netcup GmbH: servers, database and storage.
           </li>
-          <li>
-            Cloudflare, Inc., USA: delivers kite.onl, its API and its docs and
-            protects them against attacks.
-          </li>
           <li>OpenAI, USA: flow AI, AI blocks and the support bot.</li>
           <li>
             OpenRouter, USA, and the providers of the models it routes to: the
-            AI Choice, Check and Score blocks.
+            Search the Web, AI Choice, Check and Score blocks.
+          </li>
+          <li>
+            Parallel Web Systems, USA: searches of the Search the Web block.
           </li>
         </ul>
         <p>

@@ -30,39 +30,46 @@ var starMilestones = []int{50, 20, 5}
 // UserBadges returns the badges of the users by their ID. Users without a
 // badge aren't in it.
 func (m *PlanManager) UserBadges(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, error) {
+	badges, _, err := m.UserBadgesWithStats(ctx, userIDs)
+	return badges, err
+}
+
+// UserBadgesWithStats is UserBadges with the stats of the users who have a
+// template in the marketplace, which their creator badges follow from.
+func (m *PlanManager) UserBadgesWithStats(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, []*model.CreatorStats, error) {
 	if len(userIDs) == 0 {
-		return map[string][]model.UserBadge{}, nil
+		return map[string][]model.UserBadge{}, nil, nil
 	}
 
 	grants, err := m.userStore.UserBadgeGrantsByUserIDs(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get user badge grants: %w", err)
+		return nil, nil, fmt.Errorf("failed to get user badge grants: %w", err)
 	}
 	subs, err := m.subscriptionStore.SubscriptionsByUserIDs(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get subscriptions: %w", err)
+		return nil, nil, fmt.Errorf("failed to get subscriptions: %w", err)
 	}
 	stats, err := m.bundleStore.CreatorStats(ctx, userIDs)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get creator stats: %w", err)
+		return nil, nil, fmt.Errorf("failed to get creator stats: %w", err)
 	}
 
-	return userBadges(grants, subs, stats, func(productID string) string {
-		if plan := m.PlanByLemonSqueezyProductID(productID); plan != nil {
+	return userBadges(grants, subs, stats, func(sub *model.Subscription) string {
+		if plan := m.PlanBySubscription(sub); plan != nil {
 			return plan.Title
 		}
 		return ""
-	}), nil
+	}), stats, nil
 }
 
 // userBadges works out the badges of users from the badges admins gave them, their subscriptions and their templates in the
-// marketplace. planTitle is the title of the plan of a product, or empty if it
-// isn't one.
+// marketplace. planTitle is the title of the plan of a subscription, or empty
+// if its product isn't one.
 func userBadges(
 	grants []*model.UserBadgeGrant,
 	subs []*model.Subscription,
 	stats []*model.CreatorStats,
-	planTitle func(productID string) string,
+	planTitle func(sub *model.Subscription) string,
 ) map[string][]model.UserBadge {
 	granted := map[string]map[model.UserBadgeKind]bool{}
 	for _, g := range grants {
@@ -77,7 +84,7 @@ func userBadges(
 	// have several, as subs is newest first.
 	plan := map[string]string{}
 	for _, sub := range subs {
-		title := planTitle(sub.LemonsqueezyProductID.String)
+		title := planTitle(sub)
 		if title == "" {
 			continue
 		}
