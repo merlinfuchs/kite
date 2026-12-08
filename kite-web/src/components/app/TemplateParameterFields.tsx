@@ -196,6 +196,26 @@ export function ParameterInput({
           </SelectContent>
         </Select>
       );
+    case "dropdown":
+      return (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={id}>
+            <SelectValue placeholder="Choose an option..." />
+          </SelectTrigger>
+          <SelectContent>
+            {(parameter.options ?? [])
+              .filter((option) => option.label.trim() && option.value.trim())
+              .map((option, index) => (
+                <SelectItem
+                  key={`${option.value}-${index}`}
+                  value={option.value}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      );
     case "textarea":
       return (
         <Textarea

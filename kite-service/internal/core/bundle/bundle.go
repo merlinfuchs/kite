@@ -57,17 +57,24 @@ type Variable struct {
 // Parameter is a parameter the flows of the bundle use as {{params.<key>}}.
 // Flows that use the same key get the same value when the bundle is added.
 type Parameter struct {
-	Key         string                 `json:"key"`
-	Label       string                 `json:"label"`
-	Description string                 `json:"description"`
-	Type        flow.FlowParameterType `json:"type"`
-	Required    bool                   `json:"required"`
+	Key         string                     `json:"key"`
+	Label       string                     `json:"label"`
+	Description string                     `json:"description"`
+	Type        flow.FlowParameterType     `json:"type"`
+	Required    bool                       `json:"required"`
+	Options     []flow.FlowParameterOption `json:"options,omitempty"`
 	// Default is the value the owner shared for it, which it starts with
 	// when the bundle is added. Channels and roles don't have one.
 	Default string `json:"default,omitempty"`
 }
 
 // flowParameter is the parameter as the flows that use it get it.
+// CheckValue reports a value that doesn't fit the parameter, like a dropdown
+// option that a newer version removed.
+func (p Parameter) CheckValue(value string) error {
+	return p.flowParameter().CheckValue(value)
+}
+
 func (p Parameter) flowParameter() flow.FlowParameter {
 	return flow.FlowParameter{
 		Key:         p.Key,
@@ -75,6 +82,7 @@ func (p Parameter) flowParameter() flow.FlowParameter {
 		Description: p.Description,
 		Type:        p.Type,
 		Required:    p.Required,
+		Options:     p.Options,
 	}
 }
 

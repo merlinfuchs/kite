@@ -105,3 +105,28 @@ func TestExportSharedParameters(t *testing.T) {
 		assert.Empty(t, p.Value, p.Key)
 	}
 }
+
+// The first flow with a key gives the options, so a value of another flow
+// that isn't one of them isn't the default.
+func TestExportSharedDropdownDefault(t *testing.T) {
+	flowWith := func(name string, options []flow.FlowParameterOption, value string) *model.Command {
+		return &model.Command{ID: name, FlowSource: flow.FlowData{
+			Nodes: []flow.FlowNode{
+				{ID: "entry", Type: flow.FlowNodeTypeEntryCommand, Data: flow.FlowNodeData{Name: name}},
+				{ID: "ban", Type: flow.FlowNodeTypeActionMemberBan, Data: flow.FlowNodeData{AuditLogReason: "{{params.mode}}"}},
+			},
+			Parameters: []flow.FlowParameter{{Key: "mode", Type: flow.FlowParameterTypeDropdown, Options: options, Value: value}},
+		}}
+	}
+	fast := []flow.FlowParameterOption{{Label: "Fast", Value: "fast"}}
+	slow := []flow.FlowParameterOption{{Label: "Slow", Value: "slow"}}
+
+	b, err := Export("My App", ExportItems{Commands: []*model.Command{
+		flowWith("a", fast, ""),
+		flowWith("b", slow, "slow"),
+	}}, []string{"mode"})
+	require.NoError(t, err)
+	require.Len(t, b.Parameters, 1)
+	assert.Equal(t, fast, b.Parameters[0].Options)
+	assert.Equal(t, "", b.Parameters[0].Default)
+}
