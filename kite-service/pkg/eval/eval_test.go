@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testContext() Context {
@@ -391,5 +392,35 @@ func TestEvalReadsFieldsOfUnknownValues(t *testing.T) {
 		} else if got != want {
 			t.Errorf("%s: got %q, want %q", template, got, want)
 		}
+	}
+}
+
+// expr before 1.18.1 type checked nested builtins in exponential time, 42
+// nested replace calls in a listener never finished compiling.
+func TestCompileDeeplyNestedCalls(t *testing.T) {
+	for _, expression := range []string{
+		strings.Repeat("replace(", 300) + `"a"` + strings.Repeat(`, "a", "b")`, 300),
+		strings.Repeat("replace(", 300) + `1` + strings.Repeat(`, "a", "b")`, 300),
+		strings.Repeat("sort(", 300) + `["a"]` + strings.Repeat(`)`, 300),
+		strings.Repeat("split(", 300) + `"a"` + strings.Repeat(`, "a")[0]`, 300),
+		strings.Repeat("trimSuffix(", 300) + `"a"` + strings.Repeat(`)`, 300),
+	} {
+		start := time.Now()
+		_, _ = compileUncached(expression, testContext())
+		if d := time.Since(start); d > time.Second {
+			t.Fatalf("%.20s took %v to compile", expression, d)
+		}
+	}
+}
+
+// The deepest nesting in flows on kite.onl.
+func TestEvalAllowsNestedReplace(t *testing.T) {
+	expression := `replace(replace(replace(replace(replace(replace(replace(trim(lower("A b?")), "%", "%25"), " ", "%20"), "?", "%3F"), "&", "%26"), "#", "%23"), "/", "%2F"), "+", "%2B")`
+	res, err := Eval(context.Background(), expression, testContext())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.String() != "a%20b%3F" {
+		t.Fatalf("got %q", res.String())
 	}
 }

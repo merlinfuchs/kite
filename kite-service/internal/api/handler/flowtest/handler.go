@@ -51,14 +51,21 @@ func (h *FlowTestHandler) HandleEventListenerTest(c *handler.Context, req wire.F
 
 func (h *FlowTestHandler) HandleMessageTest(c *handler.Context, req wire.FlowTestRequest) (*wire.FlowTestResponse, error) {
 	if req.FlowSource != nil {
-		return nil, handler.ErrBadRequest("invalid_test", "Messages are tested as they are saved, without flow_source")
+		return nil, handler.ErrBadRequest("invalid_test", "Drafts of messages are passed as message, not flow_source")
 	}
 	if req.FlowSourceID == "" {
 		return nil, handler.ErrBadRequest("invalid_test", "flow_source_id of the button or select menu to test is required")
 	}
+	msg := c.Message
+	if req.Message != nil {
+		draft := *c.Message
+		draft.Data = req.Message.Data
+		draft.FlowSources = req.Message.FlowSources
+		msg = &draft
+	}
 	return h.run(c, req, testrun.Test{
 		Kind:         testrun.KindMessage,
-		Message:      c.Message,
+		Message:      msg,
 		FlowSourceID: req.FlowSourceID,
 	})
 }
@@ -112,6 +119,7 @@ func (h *FlowTestHandler) run(c *handler.Context, req wire.FlowTestRequest, test
 	test.Options = req.Options
 	test.Values = req.Values
 	test.Event = req.Event
+	test.Seed = req.Seed
 	if req.Webhook != nil {
 		test.Webhook = &testrun.Webhook{
 			Body:    req.Webhook.Body,
@@ -128,16 +136,14 @@ func (h *FlowTestHandler) run(c *handler.Context, req wire.FlowTestRequest, test
 		test.Mocks[id] = flow.TestMock{Result: mock.Result, Error: mock.Error}
 	}
 	for _, v := range req.Variables {
-		var value any
-		if len(v.Value) > 0 {
-			if err := json.Unmarshal(v.Value, &value); err != nil {
-				return nil, handler.ErrBadRequest("invalid_test", fmt.Sprintf("Value of variable %s isn't valid JSON", v.VariableID))
-			}
+		value, err := testVariableValue(v)
+		if err != nil {
+			return nil, handler.ErrBadRequest("invalid_test", fmt.Sprintf("Value of variable %s %s", v.VariableID, err))
 		}
 		test.Variables = append(test.Variables, testrun.Variable{
 			VariableID: v.VariableID,
 			Scope:      null.StringFromPtr(v.Scope),
-			Value:      thing.NewFromJSONValue(value),
+			Value:      value,
 		})
 	}
 	for _, action := range req.Then {
@@ -167,9 +173,10 @@ func (h *FlowTestHandler) run(c *handler.Context, req wire.FlowTestRequest, test
 
 func flowTestResponse(res *testrun.Result) *wire.FlowTestResponse {
 	resp := &wire.FlowTestResponse{
-		Executions:  make([]wire.FlowTestExecution, len(res.Executions)),
-		Credits:     res.Credits,
-		UnusedMocks: res.UnusedMocks,
+		Executions:   make([]wire.FlowTestExecution, len(res.Executions)),
+		Credits:      res.Credits,
+		UnusedMocks:  res.UnusedMocks,
+		FailedAction: res.FailedAction,
 	}
 
 	for i, exec := range res.Executions {
@@ -205,6 +212,7 @@ func flowTestResponse(res *testrun.Result) *wire.FlowTestResponse {
 			Truncated: exec.Truncated,
 			Notes:     exec.Notes,
 			Error:     exec.Error,
+			OtherFlow: exec.OtherFlow,
 		}
 	}
 	return resp
@@ -236,4 +244,24 @@ func thingValue(t thing.Thing) any {
 		}
 	}
 	return t.Value
+}
+
+// testVariableValue reads the value of a variable a test starts with, as
+// JSON, or as text like the page of the variable reads it when it has a type.
+func testVariableValue(v wire.FlowTestVariable) (thing.Thing, error) {
+	if v.Type != "" {
+		var text string
+		if err := json.Unmarshal(v.Value, &text); err != nil {
+			return thing.Null, errors.New("must be text with a type")
+		}
+		return wire.VariableValueSetRequest{Type: v.Type, Value: text}.Thing()
+	}
+
+	var value any
+	if len(v.Value) > 0 {
+		if err := json.Unmarshal(v.Value, &value); err != nil {
+			return thing.Null, errors.New("isn't valid JSON")
+		}
+	}
+	return thing.NewFromJSONValue(value), nil
 }

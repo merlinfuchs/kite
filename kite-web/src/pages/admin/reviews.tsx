@@ -435,7 +435,7 @@ function ParametersSection({
             {p.default && (
               <div className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
                 <span className="font-medium text-foreground">Default:</span>{" "}
-                {formatParameterValue(p.type, p.default)}
+                {formatParameterValue(p, p.default)}
               </div>
             )}
           </Card>

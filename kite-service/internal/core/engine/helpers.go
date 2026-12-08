@@ -46,8 +46,10 @@ type Env struct {
 	HttpClient           *http.Client
 	OpenaiClient         *openai.Client
 	OpenRouterAPIKey     string
-	TokenCrypt           *util.SymmetricCrypt
-	CooldownProvider     provider.CooldownProvider
+	// OpenRouterClient is OpenRouter's API, if there's a key.
+	OpenRouterClient *openai.Client
+	TokenCrypt       *util.SymmetricCrypt
+	CooldownProvider provider.CooldownProvider
 	// Voice keeps the voice connections that play audio. Without it, flows
 	// can't play audio.
 	Voice *VoiceManager
@@ -99,7 +101,7 @@ func (s Env) discordProvider(appID string, session *state.State) *DiscordProvide
 func (s Env) flowProviders(appID string, session *state.State, links entityLinks) flow.FlowProviders {
 	var aiProvider provider.AIProvider = &provider.MockAIProvider{}
 	if s.OpenaiClient != nil {
-		aiProvider = NewAIProvider(appID, s.OpenaiClient)
+		aiProvider = NewAIProvider(appID, s.OpenaiClient, s.OpenRouterClient)
 	}
 
 	var decisionProvider provider.DecisionProvider = noDecisionProvider{}

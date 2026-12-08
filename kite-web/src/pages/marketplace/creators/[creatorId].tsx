@@ -77,6 +77,9 @@ export default function CreatorPage({ creatorId, listed }: Props) {
     (sum, t) => sum + (t.activeInstalls ?? 0),
     0
   );
+  // How many other users added any of them, each counted once: what the
+  // Template creator badges go by.
+  const otherUsers = owner.installer_count ?? 0;
   const stars = templates.reduce((sum, t) => sum + (t.stars ?? 0), 0);
   const byInstalls = [...templates].sort(
     (a, b) => (b.installs ?? 0) - (a.installs ?? 0)
@@ -95,7 +98,11 @@ export default function CreatorPage({ creatorId, listed }: Props) {
       description={`Free templates for Discord bots that ${
         owner.display_name
       } made with Kite: ${templates.map((t) => t.name).join(", ")}.`}
-      image={ogImagePath("creators", creatorId, creatorImageVersion(templates))}
+      image={ogImagePath(
+        "creators",
+        creatorId,
+        creatorImageVersion(templates, owner.badges ?? [])
+      )}
       embedButtons={[
         { label: "View templates", path: creatorPath(creatorId) },
         { label: "All templates", path: "/marketplace" },
@@ -149,6 +156,17 @@ export default function CreatorPage({ creatorId, listed }: Props) {
                 value={activeInstalls}
                 label={activeInstalls === 1 ? "active bot" : "active bots"}
                 title={activeInstallsTitle}
+              />
+            )}
+            {otherUsers > 0 && (
+              <Stat
+                value={otherUsers}
+                label={
+                  otherUsers === 1
+                    ? "other user added them"
+                    : "other users added them"
+                }
+                title={otherUsersTitle}
               />
             )}
             {stars >= minShownStars && <Stat value={stars} label="stars" />}
@@ -228,6 +246,9 @@ function Stat({
     </div>
   );
 }
+
+const otherUsersTitle =
+  "Users other than the creator who added any of their templates, each counted once. This is what the Template creator badges go by.";
 
 // firstCreatedAt is when their oldest listed template was made.
 function firstCreatedAt(templates: Template[]) {

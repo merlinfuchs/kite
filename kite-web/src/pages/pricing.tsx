@@ -162,6 +162,11 @@ export default function PricingPage({
         "The dashboard shows when your bot will run out of credits at its current rate, and warns you once it has used 80% of them. If it uses all of them, it stays online, but its commands and events pause and anyone who uses it is told why. Your bot also sends you a direct message at 80% and when it pauses. It runs again by itself when the next month begins, or a few minutes after you upgrade.",
     },
     {
+      question: "Can my bot have more than 1,000,000 credits?",
+      answer:
+        "Yes. On Kite Ultimate, you can add extra credits 1,000,000 at a time, for $5 a month each, up to 10,000,000 extra a month. Add them on the Plans page in the dashboard, under Extra credits.",
+    },
+    {
       question: "Does Kite have AI features?",
       answer: `Yes. Flow AI, the AI assistant in the editor, builds and changes flows from a description. The free plan includes 2 prompts per bot each month, and they don't use credits. Your bot can also use AI blocks, like Ask AI to answer questions or AI Check to answer yes or no questions, which cost credits.`,
     },

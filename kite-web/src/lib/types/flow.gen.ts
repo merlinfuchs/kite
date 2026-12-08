@@ -28,6 +28,19 @@ export const FlowParameterTypeCategory: FlowParameterType = "category";
  */
 export const FlowParameterTypeBoolean: FlowParameterType = "boolean";
 /**
+ * A value picked from a list of options.
+ */
+export const FlowParameterTypeDropdown: FlowParameterType = "dropdown";
+/**
+ * MaxParameterOptions is how many options a dropdown parameter can have, as
+ * many as a Discord select menu.
+ */
+export const MaxParameterOptions = 25;
+export interface FlowParameterOption {
+  label: string;
+  value: string;
+}
+/**
  * FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
  */
 export interface FlowParameter {
@@ -36,8 +49,10 @@ export interface FlowParameter {
   description?: string;
   type: FlowParameterType;
   required?: boolean;
+  options?: FlowParameterOption[];
   /**
-   * Value is the ID of the channel, category or role for those types.
+   * Value is the selected option, boolean, or channel/category/role ID,
+   * depending on the type.
    */
   value: string;
 }
@@ -367,6 +382,11 @@ export interface FlowNodeData {
   event_filter_target?: EventFilterTarget;
   event_filter_mode?: ComparsionMode;
   event_filter_value?: string;
+  /**
+   * More values to compare against. The event passes if it matches any of
+   * the values, or with not equal if it matches none of them.
+   */
+  event_filter_values?: string[];
   event_filter_ignore_case?: boolean;
   /**
    * Log
@@ -776,6 +796,14 @@ export interface FlowEdge {
 }
 
 //////////
+// source: event_filter.go
+
+/**
+ * MaxEventFilterValues is how many values one event filter can compare with.
+ */
+export const MaxEventFilterValues = 25;
+
+//////////
 // source: hash.go
 
 
@@ -827,6 +855,41 @@ export interface FlowContextNodeState {
   condition_item_met?: boolean;
   result?: any /* thing.Thing */;
   loop_exited?: boolean;
+}
+
+//////////
+// source: test_note.go
+
+/**
+ * TestNoteCode tells the notes of test runs apart, so the editor can word
+ * them for users and offer to set a block's test result. The text of a note
+ * is written for MCP agents.
+ */
+export type TestNoteCode = string;
+/**
+ * The block calls a service other than Discord and wasn't run.
+ */
+export const TestNoteNotRun: TestNoteCode = "not_run";
+/**
+ * The block was mocked.
+ */
+export const TestNoteMocked: TestNoteCode = "mocked";
+/**
+ * AI Choice and AI Check, which aren't asked AI in test runs.
+ */
+export const TestNoteAIChoiceNotAsked: TestNoteCode = "ai_choice_not_asked";
+export const TestNoteAICheckNotAsked: TestNoteCode = "ai_check_not_asked";
+/**
+ * Verify Webhook, which takes the valid branch.
+ */
+export const TestNoteSignatureNotChecked: TestNoteCode = "signature_not_checked";
+export const TestNoteWaitSkipped: TestNoteCode = "wait_skipped";
+/**
+ * TestNote is how a block ran differently than it would outside of a test.
+ */
+export interface TestNote {
+  code: TestNoteCode;
+  text: string;
 }
 
 //////////

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -98,10 +99,11 @@ func (c *Client) createVariableWithTx(ctx context.Context, tx pgx.Tx, variable *
 	}
 
 	row, err := q.CreateVariable(ctx, pgmodel.CreateVariableParams{
-		ID:     variable.ID,
-		Name:   variable.Name,
-		Scoped: variable.Scoped,
-		AppID:  variable.AppID,
+		ID:            variable.ID,
+		Name:          variable.Name,
+		Scoped:        variable.Scoped,
+		MaxAgeSeconds: int32(variable.MaxAgeSeconds),
+		AppID:         variable.AppID,
 		BundleInstallID: pgtype.Text{
 			String: variable.BundleInstallID.String,
 			Valid:  variable.BundleInstallID.Valid,
@@ -124,9 +126,10 @@ func (c *Client) createVariableWithTx(ctx context.Context, tx pgx.Tx, variable *
 
 func (c *Client) UpdateVariable(ctx context.Context, variable *model.Variable) (*model.Variable, error) {
 	row, err := c.Q.UpdateVariable(ctx, pgmodel.UpdateVariableParams{
-		ID:     variable.ID,
-		Name:   variable.Name,
-		Scoped: variable.Scoped,
+		ID:            variable.ID,
+		Name:          variable.Name,
+		Scoped:        variable.Scoped,
+		MaxAgeSeconds: int32(variable.MaxAgeSeconds),
 		UpdatedAt: pgtype.Timestamp{
 			Time:  variable.UpdatedAt.UTC(),
 			Valid: true,
@@ -169,6 +172,7 @@ func rowToVariable(row pgmodel.Variable) *model.Variable {
 		ID:              row.ID,
 		Name:            row.Name,
 		Scoped:          row.Scoped,
+		MaxAgeSeconds:   int(row.MaxAgeSeconds),
 		AppID:           row.AppID,
 		BundleInstallID: null.NewString(row.BundleInstallID.String, row.BundleInstallID.Valid),
 		CreatedAt:       row.CreatedAt.Time,
@@ -293,7 +297,7 @@ func (c *Client) UpdateVariableValue(ctx context.Context, appID string, operatio
 	}
 	defer tx.Rollback(ctx)
 
-	currentValue, err := c.variableValueWithTx(ctx, tx, appID, value.VariableID, value.Scope)
+	currentValue, expired, err := c.variableValueWithTx(ctx, tx, appID, value.VariableID, value.Scope)
 	if errors.Is(err, store.ErrNotFound) {
 		// There's no row to lock yet, so the first value is inserted. If
 		// another run inserted one in the meantime, the insert waits for it
@@ -326,7 +330,8 @@ func (c *Client) UpdateVariableValue(ctx context.Context, appID string, operatio
 		return nil, fmt.Errorf("failed to get current variable value: %w", err)
 	}
 
-	value.Data = operation.Apply(currentValue.Data, true, value.Data)
+	// An expired value that the cleanup hasn't deleted yet counts as missing.
+	value.Data = operation.Apply(currentValue.Data, !expired, value.Data)
 	newValue, err := c.writeVariableValueWithTx(ctx, tx, appID, value)
 	if err != nil {
 		return nil, fmt.Errorf("failed to set variable value: %w", err)
@@ -368,7 +373,14 @@ func (c *Client) DeleteAllVariableValues(ctx context.Context, appID string, vari
 	return nil
 }
 
-func (c *Client) variableValueWithTx(ctx context.Context, tx pgx.Tx, appID string, variableID string, scope null.String) (*model.VariableValue, error) {
+func (c *Client) DeleteExpiredVariableValues(ctx context.Context, now time.Time, limit int) (int64, error) {
+	return c.Q.DeleteExpiredVariableValues(ctx, pgmodel.DeleteExpiredVariableValuesParams{
+		Now:      pgtype.Timestamp{Time: now.UTC(), Valid: true},
+		RowLimit: int32(limit),
+	})
+}
+
+func (c *Client) variableValueWithTx(ctx context.Context, tx pgx.Tx, appID string, variableID string, scope null.String) (*model.VariableValue, bool, error) {
 	q := c.Q
 	if tx != nil {
 		q = c.Q.WithTx(tx)
@@ -382,17 +394,17 @@ func (c *Client) variableValueWithTx(ctx context.Context, tx pgx.Tx, appID strin
 
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, store.ErrNotFound
+			return nil, false, store.ErrNotFound
 		}
-		return nil, err
+		return nil, false, err
 	}
 
-	v, err := rowToVariableValue(row)
+	v, err := rowToVariableValue(row.VariableValue)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
-	return &v, nil
+	return &v, row.Expired, nil
 }
 
 // writeVariableValueWithTx stores the value. It returns store.ErrNotFound

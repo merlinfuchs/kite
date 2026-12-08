@@ -30,13 +30,23 @@ Kite Plus raises the limits and includes the rotating status, the `Set status` b
 
 ## Subscribing
 
-Open the `Plans` page of your app and click `Get started` on a plan. You pay through our payment provider, Lemon Squeezy. The plan applies right away.
+Open the `Plans` page of your app and click `Get started` on a plan. You pay through our payment provider, Paddle. The plan applies right away.
+
+Older subscriptions are billed by Lemon Squeezy, which shuts down on March 31, 2027. To keep yours, click `Move to Paddle` under `Subscription history` before then. You pay nothing when you move. Your plan and the date of your next payment stay the same, and we cancel the Lemon Squeezy subscription for you. You can switch plans after that next payment. To switch sooner, write to contact@kite.onl.
 
 To change to another plan, click `Switch plan`. You're charged or credited the difference for the rest of the billing period.
 
 To change your payment method, cancel, or see your invoices, click `Update billing` or `Manage` under `Subscription history`. Only the person who bought the subscription can do that. The subscription keeps working until the end of the period you paid for.
 
 You can get a full refund of the first payment of a subscription within 14 days of it, once per app. Write to contact@kite.onl. Renewals and changes to another plan aren't refunded. See the [refund policy](https://kite.onl/refund) for the details.
+
+## Extra credits {#extra-credits}
+
+If your app needs more than the 1,000,000 credits of Kite Ultimate, you can add more on the `Plans` page. They come 1,000,000 at a time, for $5 a month each, or $50 a year each on a yearly plan. You can add up to 10,000,000 extra credits a month.
+
+Choose how many under `Extra credits` and click `Add extra credits`. Before you confirm, you see what you pay now for the rest of the billing period. The credits apply right away and renew with your plan. To go back to fewer, click `Change extra credits`. You get the difference as credit toward your next payments, and your app has fewer credits right away.
+
+If your subscription is still with Lemon Squeezy, click `Move to Paddle` first. If you switch to a plan without extra credits, yours end with your current plan.
 
 ## When a plan ends {#when-premium-ends}
 

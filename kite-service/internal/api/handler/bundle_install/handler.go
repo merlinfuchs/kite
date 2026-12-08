@@ -303,7 +303,11 @@ func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.S
 
 	variableReqs := make([]wire.VariableCreateRequest, len(sel.Variables))
 	for i, v := range sel.Variables {
-		variableReqs[i] = wire.VariableCreateRequest{Name: v.Name, Scoped: v.Scoped}
+		variableReqs[i] = wire.VariableCreateRequest{
+			Name:          v.Name,
+			Scoped:        v.Scoped,
+			MaxAgeSeconds: v.MaxAgeSeconds,
+		}
 	}
 	variables, err := h.variableHandler.PrepareImport(c, variableReqs)
 	if err != nil {
@@ -428,12 +432,14 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 		return nil, handler.ErrBadRequest("bundle_install_up_to_date", "the install already has the latest version")
 	}
 
-	// Parameters the new version doesn't have anymore are dropped.
+	// Parameters the new version doesn't have anymore are dropped, and so are
+	// values that don't fit it anymore, like a removed dropdown option. The
+	// update asks for those again.
 	params := make(map[string]string, len(b.Parameters))
 	for _, p := range b.Parameters {
 		if value, ok := req.Parameters[p.Key]; ok {
 			params[p.Key] = value
-		} else if value, ok := install.Parameters[p.Key]; ok {
+		} else if value, ok := install.Parameters[p.Key]; ok && p.CheckValue(value) == nil {
 			params[p.Key] = value
 		}
 	}
@@ -605,7 +611,7 @@ func (ic *installedContents) nextFlow(item *model.BundleInstallItem, next, curre
 		return next, false, fmt.Errorf("failed to hash flow: %w", err)
 	}
 	item.Hash = hash
-	return next, ic.items[item.ID].hash != hash || !slices.Equal(next.Parameters, current.Parameters), nil
+	return next, ic.items[item.ID].hash != hash || !sameFlowParameters(next.Parameters, current.Parameters), nil
 }
 
 // HandleBundleInstallDelete deletes the install with everything it created
@@ -708,12 +714,24 @@ func keepParameterValues(updated flow.FlowData, current flow.FlowData, set map[s
 	return updated
 }
 
+func sameFlowParameters(a, b []flow.FlowParameter) bool {
+	return slices.EqualFunc(a, b, func(p, q flow.FlowParameter) bool {
+		return p.Key == q.Key &&
+			p.Label == q.Label &&
+			p.Description == q.Description &&
+			p.Type == q.Type &&
+			p.Required == q.Required &&
+			slices.Equal(p.Options, q.Options) &&
+			p.Value == q.Value
+	})
+}
+
 // sameParameters reports whether the flows of two versions of a message have
 // the same parameters. The content hash leaves them out, so a new label or
 // type alone is still an update.
 func sameParameters(a map[string]flow.FlowData, b map[string]flow.FlowData) bool {
 	for key, flowSource := range a {
-		if !slices.Equal(flowSource.Parameters, b[key].Parameters) {
+		if !sameFlowParameters(flowSource.Parameters, b[key].Parameters) {
 			return false
 		}
 	}

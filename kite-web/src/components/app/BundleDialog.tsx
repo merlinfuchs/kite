@@ -417,7 +417,7 @@ function shareableParameters(flows: FlowData[]): ShareableParameter[] {
           key: p.key,
           label: p.label || p.key,
           value: p.value,
-          shown: formatParameterValue(p.type, p.value),
+          shown: formatParameterValue(p, p.value),
         });
       }
     }

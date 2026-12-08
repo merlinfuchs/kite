@@ -13,15 +13,15 @@ const content: ComparisonPageContent = {
   description:
     "Looking for a BotGhost alternative? Kite is a free, open source Discord bot maker with up to 100 servers, 15 commands, and up to 10 bots online on the free plan, and no inactivity rule.",
   competitor: "BotGhost",
-  lastChecked: "November 2026",
+  lastChecked: "December 2026",
   heading: "A free BotGhost alternative",
   intro:
-    "Kite and BotGhost both let you make a Discord bot by connecting blocks. Kite's free plan has higher limits, keeps several bots online, and lets you replace Kite's status with your own. Kite is also open source.",
+    "Kite's free plan gives each bot 100 servers and 15 commands, and keeps up to 10 bots online. You can also replace Kite's status with your own for free. BotGhost's free plan allows 5 servers and 3 commands, with one bot online at a time. Both let you build a Discord bot by connecting blocks. Kite is also open source.",
   chooseKite: [
     "You need more than 5 servers or 3 commands without paying",
     "You want more than one bot online on the free plan",
     "You want your own status without paying to remove branding",
-    "Your bot should stay online even when nobody uses it for a few days",
+    "Your bot should stay online even when nobody uses it for a week",
     "You want to change how a ready-made feature works without paying",
     "You want a cheaper paid plan",
     "You want a tool that is open source",
@@ -65,7 +65,8 @@ const content: ComparisonPageContent = {
     {
       feature: "Stays online when unused (free)",
       kite: "Yes",
-      competitor: "Switched off after 2 days without activity",
+      competitor:
+        "Switched off after 7 days without activity, and chat messages don't count",
     },
     {
       feature: "Paid plan for one bot",
@@ -109,7 +110,7 @@ const content: ComparisonPageContent = {
     {
       title: "No inactivity rule",
       description:
-        "BotGhost switches a free bot off after 2 days without activity, until you start it again. Kite keeps your bot online whether it's used or not.",
+        "BotGhost switches a free bot off after 7 days without activity, until you start it again. Chat messages in your server don't count as activity. Kite keeps your bot online whether it's used or not.",
     },
     {
       title: "Cheaper when you need more",

@@ -406,6 +406,35 @@ func TestBundleInstallUpdateParameterType(t *testing.T) {
 	assert.Equal(t, "", updatedCommand(installs, "command_unban").FlowSource.ParameterValues()["reason"])
 }
 
+// A dropdown option the new version removed is dropped from the install, so
+// the update asks for it again instead of failing every time.
+func TestBundleInstallUpdateRemovedOption(t *testing.T) {
+	withDropdown := func(required bool) (*BundleInstallHandler, *memoryInstallStore, *bundle.Bundle) {
+		h, installs, b := moderationWithReason(t)
+		b.Parameters[0].Type = flow.FlowParameterTypeDropdown
+		b.Parameters[0].Options = []flow.FlowParameterOption{{Label: "Spam", Value: "spam"}}
+		b.Parameters[0].Required = required
+		installs.installs[0].Parameters = map[string]string{"reason": "kept"}
+		return h, installs, b
+	}
+
+	h, installs, b := withDropdown(false)
+	code, res := update(t, h, "install", wire.BundleInstallUpdateRequest{BundleVersion: b.Version})
+	require.Equal(t, http.StatusOK, code, res)
+	assert.Equal(t, "", updatedCommand(installs, "command_unban").FlowSource.ParameterValues()["reason"])
+
+	h, installs, b = withDropdown(true)
+	code, res = update(t, h, "install", wire.BundleInstallUpdateRequest{BundleVersion: b.Version})
+	assert.Equal(t, http.StatusBadRequest, code)
+	assert.Contains(t, res["error"].(map[string]any)["message"], "required")
+	code, res = update(t, h, "install", wire.BundleInstallUpdateRequest{
+		BundleVersion: b.Version,
+		Parameters:    map[string]string{"reason": "spam"},
+	})
+	require.Equal(t, http.StatusOK, code, res)
+	assert.Equal(t, "spam", updatedCommand(installs, "command_unban").FlowSource.ParameterValues()["reason"])
+}
+
 // Adding a template the app has goes into its install, which has to be up to
 // date, and can't add what it still has.
 func TestBundleInstallCreateExisting(t *testing.T) {

@@ -16,6 +16,78 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    date: "2026-12-05",
+    title: "Buy extra credits on Kite Ultimate",
+    description:
+      "On Kite Ultimate, you can add 1,000,000 credits a month at a time. Each costs $5 a month or $50 a year, up to 10,000,000 extra. Add them on the Plans page under Extra credits. If you still pay through Lemon Squeezy, move your subscription first.",
+  },
+  {
+    date: "2026-12-05",
+    title: "Search the Web knows today's date",
+    description:
+      "Search the Web now starts each search with today's date. A prompt like \"latest news\" finds news from that day. Prices didn't change.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_ai_web_search`,
+  },
+  {
+    date: "2026-11-22",
+    title: "Test your flows in the editor",
+    description:
+      "The Test tab in the flow editor runs a flow as if someone used it, without saving it first. You see every block that ran, and the messages and changes the bot would make, without making them. Click the buttons in the result to test what happens next, and set what AI blocks and requests to other websites return. Tests don't cost credits.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/guides/troubleshooting#test-a-flow`,
+  },
+  {
+    date: "2026-11-22",
+    title: "Templates show their star count from the first star",
+    href: "/marketplace",
+  },
+  {
+    date: "2026-11-22",
+    title: "Your Discord avatar and your bot's avatar in the dashboard",
+  },
+  {
+    date: "2026-11-21",
+    title: "Restore deleted items of your template",
+    description:
+      "If you deleted a command, event listener, or message template from the app you made a template from, the template's page in that app can add it back. It's part of the template again, so the next publish updates it for everyone who added the template.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/guides/publishing-templates`,
+  },
+  {
+    date: "2026-11-21",
+    title: "Has permission counts Administrator, the owner, and @everyone",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/controls/control_condition_user`,
+  },
+  {
+    date: "2026-11-21",
+    title: "Edit channel keeps the position when Position is empty",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_channel_edit`,
+  },
+  {
+    date: "2026-11-21",
+    title: "Install Kite from the account menu",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/guides/managing-your-app#installing-kite`,
+  },
+  {
+    date: "2026-11-20",
+    title: "Run JavaScript costs 3 credits a run",
+    description:
+      "The Run JavaScript block costs 3 credits a run instead of 10, and its calls cost what they did before. Code can make 50 calls that cost credits in one run, up from 20 calls of any kind. Reading from Discord and getting stored variables don't count toward the 50.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_javascript_run`,
+  },
+  {
+    date: "2026-11-20",
+    title: "Write Welcomer's and Leveling's messages yourself",
+    description:
+      "The welcome, goodbye, and level-up messages are message templates now. You write them when you add the template, and change them later under Message templates without opening the flows. Bots that already have Welcomer or Leveling get them with the template's update.",
+    href: "/marketplace/welcomer",
+  },
+  {
+    date: "2026-11-17",
+    title: "Search the Web makes one search a run and costs more",
+    description:
+      "Each run of Search the Web searches once and costs 250 credits on Fast, 300 on Balanced, and 600 on Smartest, instead of 25, 100, and 500. The old prices didn't cover what a search costs us, and one run could search twice.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_ai_web_search`,
+  },
+  {
     date: "2026-11-16",
     title: "Folders for commands, event listeners, and message templates",
     description:
@@ -85,7 +157,7 @@ export const changelog: ChangelogEntry[] = [
     date: "2026-11-13",
     title: "Test requests in Send API Request",
     description:
-      "Click Send test request in the block's settings to see what the API answers before you save the flow. Test requests don't cost credits.",
+      "Click Send test request in the block's settings to see what the website answers before you save the flow. Test requests don't cost credits.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_http_request`,
   },
   {
@@ -103,7 +175,7 @@ export const changelog: ChangelogEntry[] = [
     date: "2026-11-11",
     title: "Name styles for your bot in each server",
     description:
-      "The Edit server profile block and the server profile on the Servers page can give your bot's name a font, an effect, and colors, like Nitro members can. Servers show the font. The bot's profile also shows the effect and colors. Part of Kite Premium and up.",
+      "The Edit server profile block and the server profile on the Servers page can give your bot's name a font, an effect, and colors, like Nitro members can. Servers show the font. The bot's profile also shows the effect and colors. Kite Premium and up.",
     href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/blocks/actions/action_server_profile_edit`,
   },
   {

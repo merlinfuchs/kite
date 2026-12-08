@@ -67,15 +67,54 @@ function fetchOrOffline(...args: Parameters<typeof fetch>) {
   });
 }
 
-export function apiRequest<T>(
+// requestBaseUrl is where requests go. Pages rendered on the server reach the
+// API on the same machine when there is one, browsers use the public URL. The
+// server env isn't imported, since this file is part of the browser bundle.
+function requestBaseUrl() {
+  if (typeof window === "undefined" && process.env.API_INTERNAL_BASE_URL) {
+    return process.env.API_INTERNAL_BASE_URL;
+  }
+  return getApiUrl();
+}
+
+// The proxy in front of the API answers requests over its rate limits with a
+// 429 that isn't JSON. They never reached the API, so they're sent again after
+// the Retry-After it gives, writes too. 429s of the API itself are JSON and
+// returned like other errors.
+const proxyRateLimitRetries = 3;
+const maxRetryAfterMs = 5000;
+
+function proxyRetryAfterMs(res: Response) {
+  if (
+    res.status !== 429 ||
+    res.headers.get("Content-Type")?.includes("application/json")
+  ) {
+    return null;
+  }
+  const seconds = Number(res.headers.get("Retry-After"));
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return 1000;
+  }
+  return Math.min(seconds * 1000, maxRetryAfterMs);
+}
+
+export async function apiRequest<T>(
   path: string,
   options?: RequestInit,
-  baseUrl = getApiUrl()
-) {
-  return fetchOrOffline(baseUrl + path, {
-    ...options,
-    credentials: "include",
-  }).then(async (res) => {
+  baseUrl = requestBaseUrl()
+): Promise<APIResponse<T>> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchOrOffline(baseUrl + path, {
+      ...options,
+      credentials: "include",
+    });
+
+    const retryAfterMs = proxyRetryAfterMs(res);
+    if (retryAfterMs !== null && attempt < proxyRateLimitRetries) {
+      await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
+      continue;
+    }
+
     try {
       return await res.json();
     } catch (err) {
@@ -84,7 +123,7 @@ export function apiRequest<T>(
       }
       throw new Error("Unexpected API error: " + res.statusText);
     }
-  }) as Promise<APIResponse<T>>;
+  }
 }
 
 // fetchBundle gets a bundle as anyone without a session sees it, for what the

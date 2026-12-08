@@ -7,7 +7,11 @@ import { getTemplates, templateFiles } from "./templateFiles";
 import { parameterKeys, referencedParameters } from "./parameters";
 import {
   featuredTemplates,
+  formatParameterValue,
+  maxParameterOptions,
+  parameterValueFits,
   Template,
+  templateParameterSchema,
   templateFileSchema,
   TemplateFile,
 } from "./templates";
@@ -83,6 +87,77 @@ describe("templates", () => {
       const res = templateFileSchema.safeParse(file);
       expect(res.error?.issues, (file as TemplateFile).id).toBeUndefined();
     }
+  });
+
+  it("validates dropdown parameter options and defaults", () => {
+    const parameter = {
+      key: "choice",
+      label: "Choice",
+      description: "Pick one",
+      type: "dropdown",
+      required: true,
+      options: [
+        { label: "First choice", value: "first" },
+        { label: "Second choice", value: "second" },
+      ],
+    };
+
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        default: "first",
+      }).success
+    ).toBe(true);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [
+          { label: "First choice", value: "same" },
+          { label: "Second choice", value: "same" },
+        ],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        default: "missing",
+      }).success
+    ).toBe(false);
+    // The service compares values as they are, so they aren't trimmed.
+    expect(
+      templateParameterSchema.parse({
+        ...parameter,
+        options: [{ label: "Fast", value: "fast " }],
+        default: "fast ",
+      }).options
+    ).toEqual([{ label: "Fast", value: "fast " }]);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [{ label: "Blank", value: "  " }],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: Array.from({ length: maxParameterOptions + 1 }, (_, i) => ({
+          label: `Option ${i}`,
+          value: `${i}`,
+        })),
+      }).success
+    ).toBe(false);
+
+    // Values are shown as their label, and a removed option doesn't fit.
+    expect(formatParameterValue(parameter, "second")).toBe("Second choice");
+    expect(parameterValueFits(parameter, "second")).toBe(true);
+    expect(parameterValueFits(parameter, "removed")).toBe(false);
+    expect(parameterValueFits(parameter, "")).toBe(true);
   });
 
   // Apps see the notes when they update, so every new version needs some.

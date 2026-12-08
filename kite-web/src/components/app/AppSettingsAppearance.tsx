@@ -115,7 +115,7 @@ export default function AppSettingsAppearance() {
               className="md:order-last md:w-80 md:self-start"
               name={name || app?.name || ""}
               username={user?.username}
-              avatarUrl={user?.avatar_url}
+              avatarUrl={user?.avatar_url || app?.avatar_url}
               bannerUrl={user?.banner_url}
               about={description}
             />

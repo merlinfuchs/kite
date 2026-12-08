@@ -13,6 +13,7 @@ import {
   AssetGetResponse,
   BillingPlanListResponse,
   BillingSaleGetResponse,
+  BillingCreditAddonGetResponse,
   CommandGetResponse,
   CommandListResponse,
   OpenBundleReportListResponse,
@@ -442,7 +443,7 @@ export interface ItemVersionTarget {
   id: string;
 }
 
-const itemVersionPathSegments = {
+export const itemVersionPathSegments = {
   command: "commands",
   event_listener: "event-listeners",
   message: "messages",
@@ -739,6 +740,14 @@ export function useBillingSaleQuery() {
   return useQuery({
     queryKey: ["billing", "sale"],
     queryFn: () => apiRequest<BillingSaleGetResponse>(`/v1/billing/sale`),
+  });
+}
+
+export function useBillingCreditAddonQuery() {
+  return useQuery({
+    queryKey: ["billing", "credit-addon"],
+    queryFn: () =>
+      apiRequest<BillingCreditAddonGetResponse>(`/v1/billing/credit-addon`),
   });
 }
 

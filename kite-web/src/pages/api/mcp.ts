@@ -25,7 +25,7 @@ export default async function handler(
     );
   }
 
-  // Set by nginx in production, which also overwrites one sent by the client.
+  // Set by Caddy in production, which also overwrites one sent by the client.
   const clientIp = req.headers["x-real-ip"];
   const api = kiteAPI(
     token,

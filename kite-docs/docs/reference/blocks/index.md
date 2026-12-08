@@ -41,6 +41,7 @@ The output of previously executed blocks is available in all subsequent blocks a
 - [Unpin channel message](./actions/action_message_unpin.md) - Unpin messages in channels
 - [Publish message](./actions/action_message_publish.md) - Publish messages from announcement channels to following servers
 - [Create poll](./actions/action_poll_create.md) - Send polls to channels
+- [End poll](./actions/action_poll_end.md) - Immediately end polls
 
 ## User and member blocks
 
@@ -61,8 +62,10 @@ The output of previously executed blocks is available in all subsequent blocks a
 - [Edit role](./actions/action_role_edit.md) - Edit the settings of roles
 - [Delete role](./actions/action_role_delete.md) - Delete roles from servers
 - [Get server](./actions/action_guild_get.md) - Get server information
+- [Edit server](./actions/action_guild_edit.md) - Edit the settings of servers
 - [Get channel](./actions/action_channel_get.md) - Retrieve channel information
 - [Create invite](./actions/action_invite_create.md) - Create invite links for channels
+- [Delete invite](./actions/action_invite_delete.md) - Delete invite links
 - [Create forum post](./actions/action_forum_post_create.md) - Create posts in forum and media channels
 
 ## Voice blocks
