@@ -165,7 +165,8 @@ func list(t *testing.T, h *BundleHandler, userID string) []map[string]any {
 
 func TestBundleList(t *testing.T) {
 	bundles := &listedBundleStore{}
-	h := NewBundleHandler(bundles, &memoryUserStore{}, noBadges{})
+	stats := []*model.CreatorStats{{UserID: "owner", InstallerCount: 12, StarCount: 3}}
+	h := NewBundleHandler(bundles, &memoryUserStore{}, noBadges{stats: stats})
 	data := list(t, h, "")
 	require.Len(t, data, 2)
 	// Official ones first, then users' listed ones with who made them.
@@ -175,6 +176,8 @@ func TestBundleList(t *testing.T) {
 	owner := data[1]["owner"].(map[string]any)
 	assert.Equal(t, "jack", owner["discord_username"])
 	assert.NotContains(t, owner, "email")
+	// How many other users added their templates, which the badges count.
+	assert.EqualValues(t, 12, owner["installer_count"])
 	assert.Equal(t, false, data[1]["yours"])
 
 	// Only what the cards show: the entry of flows and no message content.
@@ -328,8 +331,9 @@ func TestStarredBundleListEmpty(t *testing.T) {
 	assert.JSONEq(t, `{"success": true, "data": []}`, rec.Body.String())
 }
 
-type noBadges struct{}
+// noBadges gives no user a badge, and returns stats as the creator stats.
+type noBadges struct{ stats []*model.CreatorStats }
 
-func (noBadges) UserBadges(context.Context, []string) (map[string][]model.UserBadge, error) {
-	return nil, nil
+func (b noBadges) UserBadgesWithStats(context.Context, []string) (map[string][]model.UserBadge, []*model.CreatorStats, error) {
+	return nil, b.stats, nil
 }
