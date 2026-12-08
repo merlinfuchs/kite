@@ -130,7 +130,7 @@ async function createOpenPanel(clientId: string) {
     },
   });
 
-  // The SDK posts everything to apiUrl + "/track", which blockers match. nginx
+  // The SDK posts everything to apiUrl + "/track", which blockers match. Caddy
   // proxies /ops itself to OpenPanel's track endpoint.
   const fetch = op.api.fetch.bind(op.api);
   op.api.fetch = (path, data, options) =>

@@ -86,6 +86,7 @@ import {
   SubscriptionCreditAddonPreviewResponse,
   SubscriptionMoveLinkRequest,
   SubscriptionMoveResponse,
+  SubscriptionResumeResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
   AppIntegrationRemoveResponse,
@@ -1678,9 +1679,14 @@ export function useAppStateUserUpdateMutation(appId: string) {
           "Content-Type": "application/json",
         },
       }),
-    onSuccess: (res) => {
+    onSuccess: (res, req) => {
       if (res.success) {
         client.setQueryData(["apps", appId, "state", "user"], res);
+        // The app has the avatar the service stored.
+        if (req.avatar !== undefined) {
+          client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+          client.invalidateQueries({ queryKey: ["apps"], exact: true });
+        }
       }
     },
   });
@@ -1880,6 +1886,29 @@ export function useAppSubscriptionMoveMutation(
           method: "POST",
         }
       ),
+  });
+}
+
+export function useAppSubscriptionResumeMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionResumeResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/resume`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
   });
 }
 

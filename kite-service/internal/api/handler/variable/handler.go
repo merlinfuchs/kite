@@ -60,12 +60,13 @@ func (h *VariableHandler) HandleVariableCreate(c *handler.Context, req wire.Vari
 	}
 
 	variable, err := h.variableStore.CreateVariable(c.Context(), &model.Variable{
-		ID:        util.UniqueID(),
-		Name:      req.Name,
-		Scoped:    req.Scoped,
-		AppID:     c.App.ID,
-		CreatedAt: time.Now().UTC(),
-		UpdatedAt: time.Now().UTC(),
+		ID:            util.UniqueID(),
+		Name:          req.Name,
+		Scoped:        req.Scoped,
+		MaxAgeSeconds: req.MaxAgeSeconds,
+		AppID:         c.App.ID,
+		CreatedAt:     time.Now().UTC(),
+		UpdatedAt:     time.Now().UTC(),
 	})
 	if errors.Is(err, store.ErrAlreadyExists) {
 		return nil, errNameTaken
@@ -112,12 +113,13 @@ func (h *VariableHandler) PrepareImport(c *handler.Context, reqs []wire.Variable
 		taken[name] = true
 
 		variables[i] = &model.Variable{
-			ID:        util.UniqueID(),
-			Name:      name,
-			Scoped:    req.Scoped,
-			AppID:     c.App.ID,
-			CreatedAt: time.Now().UTC(),
-			UpdatedAt: time.Now().UTC(),
+			ID:            util.UniqueID(),
+			Name:          name,
+			Scoped:        req.Scoped,
+			MaxAgeSeconds: req.MaxAgeSeconds,
+			AppID:         c.App.ID,
+			CreatedAt:     time.Now().UTC(),
+			UpdatedAt:     time.Now().UTC(),
 		}
 	}
 
@@ -152,11 +154,12 @@ func (h *VariableHandler) HandleVariableUpdate(c *handler.Context, req wire.Vari
 	}
 
 	variable, err := h.variableStore.UpdateVariable(c.Context(), &model.Variable{
-		ID:        c.Variable.ID,
-		Name:      req.Name,
-		Scoped:    req.Scoped,
-		AppID:     c.App.ID,
-		UpdatedAt: time.Now().UTC(),
+		ID:            c.Variable.ID,
+		Name:          req.Name,
+		Scoped:        req.Scoped,
+		MaxAgeSeconds: req.MaxAgeSeconds,
+		AppID:         c.App.ID,
+		UpdatedAt:     time.Now().UTC(),
 	})
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"gopkg.in/guregu/null.v4"
@@ -36,4 +37,5 @@ type VariableValueStore interface {
 	UpdateVariableValue(ctx context.Context, appID string, operation model.VariableValueOperation, value model.VariableValue) (*model.VariableValue, error)
 	DeleteVariableValue(ctx context.Context, appID string, variableID string, scope null.String) error
 	DeleteAllVariableValues(ctx context.Context, appID string, variableID string) error
+	DeleteExpiredVariableValues(ctx context.Context, now time.Time, limit int) (int64, error)
 }

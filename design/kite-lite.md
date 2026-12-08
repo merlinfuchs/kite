@@ -85,7 +85,7 @@ The intents are the union of what Lite modules need, so at first only non-privil
 
 ## API
 
-nginx sends each `/v1/apps/{id}/` request to the cluster the app ID hashes to, and the API reaches an app's Discord session through `AppClient`. Lite apps stay on that routing. For a shared app, `AppClient` returns a REST client with the Kite bot's token instead of the gateway session's client. Reads the dashboard needs, like the channels and roles of the server for parameter pickers, go to Discord's REST API instead of a cache in another process. They are rare enough for that.
+Caddy sends each `/v1/apps/{id}/` request to the cluster the app ID hashes to, and the API reaches an app's Discord session through `AppClient`. Lite apps stay on that routing. For a shared app, `AppClient` returns a REST client with the Kite bot's token instead of the gateway session's client. Reads the dashboard needs, like the channels and roles of the server for parameter pickers, go to Discord's REST API instead of a cache in another process. They are rare enough for that.
 
 So the shared process is only a gateway and an engine. It serves no HTTP, and the API keeps working when it's down.
 

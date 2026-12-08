@@ -261,13 +261,23 @@
               "one_of",
               "not_one_of"
             ],
-            "description": "How the property is compared to the filter value. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
+            "description": "How the property is compared to the filter values. For role_id, equal means the member has the role. one_of and not_one_of compare with each of several values separated by commas."
           },
           "event_filter_value": {
             "description": "Value to compare against. This is fixed text, the only placeholders it can use are the flow's parameters, like {{params.staff_role}}. Yes or no targets have none.",
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "event_filter_values": {
+            "description": "More values to compare against, like the value. The event passes if it matches any of the values, and with not_equal, not_one_of or role_id not_equal if it matches none of them. Use this to look for several words or links with one filter, since several filters all have to match.",
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
           },
           "event_filter_ignore_case": {
             "description": "Whether message content is compared ignoring upper and lower case.",
@@ -278,7 +288,7 @@
           "event_filter_target",
           "event_filter_mode"
         ],
-        "description": "message_has_attachment, message_mentions_bot and user_is_bot have no value, equal means yes and not_equal no, so not_equal on user_is_bot ignores bots. They, role_id and emoji only take equal or not_equal, audit_log_action and voice_state_action only one_of or not_one_of, as the editor picks actions from a list. The targets available depend on the event type of the listener.",
+        "description": "message_has_attachment, message_mentions_bot and user_is_bot have no value, equal means yes and not_equal no, so not_equal on user_is_bot ignores bots. They, role_id and emoji only take equal or not_equal, audit_log_action and voice_state_action only one_of or not_one_of, as the editor picks actions from a list. They, emoji, audit_log_action and voice_state_action can't have event_filter_values. The targets available depend on the event type of the listener.",
         "additionalProperties": false
       },
       "result_schema": null
@@ -2280,6 +2290,63 @@
         "$ref": "#/types/message"
       }
     },
+    "action_poll_end": {
+      "title": "End poll",
+      "description": "Bot immediately ends a poll it sent",
+      "contexts": [
+        "command",
+        "component_button",
+        "component_select_menu",
+        "event_discord",
+        "event_schedule",
+        "event_webhook"
+      ],
+      "outputs": [
+        "default"
+      ],
+      "owned_children": [],
+      "fixed": false,
+      "data_schema": {
+        "type": "object",
+        "properties": {
+          "custom_label": {
+            "description": "Label shown on the block in the editor instead of its default title. It has no effect on what the flow does.",
+            "type": "string"
+          },
+          "channel_target": {
+            "type": "string",
+            "description": "ID of the channel. Leave empty to use the channel the flow runs in.",
+            "x-templated": true
+          },
+          "message_target": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "string",
+                "pattern": "^\\{\\{[^{}]+\\}\\}$"
+              }
+            ],
+            "description": "ID of the message."
+          },
+          "temporary_name": {
+            "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
+            "type": "string",
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "message_target"
+        ],
+        "additionalProperties": false
+      },
+      "result_schema": {
+        "$ref": "#/types/message",
+        "description": "The updated poll message"
+      }
+    },
     "action_message_list": {
       "title": "List channel messages",
       "description": "Get the latest messages of a channel",
@@ -3351,6 +3418,133 @@
           "guild_target"
         ],
         "additionalProperties": false
+      },
+      "result_schema": {
+        "$ref": "#/types/guild"
+      }
+    },
+    "action_guild_edit": {
+      "title": "Edit server",
+      "description": "Edit the name and settings of a server",
+      "contexts": [
+        "command",
+        "component_button",
+        "component_select_menu",
+        "event_discord",
+        "event_schedule",
+        "event_webhook"
+      ],
+      "outputs": [
+        "default"
+      ],
+      "owned_children": [],
+      "fixed": false,
+      "data_schema": {
+        "type": "object",
+        "properties": {
+          "custom_label": {
+            "description": "Label shown on the block in the editor instead of its default title. It has no effect on what the flow does.",
+            "type": "string"
+          },
+          "guild_target": {
+            "type": "string",
+            "description": "ID of the server. Leave empty to use the server the flow runs in.",
+            "x-templated": true
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "New name of the server, 2 to 100 characters. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "description": {
+            "type": "string",
+            "description": "Description of the server, which Discord shows for community servers. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "verification_level": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "description": "What members need before they can send messages. Leave empty to keep the current one. \"0\": None. \"1\": Low: verified email. \"2\": Medium: registered for over 5 minutes. \"3\": High: member for over 10 minutes. \"4\": Highest: verified phone number."
+          },
+          "default_message_notifications": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "What new members are notified about. Leave empty to keep the current one. \"0\": All messages. \"1\": Only mentions."
+          },
+          "explicit_content_filter": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1",
+              "2"
+            ],
+            "description": "Whose messages Discord scans for explicit media. Leave empty to keep the current one. \"0\": Don't filter. \"1\": Filter messages from members without roles. \"2\": Filter messages from all members."
+          },
+          "afk_channel_id": {
+            "type": "string",
+            "description": "ID of the voice channel idle members are moved to. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "afk_timeout": {
+            "type": "string",
+            "enum": [
+              "60",
+              "300",
+              "900",
+              "1800",
+              "3600"
+            ],
+            "description": "How long members are idle in voice before they're moved to the AFK channel. Leave empty to keep the current one. \"60\": 1 minute. \"300\": 5 minutes. \"900\": 15 minutes. \"1800\": 30 minutes. \"3600\": 1 hour."
+          },
+          "system_channel_id": {
+            "type": "string",
+            "description": "ID of the channel for Discord's join and boost messages. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "rules_channel_id": {
+            "type": "string",
+            "description": "ID of the rules channel of a community server. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "public_updates_channel_id": {
+            "type": "string",
+            "description": "ID of the channel where a community server gets updates from Discord. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "preferred_locale": {
+            "type": "string",
+            "description": "Language of a community server, as a code like en-US or de. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "premium_progress_bar_enabled": {
+            "type": "string",
+            "description": "Whether the server shows its boost progress bar. Leave empty to keep the current setting. Either \"true\" or \"false\".",
+            "x-templated": true
+          },
+          "audit_log_reason": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Reason shown in the server's audit log.",
+            "x-templated": true
+          },
+          "temporary_name": {
+            "description": "Stores the result of this block in a temporary variable that later blocks can read with {{var('name')}}. Lowercase letters, numbers and underscores only.",
+            "type": "string",
+            "maxLength": 32
+          }
+        },
+        "additionalProperties": false,
+        "description": "Set at least one of name, description, verification_level, default_message_notifications, explicit_content_filter, afk_channel_id, afk_timeout, system_channel_id, rules_channel_id, public_updates_channel_id, preferred_locale, premium_progress_bar_enabled."
       },
       "result_schema": {
         "$ref": "#/types/guild"
@@ -4473,6 +4667,48 @@
         "description": "The created invite",
         "additionalProperties": false
       }
+    },
+    "action_invite_delete": {
+      "title": "Delete invite",
+      "description": "Delete an invite link",
+      "contexts": [
+        "command",
+        "component_button",
+        "component_select_menu",
+        "event_discord",
+        "event_schedule",
+        "event_webhook"
+      ],
+      "outputs": [
+        "default"
+      ],
+      "owned_children": [],
+      "fixed": false,
+      "data_schema": {
+        "type": "object",
+        "properties": {
+          "custom_label": {
+            "description": "Label shown on the block in the editor instead of its default title. It has no effect on what the flow does.",
+            "type": "string"
+          },
+          "invite_code": {
+            "type": "string",
+            "description": "The code of the invite, like abc123, or its whole link.",
+            "x-templated": true
+          },
+          "audit_log_reason": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Reason shown in the server's audit log.",
+            "x-templated": true
+          }
+        },
+        "required": [
+          "invite_code"
+        ],
+        "additionalProperties": false
+      },
+      "result_schema": null
     },
     "action_voice_channel_join": {
       "title": "Join voice channel",
@@ -5766,7 +6002,7 @@
             "properties": {
               "operation": {
                 "type": "string",
-                "description": "operationId of the endpoint in Discord's OpenAPI spec, e.g. create_message or list_messages. The spec's names can differ from Discord's docs, e.g. Modify Guild is update_guild. These endpoints have their own block, use it instead: delete_message: action_message_delete, trigger_typing_indicator: action_typing_trigger, add_my_message_reaction: action_message_reaction_create, delete_my_message_reaction: action_message_reaction_delete, deprecated_create_pin: action_message_pin, deprecated_delete_pin: action_message_unpin, crosspost_message: action_message_publish, list_messages: action_message_list, bulk_delete_messages: action_message_bulk_delete, ban_user_from_guild: action_member_ban, unban_user_from_guild: action_member_unban, delete_guild_member: action_member_kick, add_guild_member_role: action_member_role_add, delete_guild_member_role: action_member_role_remove, create_guild_role: action_role_create, update_guild_role: action_role_edit, delete_guild_role: action_role_delete, delete_channel: action_channel_delete, add_thread_member: action_thread_member_add, delete_thread_member: action_thread_member_remove, create_channel_invite: action_invite_create, send_soundboard_sound: action_soundboard_sound_play."
+                "description": "operationId of the endpoint in Discord's OpenAPI spec, e.g. create_message or list_messages. The spec's names can differ from Discord's docs, e.g. Modify Guild is update_guild. These endpoints have their own block, use it instead: delete_message: action_message_delete, trigger_typing_indicator: action_typing_trigger, add_my_message_reaction: action_message_reaction_create, delete_my_message_reaction: action_message_reaction_delete, deprecated_create_pin: action_message_pin, deprecated_delete_pin: action_message_unpin, crosspost_message: action_message_publish, poll_expire: action_poll_end, list_messages: action_message_list, bulk_delete_messages: action_message_bulk_delete, ban_user_from_guild: action_member_ban, unban_user_from_guild: action_member_unban, delete_guild_member: action_member_kick, add_guild_member_role: action_member_role_add, delete_guild_member_role: action_member_role_remove, create_guild_role: action_role_create, update_guild_role: action_role_edit, delete_guild_role: action_role_delete, delete_channel: action_channel_delete, add_thread_member: action_thread_member_add, delete_thread_member: action_thread_member_remove, create_channel_invite: action_invite_create, invite_revoke: action_invite_delete, send_soundboard_sound: action_soundboard_sound_play."
               },
               "path_params": {
                 "description": "Values for the parameters in the endpoint's path, e.g. channel_id. IDs can also be a placeholder that resolves to a user, channel or other Discord object.",

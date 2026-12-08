@@ -1,7 +1,7 @@
 import { MessageData } from "../types/message.gen";
 import { BundleInstall, BundleInstallCreateRequest } from "../types/wire.gen";
 import { eventListenerLabel } from "./eventTypes";
-import { Template } from "./templates";
+import { parameterValueFits, Template, TemplateParameter } from "./templates";
 import { commandLabel } from "./commandTypes";
 
 // installSelection is what adding a template adds to an app: the items that
@@ -137,11 +137,17 @@ export function updateSelection(
   const existingKeys = new Set(
     items.flatMap((item) => Object.keys(item.parameters ?? {}))
   );
+  // Values that don't fit anymore, like a dropdown option the new version
+  // removed, are asked for again.
+  const unfit = (s: TemplateParameter) =>
+    [
+      install.parameters?.[s.key],
+      ...items.map((item) => item.parameters?.[s.key]),
+    ].some((value) => value && !parameterValueFits(s, value));
   const missingParameters = template.parameters.filter(
     (s) =>
       usedKeys.has(s.key) &&
-      !existingKeys.has(s.key) &&
-      !install.parameters?.[s.key]
+      ((!existingKeys.has(s.key) && !install.parameters?.[s.key]) || unfit(s))
   );
 
   return { items, outdated, updatable, edited, unedited, missingParameters };

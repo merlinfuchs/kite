@@ -22,6 +22,7 @@ import {
   formatParameterValue,
   parameterDefaults,
   Template,
+  TemplateParameter,
 } from "@/lib/flow/templates";
 import {
   useApp,
@@ -441,7 +442,8 @@ function SetupReview({
   onAdd: () => void;
   onChange: () => void;
 }) {
-  function shown(type: string, value: string) {
+  function shown(parameter: TemplateParameter, value: string) {
+    const type = parameter.type;
     if (type === "channel" || type === "category") {
       const channel = channels.find((c) => c?.id === value);
       return channel ? `#${channel.name}` : value;
@@ -450,7 +452,7 @@ function SetupReview({
       const role = roles.find((r) => r?.id === value);
       return role ? `@${role.name}` : value;
     }
-    return formatParameterValue(type, value);
+    return formatParameterValue(parameter, value);
   }
 
   return (
@@ -469,9 +471,7 @@ function SetupReview({
         {templates.map((template) => {
           const set = values(template);
           const settings = template.parameters.flatMap((p) =>
-            set[p.key]
-              ? [`${p.label || p.key}: ${shown(p.type, set[p.key]!)}`]
-              : []
+            set[p.key] ? [`${p.label || p.key}: ${shown(p, set[p.key]!)}`] : []
           );
           const customizable = template.messages.filter((m) => m.customize);
           const names = customizable.map((m) => m.name.toLowerCase());

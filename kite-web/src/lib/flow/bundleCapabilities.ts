@@ -20,13 +20,14 @@ export const capabilityGroups = [
     types: ["action_member_voice_edit"],
   },
   {
-    label: "Deletes messages, reactions, channels or roles",
+    label: "Deletes messages, reactions, channels, roles or invites",
     types: [
       "action_message_delete",
       "action_message_bulk_delete",
       "action_message_reaction_delete",
       "action_channel_delete",
       "action_role_delete",
+      "action_invite_delete",
     ],
   },
   {
@@ -52,6 +53,10 @@ export const capabilityGroups = [
       "action_roblox_group_member_role_edit",
       "action_roblox_group_join_request_respond",
     ],
+  },
+  {
+    label: "Changes your server's name and settings",
+    types: ["action_guild_edit"],
   },
   {
     label: "Creates invites to your server",
@@ -124,6 +129,7 @@ export const harmlessTypes = [
   "action_message_reaction_create",
   "action_message_unpin",
   "action_poll_create",
+  "action_poll_end",
   "action_random_generate",
   "action_response_create",
   "action_response_defer",

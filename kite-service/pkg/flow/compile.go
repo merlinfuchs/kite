@@ -170,6 +170,13 @@ func compile(data FlowData, entryType FlowNodeType) (*CompiledFlowNode, error) {
 		}
 		if compiledNode.IsEventFilter() {
 			compiledNode.Data.EventFilterValue = withParameters(node.Data.EventFilterValue, params)
+			if len(node.Data.EventFilterValues) > 0 {
+				values := make([]string, len(node.Data.EventFilterValues))
+				for i, v := range node.Data.EventFilterValues {
+					values[i] = withParameters(v, params)
+				}
+				compiledNode.Data.EventFilterValues = values
+			}
 		}
 		nodeMap[node.ID] = compiledNode
 

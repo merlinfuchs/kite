@@ -9,7 +9,7 @@ import {
   useReferencedParameters,
   useSyncedParameters,
 } from "@/lib/flow/parametersStore";
-import { parameterTypeLabels } from "@/lib/flow/templates";
+import { maxParameterOptions, parameterTypeLabels } from "@/lib/flow/templates";
 import { useAppStateGuilds } from "@/lib/hooks/api";
 import { FlowParameter } from "@/lib/types/flow.gen";
 import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -216,6 +216,10 @@ export default function FlowParameterList({
                         update(parameter.key, {
                           type,
                           value: type === "boolean" ? "false" : "",
+                          options:
+                            type === "dropdown"
+                              ? parameter.options ?? []
+                              : undefined,
                         })
                       }
                     >
@@ -232,6 +236,93 @@ export default function FlowParameterList({
                     </Select>
                   </div>
                 </div>
+                {parameter.type === "dropdown" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Options</Label>
+                    <div className="space-y-2">
+                      {(parameter.options ?? []).map((option, index) => (
+                        <div key={index} className="flex gap-2">
+                          <Input
+                            aria-label={`Option ${index + 1} label`}
+                            value={option.label}
+                            maxLength={100}
+                            placeholder={`Option ${index + 1} label`}
+                            onChange={(e) => {
+                              const options = [...(parameter.options ?? [])];
+                              const previous = options[index]!;
+                              options[index] = {
+                                ...previous,
+                                label: e.target.value,
+                              };
+                              update(parameter.key, { options });
+                            }}
+                          />
+                          <Input
+                            aria-label={`Option ${index + 1} value`}
+                            value={option.value}
+                            maxLength={100}
+                            placeholder={`Option ${index + 1} value`}
+                            onChange={(e) => {
+                              const options = [...(parameter.options ?? [])];
+                              const previous = options[index]!;
+                              options[index] = {
+                                ...previous,
+                                value: e.target.value,
+                              };
+                              update(parameter.key, {
+                                options,
+                                ...(previous.value &&
+                                parameter.value === previous.value
+                                  ? { value: e.target.value }
+                                  : {}),
+                              });
+                            }}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9 flex-none"
+                            aria-label={`Remove option ${index + 1}`}
+                            onClick={() => {
+                              const options = [...(parameter.options ?? [])];
+                              const [removed] = options.splice(index, 1);
+                              update(parameter.key, {
+                                options,
+                                ...(parameter.value === removed?.value
+                                  ? { value: "" }
+                                  : {}),
+                              });
+                            }}
+                          >
+                            <Trash2Icon className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                      {(parameter.options ?? []).length <
+                        maxParameterOptions && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            update(parameter.key, {
+                              options: [
+                                ...(parameter.options ?? []),
+                                { label: "", value: "" },
+                              ],
+                            })
+                          }
+                        >
+                          <PlusIcon className="h-4 w-4 mr-1.5" />
+                          Add option
+                        </Button>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      The list shows the labels. Blocks get the value of the
+                      picked option.
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <Label className="text-xs">Value</Label>
                   <div

@@ -63,6 +63,8 @@ func intervalRules() []validation.Rule {
 
 type SubscriptionPlanUpdateResponse = Subscription
 
+type SubscriptionResumeResponse = Subscription
+
 type SubscriptionManageResponse struct {
 	UpdatePaymentMethodURL string `json:"update_payment_method_url"`
 	CustomerPortalURL      string `json:"customer_portal_url"`
@@ -96,6 +98,9 @@ type Subscription struct {
 	// Movable is whether the subscription can move from Lemon Squeezy to
 	// Paddle now, keeping its plan and billing date.
 	Movable bool `json:"movable"`
+	// Resumable is whether the subscription is cancelled at the end of its
+	// period and can renew again instead.
+	Resumable bool `json:"resumable"`
 	// CreditAddonQuantity is how many units of extra credits it pays for.
 	CreditAddonQuantity int `json:"credit_addon_quantity"`
 }

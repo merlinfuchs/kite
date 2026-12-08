@@ -26,7 +26,7 @@ var subscriptionEventNames = map[string]bool{
 }
 
 // HandleWebhook takes the webhooks of Lemon Squeezy and Paddle on the same
-// URL, which nginx rate limits like other webhooks.
+// URL, which Caddy rate limits like other webhooks.
 func (h *BillingHandler) HandleWebhook(c *handler.Context) (*wire.BillingWebhookResponse, error) {
 	if c.Header("Paddle-Signature") != "" {
 		return h.HandlePaddleWebhook(c)
