@@ -222,9 +222,9 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
 
             {!!missingParameters.length && (
               <div>
-                <div className="text-sm font-medium mb-1">New parameters</div>
+                <div className="text-sm font-medium mb-1">Parameters</div>
                 <div className="text-sm text-muted-foreground mb-4">
-                  The new version uses these, fill them in for your server.
+                  The new version needs these. Fill them in for your server.
                 </div>
                 <TemplateParameterFields
                   parameters={missingParameters}

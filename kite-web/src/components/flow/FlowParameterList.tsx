@@ -318,7 +318,7 @@ export default function FlowParameterList({
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      People choose one of these values.
+                      The list shows the labels. Blocks get the value of the picked option.
                     </div>
                   </div>
                 )}
