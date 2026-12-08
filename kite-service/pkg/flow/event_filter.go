@@ -146,10 +146,10 @@ func ValidateEventFilters(entry *CompiledFlowNode) error {
 		}
 
 		if len(node.Data.EventFilterValues) > 0 && isPickedEventFilterTarget(target) {
-			return fmt.Errorf("event filter %s can't have more values", target)
+			return fmt.Errorf("event filter %s can't have more than one value", target)
 		}
 		if len(node.Data.EventFilterValues)+1 > MaxEventFilterValues {
-			return fmt.Errorf("event filters can compare with at most %d values", MaxEventFilterValues)
+			return fmt.Errorf("an event filter can have at most %d values", MaxEventFilterValues)
 		}
 	}
 

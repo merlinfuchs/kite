@@ -35,7 +35,7 @@ function refineEventFilter(schema: SettingsSchema) {
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "This filter target can't have more values",
+          message: "This filter can't have more than one value",
           path: ["event_filter_values"],
         });
       }

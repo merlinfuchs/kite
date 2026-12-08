@@ -1422,8 +1422,8 @@ function EventFilterValuesInput({ data, updateData, errors }: InputProps) {
         ? "The member can't have any of these roles."
         : "The member needs at least one of these roles."
       : negated
-      ? "The event passes if it matches none of the values."
-      : "The event passes if it matches any of the values.";
+      ? "The flow runs when the event matches none of these values."
+      : "The flow runs when the event matches any of these values.";
 
   return (
     <div>
