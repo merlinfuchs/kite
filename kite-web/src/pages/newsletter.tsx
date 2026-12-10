@@ -1,10 +1,17 @@
 import HomeCTASection from "@/components/home/HomeCTASection";
 import HomeFooter from "@/components/home/HomeFooter";
 import HomeLayout from "@/components/home/HomeLayout";
-import NewsletterForm from "@/components/home/NewsletterForm";
+import NewsletterForm, {
+  newsletterEnabled,
+} from "@/components/home/NewsletterForm";
 import Link from "next/link";
+import NotFoundPage from "./404";
 
 export default function NewsletterPage() {
+  if (!newsletterEnabled) {
+    return <NotFoundPage />;
+  }
+
   return (
     <HomeLayout
       title="Newsletter: Kite updates by email"

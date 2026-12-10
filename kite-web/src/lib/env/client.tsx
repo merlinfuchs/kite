@@ -18,6 +18,9 @@ export const clientEnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === "true"),
+  // The newsletter form posts to it. Without it, the form and the newsletter
+  // page are left out.
+  NEXT_PUBLIC_NEWSLETTER_URL: z.string().optional(),
 });
 
 // The export for self-hosting, which has no server for ISR or API routes.
@@ -33,4 +36,5 @@ export default clientEnvSchema.parse({
   NEXT_PUBLIC_CONTACT_EMAIL: process.env.NEXT_PUBLIC_CONTACT_EMAIL,
   NEXT_PUBLIC_OPENPANEL_CLIENT_ID: process.env.NEXT_PUBLIC_OPENPANEL_CLIENT_ID,
   NEXT_PUBLIC_KITE_BOT_ENABLED: process.env.NEXT_PUBLIC_KITE_BOT_ENABLED,
+  NEXT_PUBLIC_NEWSLETTER_URL: process.env.NEXT_PUBLIC_NEWSLETTER_URL,
 });

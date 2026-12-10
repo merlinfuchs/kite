@@ -1,11 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import env from "@/lib/env/client";
 import { cn } from "@/lib/utils";
 import { FormEvent, useId, useState } from "react";
 
-// The newsletter runs on merlinfuchs.com, which sends the confirmation email
-// and allows requests from kite.onl.
-const subscribeUrl = "https://merlinfuchs.com/newsletter/subscribe/kite";
+// On kite.onl, the newsletter runs on merlinfuchs.com, which sends the
+// confirmation email and allows requests from kite.onl.
+const subscribeUrl = env.NEXT_PUBLIC_NEWSLETTER_URL;
+
+export const newsletterEnabled = !!subscribeUrl;
 
 type Status = "idle" | "submitting" | "success" | "invalid" | "error";
 
@@ -34,7 +37,7 @@ export default function NewsletterForm({
 
     setStatus("submitting");
     try {
-      const res = await fetch(subscribeUrl, {
+      const res = await fetch(subscribeUrl!, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

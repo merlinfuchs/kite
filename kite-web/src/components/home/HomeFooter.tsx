@@ -1,7 +1,7 @@
 import logo from "@/assets/logo/orange@1024.png";
 import Link from "next/link";
 import env from "@/lib/env/client";
-import NewsletterForm from "./NewsletterForm";
+import NewsletterForm, { newsletterEnabled } from "./NewsletterForm";
 
 const botLinks = [
   { label: "Bot hosting", href: "/discord-bot-hosting" },
@@ -128,11 +128,13 @@ export default function HomeFooter({
               What&apos;s new
             </Link>
           </div>
-          <div>
-            <Link href="/newsletter" className="opacity-60 hover:opacity-100">
-              Newsletter
-            </Link>
-          </div>
+          {newsletterEnabled && (
+            <div>
+              <Link href="/newsletter" className="opacity-60 hover:opacity-100">
+                Newsletter
+              </Link>
+            </div>
+          )}
           <div>
             <Link href="/guides" className="opacity-60 hover:opacity-100">
               Guides
@@ -178,7 +180,7 @@ export default function HomeFooter({
         </div>
       </section>
 
-      {newsletter && (
+      {newsletter && newsletterEnabled && (
         <section className="container pb-14">
           <NewsletterForm compact />
         </section>
