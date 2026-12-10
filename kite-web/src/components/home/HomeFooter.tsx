@@ -38,7 +38,7 @@ export default function HomeFooter({
       </div>
 
       <section className="container py-20 grid grid-cols-2 md:grid-cols-5 gap-x-12 gap-y-8">
-        <div className="col-span-full">
+        <div className="col-span-full flex flex-col md:flex-row md:items-start md:justify-between gap-6">
           <Link
             rel="noreferrer noopener"
             href="/"
@@ -47,6 +47,9 @@ export default function HomeFooter({
             <img src={logo.src} alt="Kite Logo" className="h-10 w-10 mr-3" />
             <div>Kite</div>
           </Link>
+          {newsletter && newsletterEnabled && (
+            <NewsletterForm compact className="md:w-[26rem]" />
+          )}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -179,12 +182,6 @@ export default function HomeFooter({
           </div>
         </div>
       </section>
-
-      {newsletter && newsletterEnabled && (
-        <section className="container pb-14">
-          <NewsletterForm compact />
-        </section>
-      )}
 
       <section className="container pb-14 text-center">
         <h3>

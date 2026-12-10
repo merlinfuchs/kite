@@ -58,26 +58,21 @@ export default function NewsletterForm({
   }
 
   return (
-    <div
-      className={cn(
-        compact && "flex flex-col md:flex-row md:items-start gap-x-8 gap-y-4",
-        className
-      )}
-    >
-      <div className={cn(compact && "md:flex-1")}>
-        <p className={cn("text-muted-foreground", compact && "text-sm")}>
+    <div className={className}>
+      {compact ? (
+        <p className="text-sm text-muted-foreground mb-2">
+          Occasional emails about Kite and other projects from Merlin, its
+          developer. Unsubscribe any time.
+        </p>
+      ) : (
+        <p className="text-muted-foreground mb-4">
           I&apos;m Merlin, the developer of Kite. Sign up to get my emails about
           Kite and the other things I build. I only send one when I have
           something worth sharing.
         </p>
-        {compact && (
-          <p className="text-sm text-muted-foreground mt-1">
-            You can unsubscribe at any time.
-          </p>
-        )}
-      </div>
+      )}
 
-      <div className={cn(compact ? "md:w-96" : "mt-4")}>
+      <div>
         <form onSubmit={onSubmit} className="flex gap-2 relative">
           <label htmlFor={`${id}-email`} className="sr-only">
             Email address
