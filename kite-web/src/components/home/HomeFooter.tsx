@@ -1,6 +1,7 @@
 import logo from "@/assets/logo/orange@1024.png";
 import Link from "next/link";
 import env from "@/lib/env/client";
+import NewsletterForm from "./NewsletterForm";
 
 const botLinks = [
   { label: "Bot hosting", href: "/discord-bot-hosting" },
@@ -24,7 +25,12 @@ const compareLinks = [
   { label: "Best free bot makers", href: "/alternatives" },
 ];
 
-export default function HomeFooter() {
+// Pages with the newsletter form in their content leave it out of the footer.
+export default function HomeFooter({
+  newsletter = true,
+}: {
+  newsletter?: boolean;
+}) {
   return (
     <footer id="footer">
       <div className="container">
@@ -123,6 +129,11 @@ export default function HomeFooter() {
             </Link>
           </div>
           <div>
+            <Link href="/newsletter" className="opacity-60 hover:opacity-100">
+              Newsletter
+            </Link>
+          </div>
+          <div>
             <Link href="/guides" className="opacity-60 hover:opacity-100">
               Guides
             </Link>
@@ -166,6 +177,12 @@ export default function HomeFooter() {
           </div>
         </div>
       </section>
+
+      {newsletter && (
+        <section className="container pb-14">
+          <NewsletterForm compact />
+        </section>
+      )}
 
       <section className="container pb-14 text-center">
         <h3>
