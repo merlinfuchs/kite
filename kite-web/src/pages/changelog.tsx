@@ -149,7 +149,7 @@ export default function ChangelogPage() {
       </section>
 
       <HomeCTASection />
-      <HomeFooter newsletter={false} />
+      <HomeFooter />
     </HomeLayout>
   );
 }

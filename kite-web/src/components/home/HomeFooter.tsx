@@ -1,7 +1,7 @@
 import logo from "@/assets/logo/orange@1024.png";
 import Link from "next/link";
 import env from "@/lib/env/client";
-import NewsletterForm, { newsletterEnabled } from "./NewsletterForm";
+import { newsletterEnabled } from "./NewsletterForm";
 
 const botLinks = [
   { label: "Bot hosting", href: "/discord-bot-hosting" },
@@ -25,12 +25,7 @@ const compareLinks = [
   { label: "Best free bot makers", href: "/alternatives" },
 ];
 
-// Pages with the newsletter form in their content leave it out of the footer.
-export default function HomeFooter({
-  newsletter = true,
-}: {
-  newsletter?: boolean;
-}) {
+export default function HomeFooter() {
   return (
     <footer id="footer">
       <div className="container">
@@ -38,7 +33,7 @@ export default function HomeFooter({
       </div>
 
       <section className="container py-20 grid grid-cols-2 md:grid-cols-5 gap-x-12 gap-y-8">
-        <div className="col-span-full flex flex-col md:flex-row md:items-start md:justify-between gap-6">
+        <div className="col-span-full">
           <Link
             rel="noreferrer noopener"
             href="/"
@@ -47,9 +42,6 @@ export default function HomeFooter({
             <img src={logo.src} alt="Kite Logo" className="h-10 w-10 mr-3" />
             <div>Kite</div>
           </Link>
-          {newsletter && newsletterEnabled && (
-            <NewsletterForm compact className="md:w-[26rem]" />
-          )}
         </div>
 
         <div className="flex flex-col gap-2">

@@ -36,7 +36,7 @@ export default function NewsletterPage() {
       </section>
 
       <HomeCTASection />
-      <HomeFooter newsletter={false} />
+      <HomeFooter />
     </HomeLayout>
   );
 }

@@ -20,13 +20,7 @@ const statusMessages: Partial<Record<Status, string>> = {
 
 // The text says who sends the emails and what about, which the signup counts
 // as consent to. Keep its meaning when changing it.
-export default function NewsletterForm({
-  compact,
-  className,
-}: {
-  compact?: boolean;
-  className?: string;
-}) {
+export default function NewsletterForm({ className }: { className?: string }) {
   const id = useId();
   const [status, setStatus] = useState<Status>("idle");
 
@@ -59,18 +53,10 @@ export default function NewsletterForm({
 
   return (
     <div className={className}>
-      {compact ? (
-        <p className="text-sm text-muted-foreground mb-2">
-          Get updates from Merlin, the developer of Kite, about Kite and other
-          new projects. Unsubscribe any time.
-        </p>
-      ) : (
-        <p className="text-muted-foreground mb-4">
-          Get updates from Merlin, the developer of Kite, about Kite and other
-          new projects. Emails only go out when there&apos;s something worth
-          sending.
-        </p>
-      )}
+      <p className="text-muted-foreground mb-4">
+        Get updates from Merlin, the developer of Kite, about Kite and other new
+        projects. Emails only go out when there&apos;s something worth sending.
+      </p>
 
       <div>
         <form onSubmit={onSubmit} className="flex gap-2 relative">
@@ -84,7 +70,7 @@ export default function NewsletterForm({
             required
             autoComplete="email"
             placeholder="you@example.com"
-            className={cn(!compact && "max-w-sm")}
+            className="max-w-sm"
           />
           <input
             type="text"
@@ -107,11 +93,9 @@ export default function NewsletterForm({
         >
           {statusMessages[status]}
         </p>
-        {!compact && (
-          <p className="text-sm text-muted-foreground mt-2">
-            You can unsubscribe at any time.
-          </p>
-        )}
+        <p className="text-sm text-muted-foreground mt-2">
+          You can unsubscribe at any time.
+        </p>
       </div>
     </div>
   );
