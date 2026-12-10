@@ -24,6 +24,15 @@ Every embed can show a timestamp in its footer. Discord shows it in the local ti
 
 In the `Timestamp` input you can either pick a fixed date and time, or turn on `Time of sending` to always use the time the message is sent, for example when the message is a response to a command.
 
+## Message options
+
+The buttons at the top right of the message editor change how the message is sent:
+
+- **Silent**: Nobody gets a push or desktop notification, even if the message mentions them. Discord only allows this when a message is sent, so blocks that edit a message don't have it. It may also have no effect on a response that was deferred first, as that fills in the deferred response.
+- **Hide previews**: Links in the message don't turn into previews. Discord can't tell previews apart from your own embeds, so this hides those too. Not available for components v2, which has neither.
+
+Editing a message with a flow can hide its embeds, but doesn't bring hidden ones back. Updating a sent message template from the dashboard does.
+
 ## Interactive components
 
 You can add interactive components like buttons and select menus to your message which your users can interact with.

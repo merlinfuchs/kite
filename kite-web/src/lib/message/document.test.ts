@@ -1,6 +1,8 @@
 import { beforeEach, expect, test } from "vitest";
 import {
   COMPONENTS_V2_FLAG,
+  SUPPRESS_EMBEDS_FLAG,
+  SUPPRESS_NOTIFICATIONS_FLAG,
   type MessageComponentContainer,
   type MessageComponentSection,
 } from "./schema";
@@ -241,6 +243,18 @@ test("setComponentsV2 toggles the flag", () => {
 
   state().setComponentsV2(true);
   expect((root().flags ?? 0) & COMPONENTS_V2_FLAG).toBe(COMPONENTS_V2_FLAG);
+});
+
+test("setComponentsV2 only keeps the silent flag", () => {
+  state().setComponentsV2(false);
+  state().update<MessageNode>(state().rootId, {
+    flags: SUPPRESS_NOTIFICATIONS_FLAG | SUPPRESS_EMBEDS_FLAG,
+  });
+  state().setComponentsV2(true);
+  expect(root().flags).toBe(COMPONENTS_V2_FLAG | SUPPRESS_NOTIFICATIONS_FLAG);
+
+  state().setComponentsV2(false);
+  expect(root().flags).toBe(SUPPRESS_NOTIFICATIONS_FLAG);
 });
 
 test("setComponentsV2 keeps buttons and their flows", () => {
