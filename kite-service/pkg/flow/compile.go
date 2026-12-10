@@ -407,13 +407,13 @@ func (n *CompiledFlowNode) CommandArguments() discord.CommandOptions {
 			}
 		case CommandArgumentTypeInteger:
 			var minValue option.Int
-			if node.Data.CommandArgumentMinValue != 0 {
-				minValue = option.NewInt(int(node.Data.CommandArgumentMinValue))
+			if node.Data.CommandArgumentMinValue != nil {
+				minValue = option.NewInt(int(*node.Data.CommandArgumentMinValue))
 			}
 
 			var maxValue option.Int
-			if node.Data.CommandArgumentMaxValue != 0 {
-				maxValue = option.NewInt(int(node.Data.CommandArgumentMaxValue))
+			if node.Data.CommandArgumentMaxValue != nil {
+				maxValue = option.NewInt(int(*node.Data.CommandArgumentMaxValue))
 			}
 
 			var choices []discord.IntegerChoice
@@ -470,13 +470,13 @@ func (n *CompiledFlowNode) CommandArguments() discord.CommandOptions {
 			}
 		case CommandArgumentTypeNumber:
 			var minValue option.Float
-			if node.Data.CommandArgumentMinValue != 0 {
-				minValue = option.NewFloat(node.Data.CommandArgumentMinValue)
+			if node.Data.CommandArgumentMinValue != nil {
+				minValue = option.NewFloat(*node.Data.CommandArgumentMinValue)
 			}
 
 			var maxValue option.Float
-			if node.Data.CommandArgumentMaxValue != 0 {
-				maxValue = option.NewFloat(node.Data.CommandArgumentMaxValue)
+			if node.Data.CommandArgumentMaxValue != nil {
+				maxValue = option.NewFloat(*node.Data.CommandArgumentMaxValue)
 			}
 
 			var choices []discord.NumberChoice

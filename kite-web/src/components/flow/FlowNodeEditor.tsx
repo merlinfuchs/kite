@@ -815,11 +815,40 @@ function CommandArgumentRequiredInput({
   );
 }
 
-function CommandArgumentMinValueInput({
+function CommandArgumentMinValueInput(props: InputProps) {
+  return (
+    <CommandArgumentValueInput
+      {...props}
+      field="command_argument_min_value"
+      title="Minimum value"
+    />
+  );
+}
+
+function CommandArgumentMaxValueInput(props: InputProps) {
+  return (
+    <CommandArgumentValueInput
+      {...props}
+      field="command_argument_max_value"
+      title="Maximum value"
+    />
+  );
+}
+
+function CommandArgumentValueInput({
   data,
   updateData,
   errors,
-}: InputProps) {
+  field,
+  title,
+}: InputProps & {
+  field: "command_argument_min_value" | "command_argument_max_value";
+  title: string;
+}) {
+  // What was typed, as "-" or "1." would be lost by going through the number.
+  const [draft, setDraft] = useState("");
+  const value = data[field];
+
   if (
     data.command_argument_type !== "number" &&
     data.command_argument_type !== "integer"
@@ -829,44 +858,23 @@ function CommandArgumentMinValueInput({
   return (
     <BaseInput
       type="text"
-      field="command_argument_min_value"
-      title="Minimum value"
-      value={data.command_argument_min_value?.toString() || ""}
-      updateValue={(v) =>
-        updateData({
-          command_argument_min_value: parseFloat(v) || undefined,
-        })
-      }
+      field={field}
+      title={title}
+      value={parseNumber(draft) === value ? draft : value?.toString() ?? ""}
+      updateValue={(v) => {
+        if (!/^-?\d*\.?\d*$/.test(v)) return;
+        setDraft(v);
+        updateData({ [field]: parseNumber(v) });
+      }}
       errors={errors}
     />
   );
 }
 
-function CommandArgumentMaxValueInput({
-  data,
-  updateData,
-  errors,
-}: InputProps) {
-  if (
-    data.command_argument_type !== "number" &&
-    data.command_argument_type !== "integer"
-  )
-    return null;
-
-  return (
-    <BaseInput
-      type="text"
-      field="command_argument_max_value"
-      title="Maximum value"
-      value={data.command_argument_max_value?.toString() || ""}
-      updateValue={(v) =>
-        updateData({
-          command_argument_max_value: parseFloat(v) || undefined,
-        })
-      }
-      errors={errors}
-    />
-  );
+// 0 is a limit like any other, only text that isn't a number leaves it out.
+function parseNumber(value: string) {
+  const number = Number(value);
+  return value.trim() && Number.isFinite(number) ? number : undefined;
 }
 
 function CommandArgumentMaxLengthInput({
