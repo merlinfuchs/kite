@@ -868,6 +868,10 @@ export const MaxEventFilterValues = 25;
 
 
 //////////
+// source: role_icon.go
+
+
+//////////
 // source: state.go
 
 export interface FlowContextState {
