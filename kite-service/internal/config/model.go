@@ -396,5 +396,6 @@ type BillingPlanConfig struct {
 	FeatureMaxWebhookEventListeners int `toml:"feature_max_webhook_event_listeners"`
 
 	// Prompts to the flow AI per month. Unlike other limits, 0 means none.
-	FeatureMaxAIPromptsPerMonth int `toml:"feature_max_ai_prompts_per_month"`
+	FeatureMaxAIPromptsPerMonth int   `toml:"feature_max_ai_prompts_per_month"`
+	FeatureMaxAssetStorage      int64 `toml:"feature_max_asset_storage"`
 }

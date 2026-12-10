@@ -24,3 +24,10 @@ func TestFeaturesMinScheduleInterval(t *testing.T) {
 		t.Errorf("premium merged with unset = %s, want 1s", got)
 	}
 }
+
+func TestFeaturesMaxAssetStorageMerge(t *testing.T) {
+	merged := Features{MaxAssetStorage: 500_000_000}.Merge(Features{MaxAssetStorage: 2_000_000_000})
+	if merged.MaxAssetStorage != 2_000_000_000 {
+		t.Errorf("merged MaxAssetStorage = %d, want 2000000000", merged.MaxAssetStorage)
+	}
+}

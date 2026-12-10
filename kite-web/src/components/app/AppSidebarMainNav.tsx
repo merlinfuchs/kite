@@ -2,6 +2,7 @@ import {
   BlocksIcon,
   ChevronRightIcon,
   CrownIcon,
+  HardDriveIcon,
   LayoutDashboardIcon,
   MessageSquareWarningIcon,
   Settings2Icon,
@@ -124,6 +125,12 @@ export function useMainNavItems(): NavItem[] {
         url: "/apps/[appId]/logs",
         icon: MessageSquareWarningIcon,
         active: isActive("/apps/[appId]/logs"),
+      },
+      {
+        title: "Storage",
+        url: "/apps/[appId]/storage",
+        icon: HardDriveIcon,
+        active: isActive("/apps/[appId]/storage"),
       },
       {
         title: "Explore",

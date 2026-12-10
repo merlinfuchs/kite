@@ -27,6 +27,8 @@ type AssetCreateResponse = Asset
 
 type AssetGetResponse = Asset
 
+type AssetDeleteResponse = Empty
+
 func AssetToWire(asset *model.Asset, apiPublicBaseURL string) *Asset {
 	if asset == nil {
 		return nil

@@ -61,6 +61,7 @@ import {
   ItemVersionGetResponse,
   ItemVersionListResponse,
   StatsGetResponse,
+  StorageOverviewGetResponse,
   APITokenListResponse,
 } from "../types/wire.gen";
 
@@ -800,5 +801,16 @@ export function usePluginInstanceQuery(appId: string, pluginId: string) {
         `/v1/apps/${appId}/plugins/${pluginId}`
       ),
     enabled: !!appId && !!pluginId,
+  });
+}
+
+export function useStorageOverviewQuery(appId: string) {
+  return useQuery({
+    queryKey: ["apps", appId, "storage"],
+    queryFn: () =>
+      apiRequest<StorageOverviewGetResponse>(`/v1/apps/${appId}/storage`),
+    enabled: !!appId,
+    // Items can be changed on their own pages, so reload when opening Storage.
+    staleTime: 0,
   });
 }

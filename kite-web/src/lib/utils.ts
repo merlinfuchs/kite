@@ -50,6 +50,26 @@ export function formatNumber(x: number | undefined | null) {
   return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
+const byteUnits = ["B", "KB", "MB", "GB", "TB"] as const;
+
+export function formatBytes(bytes: number | undefined | null): string {
+  if (!bytes || bytes <= 0) return "0 B";
+
+  let unitIndex = 0;
+  let value = bytes;
+  while (value >= 1000 && unitIndex < byteUnits.length - 1) {
+    value /= 1000;
+    unitIndex++;
+  }
+
+  if (unitIndex === 0) {
+    return `${Math.round(value)} B`;
+  }
+
+  const decimals = value >= 100 ? 0 : value >= 10 ? 1 : 2;
+  return `${Number(value.toFixed(decimals))} ${byteUnits[unitIndex]}`;
+}
+
 export function formatInterval(seconds: number) {
   return formatDuration(intervalToDuration({ start: 0, end: seconds * 1000 }));
 }

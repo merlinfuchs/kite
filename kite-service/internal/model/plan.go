@@ -44,6 +44,7 @@ type Plan struct {
 	FeatureMaxWebhookEventListeners int
 
 	FeatureMaxAIPromptsPerMonth int
+	FeatureMaxAssetStorage      int64
 }
 
 // PriceID is what the provider sells the plan by, monthly or yearly: a Lemon
@@ -94,6 +95,7 @@ func (p Plan) Features() Features {
 		MaxWebhookEventListeners: p.FeatureMaxWebhookEventListeners,
 
 		MaxAIPromptsPerMonth: p.FeatureMaxAIPromptsPerMonth,
+		MaxAssetStorage:      p.FeatureMaxAssetStorage,
 	}
 }
 
@@ -120,6 +122,7 @@ type Features struct {
 
 	// Prompts to the flow AI per month. Unlike other limits, 0 means none.
 	MaxAIPromptsPerMonth int
+	MaxAssetStorage      int64
 }
 
 // DefaultMinScheduleInterval applies to plans that don't set a minimum, so a
@@ -157,6 +160,7 @@ func (f Features) Merge(other Features) Features {
 		MaxWebhookEventListeners: max(f.MaxWebhookEventListeners, other.MaxWebhookEventListeners),
 
 		MaxAIPromptsPerMonth: max(f.MaxAIPromptsPerMonth, other.MaxAIPromptsPerMonth),
+		MaxAssetStorage:      max(f.MaxAssetStorage, other.MaxAssetStorage),
 	}
 }
 
@@ -169,11 +173,4 @@ func minSet(a, b int) int {
 		return a
 	}
 	return min(a, b)
-}
-
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

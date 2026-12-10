@@ -44,6 +44,7 @@ import {
   usePluginsQuery,
   usePluginInstanceQuery,
   usePluginInstancesQuery,
+  useStorageOverviewQuery,
 } from "../api/queries";
 import { APIResponse } from "../api/response";
 import {
@@ -74,6 +75,7 @@ import {
   StateGuildRoleListResponse,
   StateEmojiListResponse,
   StateGuildListResponse,
+  StorageOverviewGetResponse,
   SubscriptionListResponse,
   UsageByDayListResponse,
   UsageByTypeListResponse,
@@ -560,4 +562,11 @@ export function useFlowLogEntries(filter: FlowLogEntriesFilter) {
     enabled: !!(filter.commandId || filter.eventId || filter.messageId),
   });
   return useResponseData(query);
+}
+
+export function useStorageOverview(
+  callback?: (res: APIResponse<StorageOverviewGetResponse>) => void
+) {
+  const query = useStorageOverviewQuery(useAppId());
+  return useResponseData(query, callback);
 }
