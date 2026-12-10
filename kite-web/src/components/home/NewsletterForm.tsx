@@ -61,14 +61,14 @@ export default function NewsletterForm({
     <div className={className}>
       {compact ? (
         <p className="text-sm text-muted-foreground mb-2">
-          Occasional emails about Kite and other projects from Merlin, its
-          developer. Unsubscribe any time.
+          Get updates from Merlin, the developer of Kite, about Kite and other
+          new projects. Unsubscribe any time.
         </p>
       ) : (
         <p className="text-muted-foreground mb-4">
-          I&apos;m Merlin, the developer of Kite. Sign up to get my emails about
-          Kite and the other things I build. I only send one when I have
-          something worth sharing.
+          Get updates from Merlin, the developer of Kite, about Kite and other
+          new projects. Emails only go out when there&apos;s something worth
+          sending.
         </p>
       )}
 
