@@ -363,7 +363,8 @@ func TestCommandValidationMatchesDiscordLimits(t *testing.T) {
 	arg.CommandArgumentMaxLength = 6000
 	assert.NoError(t, arg.Validate(FlowNodeTypeOptionCommandArgument))
 
-	arg.CommandArgumentMaxValue = 1e16
+	tooLarge := 1e16
+	arg.CommandArgumentMaxValue = &tooLarge
 	assert.Error(t, arg.Validate(FlowNodeTypeOptionCommandArgument), "max value over 2^53")
 }
 
@@ -516,5 +517,26 @@ func TestContextCommandNameValidation(t *testing.T) {
 				t.Fatalf("unexpected validation error: %v", err)
 			}
 		})
+	}
+}
+
+func TestCommandArgumentKeepsZeroLimits(t *testing.T) {
+	for _, argType := range []CommandArgumentType{CommandArgumentTypeInteger, CommandArgumentTypeNumber} {
+		var arg FlowNodeData
+		err := json.Unmarshal([]byte(`{"name":"amount","description":"Amount","command_argument_min_value":0,"command_argument_max_value":0}`), &arg)
+		assert.NoError(t, err)
+		arg.CommandArgumentType = argType
+
+		node := &CompiledFlowNode{
+			Type: FlowNodeTypeEntryCommand,
+			Parents: ConnectedFlowNodes{
+				Default: []*CompiledFlowNode{{Type: FlowNodeTypeOptionCommandArgument, Data: arg}},
+			},
+		}
+
+		options, err := json.Marshal(node.CommandArguments())
+		assert.NoError(t, err)
+		assert.Contains(t, string(options), `"min_value":0`)
+		assert.Contains(t, string(options), `"max_value":0`)
 	}
 }
