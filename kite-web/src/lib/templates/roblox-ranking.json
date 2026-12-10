@@ -31,7 +31,7 @@
     "per_thousand_members": 40
   },
   "icon": "chevrons-up",
-  "category": "games",
+  "category": "integrations",
   "setup": [
     "Add the Bloxlink bot to your server, and enable Bloxlink under Integrations with your server's API key from the Bloxlink dashboard.",
     "On Roblox's Creator Hub, create an API key with the group:read and group:write permissions on an account that can manage your group's roles, and enable Roblox Open Cloud under Integrations with it."
