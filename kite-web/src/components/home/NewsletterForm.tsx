@@ -66,8 +66,9 @@ export default function NewsletterForm({
     >
       <div className={cn(compact && "md:flex-1")}>
         <p className={cn("text-muted-foreground", compact && "text-sm")}>
-          Get updates from me, the developer of Kite, about Kite and the new
-          things I build. I only email when I have something worth sending.
+          I&apos;m Merlin, the developer of Kite. Sign up to get my emails
+          about Kite and the other things I build. I only send one when I have
+          something worth sharing.
         </p>
         {compact && (
           <p className="text-sm text-muted-foreground mt-1">
