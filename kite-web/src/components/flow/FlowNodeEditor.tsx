@@ -1995,6 +1995,23 @@ function BlockFieldInput({
       />
     );
   }
+  if (field.type === "role_icon") {
+    return (
+      <BaseInput
+        type="text"
+        field={key}
+        title={title}
+        description={description}
+        value={value}
+        updateValue={setValue}
+        errors={errors}
+        placeholders
+        emojis
+        emojiReplaces
+        imageUpload
+      />
+    );
+  }
   // Edits keep what's left out, so they need "No" besides leaving it empty.
   if (
     field.type === "boolean" &&
@@ -5936,6 +5953,7 @@ function BaseInput({
   placeholders,
   disablePlaceholderBrackets,
   emojis,
+  emojiReplaces,
   clearable,
   imageUpload,
   beside,
@@ -5958,6 +5976,8 @@ function BaseInput({
   // Adds an emoji picker, "native" without custom emojis for fields that
   // Discord shows as plain text.
   emojis?: boolean | "native";
+  // A picked emoji replaces the value, for fields that only take one thing.
+  emojiReplaces?: boolean;
   clearable?: boolean;
   // Shows a button that uploads an image as an asset and puts in its URL.
   imageUpload?: boolean;
@@ -5996,7 +6016,7 @@ function BaseInput({
     <div className="flex flex-none items-center gap-1">
       {showEmojis && (
         <EmojiInsertButton
-          onSelect={insertText}
+          onSelect={emojiReplaces ? updateValue : insertText}
           nativeOnly={emojis === "native"}
         />
       )}

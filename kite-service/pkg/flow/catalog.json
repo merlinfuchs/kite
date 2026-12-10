@@ -3201,6 +3201,11 @@
             "description": "Color of the role, a hex code like #ff0000 or a number like 16711680. Defaults to no color.",
             "x-templated": true
           },
+          "role_icon": {
+            "type": "string",
+            "description": "Icon next to the names of members with the role: an uploaded image or image URL up to 256 KB, an emoji, or a placeholder. The server needs boost level 2. Defaults to no icon.",
+            "x-templated": true
+          },
           "hoist": {
             "type": "string",
             "description": "Whether members with the role are shown separately in the member list. Either \"true\" or \"false\".",
@@ -3284,6 +3289,11 @@
           "color": {
             "type": "string",
             "description": "Color of the role, a hex code like #ff0000 or a number like 16711680. 0 removes it. Leave empty to keep the current one.",
+            "x-templated": true
+          },
+          "role_icon": {
+            "type": "string",
+            "description": "Icon next to the names of members with the role: an uploaded image or image URL up to 256 KB, an emoji, or a placeholder. The server needs boost level 2. \"none\" removes it. Leave empty to keep the current one.",
             "x-templated": true
           },
           "hoist": {

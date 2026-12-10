@@ -139,7 +139,7 @@
   "action_role_create": {
     "method": "POST",
     "url": "/guilds/11/roles",
-    "body": "{\"color\":16711680,\"hoist\":true,\"mentionable\":true,\"name\":\"text\",\"permissions\":\"text\"}",
+    "body": "{\"color\":16711680,\"hoist\":true,\"mentionable\":true,\"name\":\"text\",\"permissions\":\"text\",\"unicode_emoji\":\"👍\"}",
     "reason": "reason"
   },
   "action_role_delete": {
@@ -150,7 +150,7 @@
   "action_role_edit": {
     "method": "PATCH",
     "url": "/guilds/11/roles/11",
-    "body": "{\"color\":16711680,\"hoist\":true,\"mentionable\":true,\"name\":\"text\",\"permissions\":\"text\"}",
+    "body": "{\"color\":16711680,\"hoist\":true,\"icon\":null,\"mentionable\":true,\"name\":\"text\",\"permissions\":\"text\",\"unicode_emoji\":\"👍\"}",
     "reason": "reason"
   },
   "action_soundboard_sound_play": {
