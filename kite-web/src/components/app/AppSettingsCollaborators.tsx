@@ -26,6 +26,8 @@ import { useAppId } from "@/lib/hooks/params";
 import { MinusIcon } from "lucide-react";
 import ConfirmDialog from "../common/ConfirmDialog";
 import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { formatDateTime } from "@/lib/utils";
 import AppCollaboratorAddDialog from "./AppCollaboratorAddDialog";
 import { toast } from "sonner";
 import { APIResponse } from "@/lib/api/response";
@@ -60,7 +62,8 @@ export default function AppSettingsCollaborators() {
           </div>
         </div>
         <CardDescription>
-          Add or remove other users who can manage this app.
+          Invite other users to help manage this app. They join once they accept
+          the invite.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -100,11 +103,18 @@ export default function AppSettingsCollaborators() {
                   @{invite!.discord_username}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  Hasn&apos;t logged in yet
+                  <Badge variant="outline" className="font-normal">
+                    Invite pending
+                  </Badge>{" "}
+                  <span className="text-xs">
+                    expires {formatDateTime(new Date(invite!.expires_at))}
+                  </span>
                 </TableCell>
                 <TableCell>{invite!.role}</TableCell>
                 <TableCell className="text-right">
                   <RemoveCollaboratorButton
+                    title="Revoke invite"
+                    description="Are you sure you want to revoke this invite?"
                     onConfirm={() =>
                       inviteDeleteMutation.mutate(invite!.discord_username, {
                         onSuccess: onRemoved,
@@ -122,7 +132,7 @@ export default function AppSettingsCollaborators() {
             variant="outline"
             disabled={currentCollaborators >= maxCollaborators}
           >
-            Add collaborator
+            Invite collaborator
           </Button>
         </AppCollaboratorAddDialog>
       </CardContent>
@@ -130,11 +140,19 @@ export default function AppSettingsCollaborators() {
   );
 }
 
-function RemoveCollaboratorButton({ onConfirm }: { onConfirm: () => void }) {
+function RemoveCollaboratorButton({
+  onConfirm,
+  title = "Remove collaborator",
+  description = "Are you sure you want to remove this collaborator?",
+}: {
+  onConfirm: () => void;
+  title?: string;
+  description?: string;
+}) {
   return (
     <ConfirmDialog
-      title="Remove collaborator"
-      description="Are you sure you want to remove this collaborator?"
+      title={title}
+      description={description}
       onConfirm={onConfirm}
     >
       <Button variant="ghost" size="icon">

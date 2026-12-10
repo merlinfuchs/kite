@@ -7,6 +7,7 @@ import (
 
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"gopkg.in/guregu/null.v4"
 )
 
 var (
@@ -24,10 +25,12 @@ type AppCollaborator struct {
 type AppCollaboratorListResponse = []*AppCollaborator
 
 type AppCollaboratorInvite struct {
-	DiscordUsername string    `json:"discord_username"`
-	Role            string    `json:"role"`
-	CreatedAt       time.Time `json:"created_at"`
-	ExpiresAt       time.Time `json:"expires_at"`
+	DiscordUsername string `json:"discord_username"`
+	// UserID is set when the invited user already uses Kite.
+	UserID    null.String `json:"user_id"`
+	Role      string      `json:"role"`
+	CreatedAt time.Time   `json:"created_at"`
+	ExpiresAt time.Time   `json:"expires_at"`
 }
 
 type AppCollaboratorCreateRequest struct {
@@ -52,11 +55,10 @@ func (req AppCollaboratorCreateRequest) Validate() error {
 	)
 }
 
-// AppCollaboratorCreateResponse has the invite instead of the collaborator when
-// the user hasn't logged in to Kite yet.
+// AppCollaboratorCreateResponse is the invite, the user becomes a
+// collaborator once they accept it.
 type AppCollaboratorCreateResponse struct {
-	Collaborator *AppCollaborator       `json:"collaborator"`
-	Invite       *AppCollaboratorInvite `json:"invite"`
+	Invite *AppCollaboratorInvite `json:"invite"`
 }
 
 type AppCollaboratorDeleteResponse = Empty
@@ -92,8 +94,52 @@ func CollaboratorInviteToWire(invite *model.AppCollaboratorInvite) *AppCollabora
 
 	return &AppCollaboratorInvite{
 		DiscordUsername: invite.DiscordUsername,
+		UserID:          invite.UserID,
 		Role:            string(invite.Role),
 		CreatedAt:       invite.CreatedAt,
 		ExpiresAt:       invite.ExpiresAt,
+	}
+}
+
+// UserCollaboratorInvite is an invite of the current user to another app.
+type UserCollaboratorInvite struct {
+	App       UserCollaboratorInviteApp `json:"app"`
+	Role      string                    `json:"role"`
+	InvitedBy *User                     `json:"invited_by"`
+	CreatedAt time.Time                 `json:"created_at"`
+	ExpiresAt time.Time                 `json:"expires_at"`
+}
+
+// UserCollaboratorInviteApp is what the invited user sees of the app before
+// they accept.
+type UserCollaboratorInviteApp struct {
+	ID          string      `json:"id"`
+	Name        string      `json:"name"`
+	Description null.String `json:"description"`
+	DiscordID   string      `json:"discord_id"`
+}
+
+type UserCollaboratorInviteListResponse = []*UserCollaboratorInvite
+
+type UserCollaboratorInviteAcceptResponse = AppCollaborator
+
+type UserCollaboratorInviteDeclineResponse = Empty
+
+func UserCollaboratorInviteToWire(invite *model.AppCollaboratorInvite) *UserCollaboratorInvite {
+	if invite == nil || invite.App == nil {
+		return nil
+	}
+
+	return &UserCollaboratorInvite{
+		App: UserCollaboratorInviteApp{
+			ID:          invite.App.ID,
+			Name:        invite.App.Name,
+			Description: invite.App.Description,
+			DiscordID:   invite.App.DiscordID,
+		},
+		Role:      string(invite.Role),
+		InvitedBy: UserToWire(invite.InvitedBy, false),
+		CreatedAt: invite.CreatedAt,
+		ExpiresAt: invite.ExpiresAt,
 	}
 }

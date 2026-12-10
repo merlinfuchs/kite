@@ -230,6 +230,7 @@ func (s *APIServer) RegisterRoutes(
 	appHandler := app.NewAppHandler(
 		appStore,
 		userStore,
+		planManager,
 		s.config.UserLimits.MaxAppsPerUser,
 		tokenCrypt,
 		appStateManager,
@@ -285,6 +286,15 @@ func (s *APIServer) RegisterRoutes(
 	appGroup.Delete("/collaborators/{userID}", handler.Typed(appHandler.HandleAppCollaboratorDelete))
 	appGroup.Get("/collaborators/invites", handler.Typed(appHandler.HandleAppCollaboratorInviteList))
 	appGroup.Delete("/collaborators/invites/{discordUsername}", handler.Typed(appHandler.HandleAppCollaboratorInviteDelete))
+
+	// Invites of the current user to other apps.
+	userInvitesGroup := usersGroup.Group("/@me/invites")
+	userInvitesGroup.Get("/", handler.Typed(appHandler.HandleUserInviteList))
+	userInvitesGroup.Post("/{appID}/accept",
+		handler.Typed(appHandler.HandleUserInviteAccept),
+		handler.RateLimitByUser(10, time.Minute),
+	)
+	userInvitesGroup.Delete("/{appID}", handler.Typed(appHandler.HandleUserInviteDecline))
 	appGroup.Post("/share-codes",
 		handler.TypedWithBody(shareCodeHandler.HandleShareCodeCreate),
 		handler.RateLimitByUser(10, time.Minute),

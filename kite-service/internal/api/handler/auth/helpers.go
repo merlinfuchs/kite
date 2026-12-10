@@ -78,13 +78,6 @@ func (h *AuthHandler) authenticate(c *handler.Context, client *http.Client) (str
 		return "", nil, nil, err
 	}
 
-	// The username comes straight from Discord, so whoever has it now is who the
-	// invite was meant for
-	err = h.appStore.ClaimCollaboratorInvites(c.Context(), user.DiscordUsername, user.ID, time.Now().UTC())
-	if err != nil {
-		slog.With("error", err).Error("Failed to claim collaborator invites")
-	}
-
 	token, session, err := h.sessionManager.CreateSessionCookie(c, user.ID)
 	if err != nil {
 		return "", nil, nil, err

@@ -212,6 +212,8 @@ type CollaboratorInvite struct {
 	Role            string
 	CreatedAt       pgtype.Timestamp
 	ExpiresAt       pgtype.Timestamp
+	UserID          pgtype.Text
+	InvitedByUserID pgtype.Text
 }
 
 type Command struct {
