@@ -193,6 +193,10 @@ func (r *Runner) Run(ctx context.Context, appID string, test Test) (*Result, err
 	default:
 		return nil, testErrorf("unknown kind %q", test.Kind)
 	}
+	if err == nil && root != nil {
+		// Like saving, so a test doesn't run blocks saving would reject.
+		err = flow.CheckBlocks(test.Flow, root)
+	}
 	if err != nil {
 		return nil, testErrorf("the flow is invalid: %v", err)
 	}

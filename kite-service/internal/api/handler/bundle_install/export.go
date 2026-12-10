@@ -53,12 +53,42 @@ func (h *BundleInstallHandler) export(c *handler.Context, req wire.BundleExportR
 		return nil, err
 	}
 	addUsed(&items, all.Messages, all.Variables)
+	if err := checkBlocks(items); err != nil {
+		return nil, err
+	}
 
 	b, err := bundle.Export(name, items, shared)
 	if err != nil {
 		return nil, fmt.Errorf("failed to export bundle: %w", err)
 	}
 	return b, nil
+}
+
+// checkBlocks rejects items with blocks that saving them would reject, so
+// adding them fails. Items saved before saving checked them can have them.
+func checkBlocks(items bundle.ExportItems) error {
+	for _, cmd := range items.Commands {
+		if entry, err := flow.CompileCommand(cmd.FlowSource); err == nil {
+			if err := flow.CheckBlocks(cmd.FlowSource, entry); err != nil {
+				return handler.ErrBadRequest("invalid_flow", fmt.Sprintf("command %s: %v", cmd.Name, err))
+			}
+		}
+	}
+	for _, listener := range items.EventListeners {
+		if entry, err := flow.CompileEventListener(listener.FlowSource); err == nil {
+			if err := flow.CheckBlocks(listener.FlowSource, entry); err != nil {
+				return handler.ErrBadRequest("invalid_flow", fmt.Sprintf("event listener %s: %v", listener.Description, err))
+			}
+		}
+	}
+	for _, msg := range items.Messages {
+		for _, flowSource := range msg.FlowSources {
+			if err := flow.CheckComponentBlocks(flowSource); err != nil {
+				return handler.ErrBadRequest("invalid_flow", fmt.Sprintf("message template %s: %v", msg.Name, err))
+			}
+		}
+	}
+	return nil
 }
 
 // HandleBundleImport adds items of an exported bundle to the app with the

@@ -78,6 +78,10 @@ type blockDefinition struct {
 	// Nil for blocks whose cost depends on their settings, see CreditsCost.
 	Credits        *int `json:"credits"`
 	AuditLogReason bool `json:"audit_log_reason"`
+	// The kinds of flows the block can be in, all if nil, see CheckBlocks.
+	Contexts []FlowContextType `json:"contexts"`
+	// The block responds to an interaction, see blockNeedsInteraction.
+	NeedsInteraction bool `json:"needs_interaction"`
 	// Integrations the block needs, including the one of its request.
 	Requires []string     `json:"requires"`
 	Run      blockRequest `json:"run"`
