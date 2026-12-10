@@ -319,6 +319,22 @@ func (n *CompiledFlowNode) executeBlockDefinition(ctx *FlowContext, block blockD
 			continue
 		}
 
+		// One setting for the two a role can show instead of each other.
+		if field.Type == "role_icon" {
+			icon, unicodeEmoji, err := ctx.roleIcon(value.String())
+			if err != nil {
+				return settingErr(fmt.Errorf("invalid value for %s: %w", field.Name, err))
+			}
+			// An edit clears the other one, as an image would stay on top
+			// of a new emoji.
+			for name, v := range map[string]any{"icon": icon, "unicode_emoji": unicodeEmoji} {
+				if v != nil || op.Method == http.MethodPatch {
+					body[name] = v
+				}
+			}
+			continue
+		}
+
 		v, err := field.value(value)
 		if err != nil {
 			return settingErr(fmt.Errorf("invalid value for %s: %w", field.Name, err))

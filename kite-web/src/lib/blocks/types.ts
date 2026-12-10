@@ -26,6 +26,9 @@ export type BlockFieldType =
   | "string"
   // An emoji setting like emoji_data, sent as its name or "name:id".
   | "emoji"
+  // The icon of a role: an image URL, an emoji or "none", sent as the role's
+  // icon or unicode_emoji.
+  | "role_icon"
   // A number of seconds, sent as the timestamp that many seconds from now.
   | "seconds_until"
   // An invite code, which can also be its link, like discord.gg/code.

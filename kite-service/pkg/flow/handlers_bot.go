@@ -299,31 +299,41 @@ func evalProfileImage(ctx *FlowContext, tmpl *string) (option.NullableString, er
 		return option.NullString, nil
 	}
 
+	data, err := ctx.downloadImage(rawURL, maxProfileImageSize, "10 MB")
+	if err != nil {
+		return nil, err
+	}
+	return option.NewNullableString(data), nil
+}
+
+// downloadImage returns the image at a URL as a data URI, as Discord only
+// accepts images that way. sizeName is maxSize the way the error says it.
+func (ctx *FlowContext) downloadImage(rawURL string, maxSize int64, sizeName string) (string, error) {
 	if !isHTTPURL(rawURL) {
-		return nil, fmt.Errorf("image URL must start with http:// or https://")
+		return "", fmt.Errorf("image URL must start with http:// or https://")
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create image request: %w", err)
+		return "", fmt.Errorf("failed to create image request: %w", err)
 	}
 
 	resp, err := ctx.HTTP.HTTPRequest(ctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to download image: %w", err)
+		return "", fmt.Errorf("failed to download image: %w", err)
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("failed to download image: status %d", resp.StatusCode)
+		return "", fmt.Errorf("failed to download image: status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxProfileImageSize+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("failed to download image: %w", err)
+		return "", fmt.Errorf("failed to download image: %w", err)
 	}
-	if len(body) > maxProfileImageSize {
-		return nil, fmt.Errorf("image is larger than 10 MB")
+	if int64(len(body)) > maxSize {
+		return "", fmt.Errorf("image is larger than %s", sizeName)
 	}
 
 	// From the content, as the server's content type can be anything.
@@ -331,12 +341,10 @@ func evalProfileImage(ctx *FlowContext, tmpl *string) (option.NullableString, er
 	switch contentType {
 	case "image/png", "image/jpeg", "image/gif", "image/webp":
 	default:
-		return nil, fmt.Errorf("image must be a PNG, JPEG, GIF or WebP, not %s", contentType)
+		return "", fmt.Errorf("image must be a PNG, JPEG, GIF or WebP, not %s", contentType)
 	}
 
-	return option.NewNullableString(
-		"data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(body),
-	), nil
+	return "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString(body), nil
 }
 
 func isHTTPURL(raw string) bool {

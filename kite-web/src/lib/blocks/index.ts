@@ -357,6 +357,11 @@ export function isRequestBlock(
   return block.run.kind === "request";
 }
 
+// A URL, custom emoji or "none", or a standard emoji, which is never only
+// ASCII. The service checks the same, see role_icon.go.
+const roleIconRegex =
+  /^\s*(none|https?:\/\/\S+|<a?:\w+:[0-9]+>|(?=\S*[^\x00-\x7f])\S+)\s*$/;
+
 const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   snowflake: discordApiParamFormats.snowflake,
   snowflake_list: [
@@ -368,6 +373,7 @@ const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   boolean: discordApiParamFormats.boolean,
   string: null,
   emoji: null,
+  role_icon: [roleIconRegex, "Must be an image URL, an emoji or none"],
   seconds: [decimalRegex, "Must be a number of seconds"],
   seconds_until: [decimalRegex, "Must be a number of seconds"],
   invite_code: null,
@@ -411,7 +417,13 @@ function fieldSchema(field: BlockField) {
     const [format, message] = formats[type] ?? [];
     // Placeholders are only checked when the flow runs.
     if (value.includes("{{")) {
-      if (format && !placeholderRegex.test(value) && field.type !== "string") {
+      // Text and icon URLs can have placeholders anywhere.
+      if (
+        format &&
+        !placeholderRegex.test(value) &&
+        field.type !== "string" &&
+        field.type !== "role_icon"
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           message: `${message}, or a single {{ }} placeholder`,

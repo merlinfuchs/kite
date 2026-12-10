@@ -45,6 +45,8 @@ func sampleSetting(f blockField) any {
 		return "#ff0000"
 	case "boolean":
 		return true
+	case "role_icon":
+		return "👍"
 	case "emoji":
 		return map[string]any{"name": "👍"}
 	case "json_object":
