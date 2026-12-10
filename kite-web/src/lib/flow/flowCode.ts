@@ -57,7 +57,8 @@ export function printFlowCode(
 
   const call = (node: Node<NodeData>, indent: string, outputs: string) => {
     visited.add(node.id);
-    const data = compact(node.data) as Record<string, unknown> | undefined;
+    const { compact: _compact, ...restData } = node.data ?? {};
+    const data = compact(restData) as Record<string, unknown> | undefined;
     const settings = printValue({ $id: node.id, ...data }, indent);
     const mark = selected.has(node.id) ? "/* selected */ " : "";
     return `${mark}${node.type}(${settings}${outputs ? `, ${outputs}` : ""})`;
@@ -563,10 +564,15 @@ export function applyFlowCode(
           );
         }
         used.add(node.id);
-        const before = compact(node.data) ?? {};
+        const { compact: wasCompact, ...restBefore } = node.data ?? {};
+        const before = compact(restBefore) ?? {};
+        const nextData =
+          b.data.compact !== undefined || !wasCompact
+            ? b.data
+            : { ...b.data, compact: wasCompact };
         nodeOf.set(
           b,
-          deepEqual(before, b.data) ? node : { ...node, data: b.data }
+          deepEqual(before, b.data) ? node : { ...node, data: nextData }
         );
         continue;
       }

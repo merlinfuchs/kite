@@ -41,10 +41,12 @@ export default function FlowNodeCondition(props: NodeProps) {
       <Button
         size="icon"
         variant="outline"
-        className="text-xs leading-none h-7 w-7 absolute -right-2 -bottom-2 hover:bg-background hover:border-primary"
+        className={`text-xs leading-none absolute -right-2 -bottom-2 hover:bg-background hover:border-primary ${
+          props.data.compact ? "h-6 w-6" : "h-7 w-7"
+        }`}
         onClick={addItem}
       >
-        <PlusIcon className="h-4 w-4" />
+        <PlusIcon className={props.data.compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
       </Button>
       <FlowNodeHandle type="target" position={Position.Top} />
       <FlowNodeHandle

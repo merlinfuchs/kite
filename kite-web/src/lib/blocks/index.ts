@@ -518,8 +518,16 @@ export function blockDataSchema(block: BlockDefinition) {
   const fields = block.fields ?? [];
   const names = fields.map((f) => f.name).join(", ");
 
-  let base: z.ZodObject =
-    block.custom_label === false ? z.object({}) : nodeBaseDataSchema;
+  let base: z.ZodObject = (
+    block.custom_label === false ? z.object({}) : nodeBaseDataSchema
+  ).extend({
+    compact: z
+      .boolean()
+      .optional()
+      .describe(
+        "Whether the block is shrunk to only show its icon in the editor."
+      ),
+  });
   if (block.strict_settings) {
     base = base.catchall(
       z.never({
