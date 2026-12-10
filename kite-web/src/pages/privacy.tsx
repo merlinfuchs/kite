@@ -308,7 +308,23 @@ export default function PrivacyPolicyPage() {
           .
         </p>
 
-        <h2 id="recipients">11. Who we share data with</h2>
+        <h2 id="newsletter">11. Newsletter</h2>
+        <p>
+          When you sign up for the newsletter, the form sends your email address
+          to merlinfuchs.com, where we run the newsletter. We send the
+          newsletter with Brevo, which emails you a link to confirm your
+          address. We only send you the newsletter after you confirm. Brevo
+          stores your email address and when you signed up and confirmed, so we
+          can show that you agreed.
+        </p>
+        <p>
+          The legal basis is your consent (Art. 6(1)(a) GDPR). You can withdraw
+          it at any time with the unsubscribe link in every email. After you
+          unsubscribe, Brevo keeps your address on a block list only so you
+          aren&apos;t emailed again.
+        </p>
+
+        <h2 id="recipients">12. Who we share data with</h2>
         <p>
           We don&apos;t sell personal data or use it for advertising. We only
           share it with these providers, who process it for us:
@@ -326,6 +342,7 @@ export default function PrivacyPolicyPage() {
           <li>
             Parallel Web Systems, USA: searches of the Search the Web block.
           </li>
+          <li>Sendinblue GmbH (Brevo), Germany: the newsletter.</li>
         </ul>
         <p>
           Paddle.com (UK) and Lemon Squeezy (USA) process payment data as their
@@ -341,7 +358,7 @@ export default function PrivacyPolicyPage() {
           GDPR).
         </p>
 
-        <h2 id="rights">12. Your rights</h2>
+        <h2 id="rights">13. Your rights</h2>
         <p>Under the GDPR, you have the right to:</p>
         <ul>
           <li>get a copy of the data we have about you (Art. 15);</li>
@@ -367,7 +384,7 @@ export default function PrivacyPolicyPage() {
           within one month.
         </p>
 
-        <h2 id="other">13. Other information</h2>
+        <h2 id="other">14. Other information</h2>
         <p>
           Kite is only for people who are at least 18 years old. We don&apos;t
           make decisions about you based solely on automated processing.
