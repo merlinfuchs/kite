@@ -295,3 +295,26 @@ func TestBoostRemoveEventData(t *testing.T) {
 		t.Errorf("got user %d and guild %d, want 1 and 2", data.UserID(), data.GuildID())
 	}
 }
+
+func TestGuildMemberUpdateEventData(t *testing.T) {
+	listener := &model.EventListener{
+		Source: model.EventSourceDiscord,
+		Type:   model.EventListenerTypeDiscordGuildMemberUpdate,
+	}
+	event := &gateway.GuildMemberUpdateEvent{
+		GuildID: 2,
+		User:    discord.User{ID: 1},
+		Nick:    "updated",
+	}
+	if !ShouldHandleEvent(listener, event, 99) {
+		t.Error("ignored guild member update")
+	}
+	if ShouldHandleEvent(listener, event, 1) {
+		t.Error("handled update of the bot's own member")
+	}
+
+	data := &EventData{event: event}
+	if data.UserID() != 1 || data.GuildID() != 2 {
+		t.Errorf("got user %d and guild %d, want 1 and 2", data.UserID(), data.GuildID())
+	}
+}

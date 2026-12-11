@@ -224,6 +224,24 @@ func TestFilterEvent(t *testing.T) {
 	assert.True(t, entry.FilterEvent(testEventData{event: human}, testBotID))
 }
 
+func TestEventFilterGuildMemberUpdate(t *testing.T) {
+	roleEntry, err := CompileEventListener(eventFlowWithFilter("guild_member_update", *filter(EventFilterTypeRoleID, ComparsionModeEqual, "123")))
+	require.NoError(t, err)
+
+	withRole := &gateway.GuildMemberUpdateEvent{User: discord.User{ID: 1}, RoleIDs: []discord.RoleID{123}}
+	withoutRole := &gateway.GuildMemberUpdateEvent{User: discord.User{ID: 1}}
+	assert.True(t, roleEntry.FilterEvent(testEventData{event: withRole}, testBotID))
+	assert.False(t, roleEntry.FilterEvent(testEventData{event: withoutRole}, testBotID))
+
+	botEntry, err := CompileEventListener(eventFlowWithFilter("guild_member_update", *filter(EventFilterTypeUserIsBot, ComparsionModeNotEqual, "")))
+	require.NoError(t, err)
+
+	bot := &gateway.GuildMemberUpdateEvent{User: discord.User{Bot: true}}
+	human := &gateway.GuildMemberUpdateEvent{User: discord.User{Bot: false}}
+	assert.False(t, botEntry.FilterEvent(testEventData{event: bot}, testBotID))
+	assert.True(t, botEntry.FilterEvent(testEventData{event: human}, testBotID))
+}
+
 func TestFilterEventParameters(t *testing.T) {
 	data := eventFlowWithFilter("message_create", *filter(EventFilterTypeMessageContent, ComparsionModeStartsWith, "{{ params.prefix }}help"))
 	data.Parameters = []FlowParameter{{Key: "prefix", Type: FlowParameterTypeText, Value: "!"}}
@@ -283,6 +301,8 @@ func TestValidateEventFilters(t *testing.T) {
 		{"audit log action with more values", "guild_audit_log_entry_create", withValues(filter(EventFilterTypeAuditLogAction, ComparsionModeOneOf, "member_ban_add"), "member_kick"), true},
 		{"voice action with more values", "voice_state_update", withValues(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join"), "leave"), true},
 		{"too many values", "message_create", withValues(filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), make([]string, MaxEventFilterValues)...), true},
+		{"member update role", "guild_member_update", filter(EventFilterTypeRoleID, ComparsionModeEqual, "123"), false},
+		{"member update message content", "guild_member_update", filter(EventFilterTypeMessageContent, ComparsionModeEqual, "hi"), true},
 	}
 
 	for _, tt := range tests {

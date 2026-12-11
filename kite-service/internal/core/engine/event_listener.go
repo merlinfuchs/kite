@@ -133,6 +133,10 @@ func shouldHandleEvent(eventType model.EventListenerType, e ws.Event, botID disc
 		return true
 	case *gateway.GuildMemberRemoveEvent:
 		return true
+	case *gateway.GuildMemberUpdateEvent:
+		// Ignore updates of the app's own member, or a flow that changes the
+		// bot's nickname would trigger itself.
+		return d.User.ID != botID
 	case *gateway.MessageReactionAddEvent:
 		// Ignore the app's own reactions, or a flow that adds a reaction
 		// would trigger itself. Reactions of other bots still go through,
