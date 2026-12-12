@@ -437,6 +437,7 @@ func (c *Client) AppEntities(ctx context.Context, appID string) ([]*model.AppEnt
 			Type:    model.AppEntityType(row.Type),
 			Name:    row.Name,
 			Enabled: row.Enabled,
+			Source:  row.Source,
 		})
 	}
 

@@ -210,6 +210,11 @@ export interface AppEntity {
    * Enabled is always true for messages and variables.
    */
   enabled: boolean;
+  /**
+   * Source is where an event listener's events come from, like "webhook",
+   * empty for other entities. Each source has its own page.
+   */
+  source: string;
 }
 
 //////////
