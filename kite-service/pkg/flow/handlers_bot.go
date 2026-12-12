@@ -74,8 +74,8 @@ func executeActionVoiceChannelLeave(n *CompiledFlowNode, ctx *FlowContext) error
 }
 
 func executeActionVoiceAudioPlay(n *CompiledFlowNode, ctx *FlowContext) error {
-	if n.Data.AudioAssetID == "" {
-		return fmt.Errorf("upload a sound to play")
+	if n.Data.AudioAssetID == "" && strings.TrimSpace(n.Data.AudioURL) == "" {
+		return fmt.Errorf("upload a sound to play or use a placeholder")
 	}
 
 	channelTarget, err := ctx.EvalTemplate(n.Data.ChannelTarget)
@@ -96,17 +96,79 @@ func executeActionVoiceAudioPlay(n *CompiledFlowNode, ctx *FlowContext) error {
 		return fmt.Errorf("playing audio in stage channels isn't supported")
 	}
 
-	err = ctx.Discord.PlayAudio(ctx, provider.PlayAudioOpts{
+	opts := provider.PlayAudioOpts{
 		GuildID:    channel.GuildID,
 		ChannelID:  channel.ID,
-		AssetID:    n.Data.AudioAssetID,
 		LeaveAfter: n.Data.AudioLeaveAfter,
-	})
+	}
+	if n.Data.AudioAssetID != "" {
+		opts.AssetID = n.Data.AudioAssetID
+	} else {
+		opts.URL, opts.Audio, err = evalAudioURL(ctx, n.Data.AudioURL)
+		if err != nil {
+			return err
+		}
+	}
+
+	err = ctx.Discord.PlayAudio(ctx, opts)
 	if err != nil {
 		return err
 	}
 
 	return n.ExecuteChildren(ctx)
+}
+
+// maxAudioDownloadSize is how large an audio file from a placeholder can be,
+// like uploaded sounds.
+const maxAudioDownloadSize = 8 * 1024 * 1024
+
+// evalAudioURL downloads the audio file at the URL the template evaluates to,
+// like the URL of an attachment argument. Test runs don't download it.
+func evalAudioURL(ctx *FlowContext, tmpl string) (string, []byte, error) {
+	value, err := ctx.EvalTemplate(tmpl)
+	if err != nil {
+		return "", nil, err
+	}
+
+	rawURL := strings.TrimSpace(value.String())
+	if rawURL == "" {
+		return "", nil, fmt.Errorf("the placeholder of the sound is empty")
+	}
+	if !isHTTPURL(rawURL) {
+		return "", nil, fmt.Errorf("the sound must be a URL starting with http:// or https://, like an attachment argument")
+	}
+
+	if ctx.Test != nil {
+		return rawURL, nil, nil
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to create sound request: %w", err)
+	}
+
+	resp, err := ctx.HTTP.HTTPRequest(ctx, req)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to download sound: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", nil, fmt.Errorf("failed to download sound: status %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAudioDownloadSize+1))
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to download sound: %w", err)
+	}
+	if len(body) > maxAudioDownloadSize {
+		return "", nil, fmt.Errorf("the sound is larger than 8 MB")
+	}
+	if len(body) == 0 {
+		return "", nil, fmt.Errorf("the sound file is empty")
+	}
+
+	return rawURL, body, nil
 }
 
 func executeActionVoiceAudioStop(n *CompiledFlowNode, ctx *FlowContext) error {

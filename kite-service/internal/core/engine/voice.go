@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -130,15 +131,9 @@ func (m *VoiceManager) remove(p *voicePlayer) {
 
 // Play joins the voice channel and starts playing the sound in the background.
 func (m *VoiceManager) Play(ctx context.Context, appID string, session *state.State, opts provider.PlayAudioOpts) error {
-	asset, err := m.assets.AssetWithContent(ctx, opts.AssetID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && asset.AppID != appID) {
-		return fmt.Errorf("the sound doesn't exist anymore, upload it again")
-	}
+	content, err := m.soundContent(ctx, appID, opts)
 	if err != nil {
-		return fmt.Errorf("failed to get the sound: %w", err)
-	}
-	if asset.ContentType != sound.ContentType {
-		return fmt.Errorf("the file isn't a sound, upload it again in the block")
+		return err
 	}
 
 	key := voiceKey{appID: appID, guildID: opts.GuildID}
@@ -219,9 +214,39 @@ func (m *VoiceManager) Play(ctx context.Context, appID string, session *state.St
 			p.disconnect()
 		}
 		m.remove(p)
-	}(p.voice, asset.Content)
+	}(p.voice, content)
 
 	return nil
+}
+
+// soundContent returns the Opus file of the sound to play: the uploaded sound,
+// or the downloaded audio file of a placeholder, converted like uploads.
+func (m *VoiceManager) soundContent(ctx context.Context, appID string, opts provider.PlayAudioOpts) ([]byte, error) {
+	if opts.AssetID == "" {
+		if len(opts.Audio) == 0 {
+			return nil, fmt.Errorf("there's no sound to play")
+		}
+		converted, err := sound.Convert(ctx, bytes.NewReader(opts.Audio))
+		if errors.Is(err, sound.ErrInvalid) {
+			return nil, sound.ErrInvalid
+		}
+		if err != nil {
+			return nil, err
+		}
+		return converted, nil
+	}
+
+	asset, err := m.assets.AssetWithContent(ctx, opts.AssetID)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && asset.AppID != appID) {
+		return nil, fmt.Errorf("the sound doesn't exist anymore, upload it again")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the sound: %w", err)
+	}
+	if asset.ContentType != sound.ContentType {
+		return nil, fmt.Errorf("the file isn't a sound, upload it again in the block")
+	}
+	return asset.Content, nil
 }
 
 // Stop stops the sound the bot plays in the server. The bot stays in the
