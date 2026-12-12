@@ -49,9 +49,11 @@ import "@xyflow/react/dist/base.css";
 import {
   ListTreeIcon,
   Redo2Icon,
+  SearchIcon,
   StickyNoteIcon,
   Undo2Icon,
 } from "lucide-react";
+import FlowSearch from "./FlowSearch";
 import FlowContextMenu, {
   FlowContextMenuPoint,
   FlowContextMenuTarget,
@@ -163,6 +165,36 @@ export default function FlowEditor({
   );
 
   const store = useStoreApi<Node<NodeData>>();
+
+  // The search for blocks, opened with Ctrl+F. focusKey changes on each
+  // Ctrl+F, so pressing it again focuses the open search.
+  const [search, setSearch] = useState<{ focusKey: number } | null>(null);
+  const openSearch = useCallback(
+    () => setSearch((s) => ({ focusKey: (s?.focusKey ?? 0) + 1 })),
+    []
+  );
+  const closeSearch = useCallback(() => setSearch(null), []);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      if (e.key.toLowerCase() !== "f") return;
+
+      // Dialogs opened on top of the flow (e.g. the message editor) have
+      // their own flow, or keep the browser's search.
+      const target = e.target as HTMLElement;
+      const dialog = target.closest?.("[role=dialog]");
+      if (dialog && !dialog.contains(containerRef.current)) return;
+
+      e.preventDefault();
+      // Keeps a flow behind the dialog from also opening its search.
+      e.stopPropagation();
+      openSearch();
+    }
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [containerRef, openSearch]);
 
   const addNoteAt = useCallback(
     (position: { x: number; y: number }) => {
@@ -541,7 +573,13 @@ export default function FlowEditor({
             <ControlButton onClick={addNote} title="Add note">
               <StickyNoteIcon className="size-5 !fill-none" />
             </ControlButton>
+            <ControlButton onClick={openSearch} title="Find blocks (Ctrl+F)">
+              <SearchIcon className="size-5 !fill-none" />
+            </ControlButton>
           </Controls>
+          {search && (
+            <FlowSearch focusKey={search.focusKey} onClose={closeSearch} />
+          )}
           <Background
             variant={BackgroundVariant.Dots}
             gap={18}
