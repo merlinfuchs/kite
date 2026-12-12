@@ -121,7 +121,7 @@ export default function EventListenerCreateDialog({
             setTimeout(
               () =>
                 router.push({
-                  pathname: "/apps/[appId]/events/[eventId]",
+                  pathname: name.editorPath,
                   query: { appId, eventId: res.data.id },
                 }),
               500
