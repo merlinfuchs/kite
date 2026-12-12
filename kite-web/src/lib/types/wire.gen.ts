@@ -1303,6 +1303,7 @@ export type EventListenersUpdateFolderResponse = (EventListener | undefined)[];
 export type EventListenerDeleteResponse = Empty;
 export type EventListenerWebhookSecretRegenerateResponse = EventListener;
 export type EventListenerWebhookResponse = Empty;
+export type EventListenerRunResponse = Empty;
 
 //////////
 // source: feature.go

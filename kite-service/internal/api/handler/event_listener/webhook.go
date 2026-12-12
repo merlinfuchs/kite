@@ -58,6 +58,9 @@ func (l *webhookLimiter) allow(appID string) bool {
 type WebhookRunner interface {
 	WebhookSecret(appID string, listenerID string) (string, bool)
 	RunWebhook(ctx context.Context, appID string, listenerID string, event *webhook.Event) (*webhook.Responder, error)
+	// RunScheduleNow runs the flow of a scheduled listener outside of its
+	// schedule.
+	RunScheduleNow(ctx context.Context, appID string, listenerID string) error
 }
 
 func newWebhookSecret(source model.EventSource) null.String {
