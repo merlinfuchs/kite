@@ -14,6 +14,8 @@ packages:
       manifest.Manifest: "Manifest"
       Base64: "string"
       flow.FlowData: "FlowData"
+      flow.HTTPRequestData: "HTTPRequestData"
+      flow.TestNote: "TestNote"
       message.MessageData: "MessageData"
       plugin.ConfigValues: "PluginConfigValues"
       plugin.Metadata: "PluginMetadata"
@@ -23,7 +25,7 @@ packages:
     exclude_files:
       - "base.go"
     frontmatter: |
-      import { FlowData } from './flow.gen';
+      import { FlowData, HTTPRequestData, TestNote } from './flow.gen';
       import { MessageData } from './message.gen';
       import { ConfigValues as PluginConfigValues, Metadata as PluginMetadata, Config as PluginConfig, Command as PluginCommand, Event as PluginEvent } from './plugin.gen';
       interface Empty {}
@@ -59,13 +61,16 @@ packages:
       - "handlers_entry.go"
       - "handlers_guild.go"
       - "handlers_http.go"
+      - "http_test_request.go"
       - "handlers_member.go"
       - "handlers_message.go"
       - "handlers_response.go"
       - "handlers_roblox.go"
       - "handlers_utility.go"
       - "handlers_variable.go"
+      - "handlers_wait.go"
       - "provider.go"
+      - "test_run.go"
     frontmatter: |
       import { MessageData } from './message.gen';
       type StringIndexable = Record<string, unknown>;
@@ -84,9 +89,16 @@ packages:
       manifest.Manifest: "Manifest"
       Base64: "string"
     exclude_files:
+      - "color.go"
       - "convert.go"
       - "copy.go"
       - "helpers.go"
+    frontmatter: |
+      /**
+       * Color is a color as Discord sends it, a number like 0x5865F2, or text
+       * with placeholders that flows fill in.
+       */
+      export type Color = number | string;
   - path: "github.com/kitecloud/kite/kite-service/pkg/plugin"
     output_path: "../kite-web/src/lib/types/plugin.gen.ts"
     type_mappings:

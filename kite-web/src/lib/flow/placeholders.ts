@@ -61,6 +61,16 @@ export function getAvailablePlaceholders(
   ];
   if (!nodeId) return res;
 
+  // The message of a cooldown can show how long it has left.
+  if (nodes.find((n) => n.id === nodeId)?.type === "option_command_cooldown") {
+    res.push({
+      label: "Cooldown",
+      placeholders: [
+        { label: "Seconds Left", value: "var('cooldown_remaining')" },
+      ],
+    });
+  }
+
   return [
     ...res,
     ...resumePlaceholders(nodeId, nodes, edges, contextType),
@@ -235,6 +245,17 @@ function buildInteractionPlaceholders(
         },
       ],
     },
+    voice: {
+      label: `${labelPrefix}Voice`,
+      placeholders: [
+        { label: "Action", value: `${prefix}voice.action` },
+        typedPlaceholder(
+          "Previous Channel",
+          `${prefix}voice.old_channel`,
+          "channel"
+        ),
+      ],
+    },
   };
 
   // Without a known event, e.g. in message templates, every group is listed
@@ -263,16 +284,49 @@ function commandPlaceholders(
   return [
     {
       label: "Command",
-      placeholders: nodes
-        .filter((n) => n.type === "option_command_argument" && argIds.has(n.id))
-        .map((n) => {
-          const label = `Command Arg '${n.data.name}'`;
-          const value = `arg('${n.data.name}')`;
-          const type = argTypes[n.data.command_argument_type ?? ""];
-          return typedPlaceholder(label, value, type);
-        }),
+      placeholders: [
+        ...nodes
+          .filter(
+            (n) => n.type === "option_command_argument" && argIds.has(n.id)
+          )
+          .map((n) => {
+            const label = `Command Arg '${n.data.name}'`;
+            const value = `arg('${n.data.name}')`;
+            const type = argTypes[n.data.command_argument_type ?? ""];
+            return typedPlaceholder(label, value, type);
+          }),
+        ...commandTargetPlaceholders(nodes, "", ""),
+      ],
     },
   ];
+}
+
+// The user or message a User or Message command was used on.
+function commandTargetPlaceholders(
+  nodes: Node<NodeData>[],
+  prefix: string,
+  labelPrefix: string
+): Placeholder[] {
+  const entry = nodes.find((n) => n.type === "entry_command");
+  switch (entry?.data.command_type) {
+    case "user":
+      return [
+        typedPlaceholder(
+          `${labelPrefix}Target User`,
+          `${prefix}interaction.command.target_user`,
+          "user"
+        ),
+      ];
+    case "message":
+      return [
+        typedPlaceholder(
+          `${labelPrefix}Target Message`,
+          `${prefix}interaction.command.target_message`,
+          "message"
+        ),
+      ];
+  }
+  return [];
 }
 
 // What arg() returns for each argument type that isn't a plain value. A
@@ -386,6 +440,10 @@ function resumePlaceholders(
     "Original ",
     getEventType(nodes)
   );
+  const targets = commandTargetPlaceholders(nodes, "origin.", "Original ");
+  if (contextType === "command" && targets.length > 0) {
+    res.push({ label: "Original Command", placeholders: targets });
+  }
   if (depth === 1) return res;
   // Whether previous was a button, select menu or modal isn't tracked here.
   return [

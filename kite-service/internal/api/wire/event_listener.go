@@ -17,13 +17,16 @@ type EventListener struct {
 	Enabled         bool                 `json:"enabled"`
 	AppID           string               `json:"app_id"`
 	BundleInstallID null.String          `json:"bundle_install_id"`
+	Folder          null.String          `json:"folder"`
 	CreatorUserID   string               `json:"creator_user_id"`
 	Filter          *EventListenerFilter `json:"filter"`
 	FlowSource      flow.FlowData        `json:"flow_source"`
 	CreatedAt       time.Time            `json:"created_at"`
 	UpdatedAt       time.Time            `json:"updated_at"`
-	LastRunAt       null.Time            `json:"last_run_at"`
-	WebhookSecret   null.String          `json:"webhook_secret"`
+	// Version identifies the content, see BaseVersion of the update request.
+	Version       string      `json:"version"`
+	LastRunAt     null.Time   `json:"last_run_at"`
+	WebhookSecret null.String `json:"webhook_secret"`
 }
 
 type EventListenerFilter struct{}
@@ -61,11 +64,15 @@ type EventListenersImportResponse = []*EventListener
 
 type EventListenerUpdateRequest struct {
 	FlowSource flow.FlowData `json:"flow_source"`
+	// EditorSession and BaseVersion work like in CommandUpdateRequest.
+	EditorSession string `json:"editor_session,omitempty"`
+	BaseVersion   string `json:"base_version,omitempty"`
 }
 
 func (req EventListenerUpdateRequest) Validate() error {
 	return validation.ValidateStruct(&req,
 		validation.Field(&req.FlowSource, validation.Required),
+		validation.Field(&req.EditorSession, editorSessionLength),
 	)
 }
 
@@ -80,6 +87,8 @@ func (req EventListenerUpdateEnabledRequest) Validate() error {
 }
 
 type EventListenerUpdateEnabledResponse = EventListener
+
+type EventListenersUpdateFolderResponse = []*EventListener
 
 type EventListenerDeleteResponse = Empty
 
@@ -100,11 +109,13 @@ func EventListenerToWire(eventListener *model.EventListener) *EventListener {
 		Enabled:         eventListener.Enabled,
 		AppID:           eventListener.AppID,
 		BundleInstallID: eventListener.BundleInstallID,
+		Folder:          eventListener.Folder,
 		CreatorUserID:   eventListener.CreatorUserID,
 		Filter:          (*EventListenerFilter)(eventListener.Filter),
 		FlowSource:      eventListener.FlowSource,
 		CreatedAt:       eventListener.CreatedAt,
 		UpdatedAt:       eventListener.UpdatedAt,
+		Version:         eventListener.ContentVersion,
 		LastRunAt:       eventListener.LastRunAt,
 		WebhookSecret:   eventListener.WebhookSecret,
 	}

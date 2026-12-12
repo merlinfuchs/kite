@@ -4,17 +4,36 @@ import AppLayout from "@/components/app/AppLayout";
 import { getAppShellLayout } from "@/components/app/AppShell";
 import AppResourceCard from "@/components/app/AppResourceCard";
 import AppSetupChecklist from "@/components/app/AppSetupChecklist";
+import KiteBotHome from "@/components/app/KiteBotHome";
 import UsageCreditsByDayChart from "@/components/app/UsageCreditsByDayChart";
-import { useApp, useAppEntities } from "@/lib/hooks/api";
+import { useApp, useAppEntities, useAppFeatures } from "@/lib/hooks/api";
 import { useMemo } from "react";
 
 export default function AppPage() {
   const app = useApp();
 
+  // Apps on the Kite bot only add templates, so they have a dashboard of
+  // their own. Which one is only known once the app is loaded.
+  if (!app) return <AppLayout>{null}</AppLayout>;
+  return app.bot_type === "shared" ? (
+    <AppLayout>
+      <KiteBotHome />
+    </AppLayout>
+  ) : (
+    <CustomBotDashboard />
+  );
+}
+
+function CustomBotDashboard() {
+  const app = useApp();
+
   const entities = useAppEntities();
+  const features = useAppFeatures();
 
   const entityCounts = useMemo(() => {
+    // Disabled commands don't count against the limit next to them.
     return entities?.reduce((acc, entity) => {
+      if (entity!.type === "command" && !entity!.enabled) return acc;
       acc[entity!.type] = (acc[entity!.type] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
@@ -29,6 +48,7 @@ export default function AppPage() {
             <AppResourceCard
               title="Commands"
               count={entityCounts?.command || 0}
+              limit={features?.max_commands}
               actionTitle="Manage commands"
               actionHref={{
                 pathname: "/apps/[appId]/commands",
@@ -36,7 +56,7 @@ export default function AppPage() {
               }}
             />
             <AppResourceCard
-              title="Event Listeners"
+              title="Event listeners"
               count={entityCounts?.event_listener || 0}
               actionTitle="Manage events"
               actionHref={{
@@ -47,6 +67,7 @@ export default function AppPage() {
             <AppResourceCard
               title="Messages"
               count={entityCounts?.message || 0}
+              limit={features?.max_messages}
               actionTitle="Manage messages"
               actionHref={{
                 pathname: "/apps/[appId]/messages",

@@ -1,21 +1,17 @@
 import ComparisonPage, {
   ComparisonPageContent,
 } from "@/components/landing/ComparisonPage";
-import {
-  aiBuilderPoint,
-  freeFaq,
-  openSourcePoint,
-} from "@/components/landing/copy";
+import { freeFaq, openSourcePoint } from "@/components/landing/copy";
 
 const content: ComparisonPageContent = {
-  title: "Free BotWiz Alternative",
+  title: "Free BotWiz alternative",
   description:
     "Looking for a BotWiz alternative? Kite is a free, open source Discord bot maker with a visual editor and 24/7 hosting. No trial and no credit card.",
   competitor: "BotWiz",
-  lastChecked: "October 2026",
-  heading: "A Free BotWiz Alternative",
+  lastChecked: "December 2026",
+  heading: "A free BotWiz alternative",
   intro:
-    "Kite and BotWiz both let you build a Discord bot with blocks instead of code. BotWiz has a free trial and then needs a subscription. Kite has a free plan that doesn't run out, and Kite is open source.",
+    "BotWiz has a 7-day trial and then needs a subscription. Kite has a free plan that doesn't run out. Both let you build a Discord bot with blocks instead of code. Kite is also open source.",
   chooseKite: [
     "You want a free plan with no time limit",
     "You want up to 10 bots without paying",
@@ -23,7 +19,7 @@ const content: ComparisonPageContent = {
   ],
   chooseCompetitor: [
     "You want to host a bot you wrote in Node.js or Python",
-    "You need more than 25 commands per bot and are fine with paying",
+    "You need more than 15 commands per bot and are fine with paying",
   ],
   rows: [
     {
@@ -37,13 +33,18 @@ const content: ComparisonPageContent = {
       competitor: "Yes",
     },
     {
+      feature: "Build with AI",
+      kite: "Yes, with a monthly limit on the free plan",
+      competitor: "Yes",
+    },
+    {
       feature: "Commands per bot",
-      kite: "25 free, more with Premium",
+      kite: "15 free, up to 100 on paid plans",
       competitor: "100 on paid plans",
     },
     {
       feature: "Servers per bot",
-      kite: "100 free, more with Premium",
+      kite: "100 free, more on paid plans",
       competitor: "Unlimited on paid plans",
     },
     {
@@ -54,16 +55,15 @@ const content: ComparisonPageContent = {
   ],
   reasons: [
     {
-      title: "Free, Not a Trial",
+      title: "Free, not a trial",
       description:
         "BotWiz gives your first bot 7 days for free. After that your bot goes offline until you pay. Kite's free plan keeps your bot online with no time limit.",
     },
     {
-      title: "Up to 10 Free Bots",
+      title: "Up to 10 free bots",
       description:
         "You can make up to 10 bots on Kite without paying. Each one gets 24/7 hosting.",
     },
-    aiBuilderPoint,
     openSourcePoint,
   ],
   faqs: [

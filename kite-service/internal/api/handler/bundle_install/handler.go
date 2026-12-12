@@ -14,6 +14,7 @@ import (
 	variablehandler "github.com/kitecloud/kite/kite-service/internal/api/handler/variable"
 	"github.com/kitecloud/kite/kite-service/internal/api/wire"
 	"github.com/kitecloud/kite/kite-service/internal/core/bundle"
+	"github.com/kitecloud/kite/kite-service/internal/core/notify"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
 	"github.com/kitecloud/kite/kite-service/internal/util"
@@ -28,11 +29,14 @@ type BundleInstallHandler struct {
 	eventListenerStore   store.EventListenerStore
 	messageStore         store.MessageStore
 	variableStore        store.VariableStore
+	userStore            store.UserStore
 	commandHandler       *commandhandler.CommandHandler
 	eventListenerHandler *eventlistener.EventListenerHandler
 	messageHandler       *messagehandler.MessageHandler
 	variableHandler      *variablehandler.VariableHandler
 	maxBundlesPerUser    int
+	notifier             *notify.Notifier
+	appStateManager      store.AppStateManager
 }
 
 func NewBundleInstallHandler(
@@ -42,11 +46,14 @@ func NewBundleInstallHandler(
 	eventListenerStore store.EventListenerStore,
 	messageStore store.MessageStore,
 	variableStore store.VariableStore,
+	userStore store.UserStore,
 	commandHandler *commandhandler.CommandHandler,
 	eventListenerHandler *eventlistener.EventListenerHandler,
 	messageHandler *messagehandler.MessageHandler,
 	variableHandler *variablehandler.VariableHandler,
 	maxBundlesPerUser int,
+	notifier *notify.Notifier,
+	appStateManager store.AppStateManager,
 ) *BundleInstallHandler {
 	return &BundleInstallHandler{
 		bundleInstallStore:   bundleInstallStore,
@@ -55,11 +62,14 @@ func NewBundleInstallHandler(
 		eventListenerStore:   eventListenerStore,
 		messageStore:         messageStore,
 		variableStore:        variableStore,
+		userStore:            userStore,
 		commandHandler:       commandHandler,
 		eventListenerHandler: eventListenerHandler,
 		messageHandler:       messageHandler,
 		variableHandler:      variableHandler,
 		maxBundlesPerUser:    maxBundlesPerUser,
+		notifier:             notifier,
+		appStateManager:      appStateManager,
 	}
 }
 
@@ -74,12 +84,46 @@ func (h *BundleInstallHandler) HandleBundleInstallList(c *handler.Context) (*wir
 		return nil, err
 	}
 
+	ids := make([]string, len(installs))
+	for i, install := range installs {
+		ids[i] = install.BundleID
+	}
+	bundles, err := h.bundleStore.BundleSummaries(c.Context(), ids)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get bundles: %w", err)
+	}
+	bundleByID := make(map[string]*model.Bundle, len(bundles))
+	for _, b := range bundles {
+		bundleByID[b.ID] = b
+	}
+
 	res := make([]*wire.BundleInstall, len(installs))
 	for i, install := range installs {
 		res[i] = contents.toWire(install)
+		setInstallSource(res[i], bundleByID[install.BundleID], c.Session.UserID)
 	}
 
 	return &res, nil
+}
+
+// setInstallSource says who made the bundle of the install and which version
+// the app can update to. A deleted bundle is nil and leaves it all empty.
+func setInstallSource(res *wire.BundleInstall, b *model.Bundle, userID string) {
+	if b == nil {
+		return
+	}
+	res.Official = !b.OwnerUserID.Valid
+	res.Yours = b.OwnedBy(userID)
+	res.Removed = b.RemovedAt.Valid
+	if b.Owner != nil {
+		res.Owner = wire.BundleOwnerToWire(b.Owner)
+	}
+	if b.Listing != nil {
+		res.Icon = b.Listing.Icon
+	}
+	if b.VisibleTo(userID) {
+		res.AvailableVersion = null.IntFrom(int64(b.InstallVersion()))
+	}
 }
 
 // HandleBundleInstallCreate installs items of a bundle with the parameters
@@ -92,7 +136,7 @@ func (h *BundleInstallHandler) HandleBundleInstallCreate(c *handler.Context, req
 		return nil, err
 	}
 	if req.BundleVersion != b.Version {
-		return nil, handler.ErrBadRequest("bundle_version_changed", "the bundle changed, reload the page and try again")
+		return nil, handler.ErrBadRequest("bundle_version_changed", "the template changed, reload the page and try again")
 	}
 
 	install, err := h.installOf(c, b.ID)
@@ -125,6 +169,12 @@ func (h *BundleInstallHandler) HandleBundleInstallCreate(c *handler.Context, req
 	if err != nil {
 		return nil, err
 	}
+	if err := h.checkSharedParameters(c, req.Parameters, bundleParameterOf(b)); err != nil {
+		return nil, err
+	}
+	if err := sel.Customize(req.Messages); err != nil {
+		return nil, handler.ErrBadRequest("invalid_bundle_install", err.Error())
+	}
 
 	// Blocks can also use the messages and variables the install has.
 	contents, err := h.installedContents(c)
@@ -141,11 +191,11 @@ func (h *BundleInstallHandler) HandleBundleInstallCreate(c *handler.Context, req
 			continue
 		}
 		if _, ok := contents.hash(install.ID, item); ok {
-			return nil, handler.ErrBadRequest("already_installed", fmt.Sprintf("the app already has %s of the bundle", item.Key))
+			return nil, handler.ErrBadRequest("already_installed", fmt.Sprintf("the app already has %s of the template", item.Key))
 		}
 	}
 
-	created, items, err := h.prepareContents(c, sel, contents.bundleIDs(install), null.StringFrom(install.ID))
+	created, items, err := h.prepareContents(c, sel, contents.bundleIDs(install), null.StringFrom(install.ID), false)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +243,7 @@ func (h *BundleInstallHandler) installOf(c *handler.Context, bundleID string) (*
 func (h *BundleInstallHandler) updateInstall(c *handler.Context, install *model.BundleInstall, changes store.BundleInstallChanges) (*model.BundleInstall, error) {
 	from := install.UpdatedAt
 	install.UpdatedAt = time.Now().UTC()
-	install, err := h.bundleInstallStore.UpdateBundleInstall(c.Context(), install, from, changes)
+	install, err := h.bundleInstallStore.UpdateBundleInstall(c.Context(), install, from, changes, c.Session.UserID)
 	if err != nil {
 		if errors.Is(err, store.ErrOutdated) {
 			return nil, handler.ErrBadRequest("bundle_install_changed", "the install changed, reload the page and try again")
@@ -206,8 +256,9 @@ func (h *BundleInstallHandler) updateInstall(c *handler.Context, install *model.
 // prepareContents checks the selected items like an import and returns them
 // ready to be created, pointing at the messages and variables in ids and the
 // ones it adds. installID is null for imports, which aren't linked to the
-// bundle.
-func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.Selection, ids bundleIDs, installID null.String) (store.BundleInstallContents, []model.BundleInstallItem, error) {
+// bundle. keepIDs gives the items their keys as IDs, for restoring them to the
+// app they were exported from.
+func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.Selection, ids bundleIDs, installID null.String, keepIDs bool) (store.BundleInstallContents, []model.BundleInstallItem, error) {
 	commandReqs := make([]wire.CommandCreateRequest, len(sel.Commands))
 	for i, cmd := range sel.Commands {
 		commandReqs[i] = wire.CommandCreateRequest{FlowSource: cmd.FlowSource, Enabled: true}
@@ -252,11 +303,30 @@ func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.S
 
 	variableReqs := make([]wire.VariableCreateRequest, len(sel.Variables))
 	for i, v := range sel.Variables {
-		variableReqs[i] = wire.VariableCreateRequest{Name: v.Name, Scoped: v.Scoped}
+		variableReqs[i] = wire.VariableCreateRequest{
+			Name:          v.Name,
+			Scoped:        v.Scoped,
+			MaxAgeSeconds: v.MaxAgeSeconds,
+		}
 	}
 	variables, err := h.variableHandler.PrepareImport(c, variableReqs)
 	if err != nil {
 		return store.BundleInstallContents{}, nil, err
+	}
+
+	if keepIDs {
+		for i, command := range commands {
+			command.ID = sel.Commands[i].ID
+		}
+		for i, listener := range eventListeners {
+			listener.ID = sel.EventListeners[i].ID
+		}
+		for i, msg := range messages {
+			msg.ID = sel.Messages[i].ID
+		}
+		for i, variable := range variables {
+			variable.ID = sel.Variables[i].ID
+		}
 	}
 
 	for i, msg := range messages {
@@ -306,7 +376,13 @@ func (h *BundleInstallHandler) prepareContents(c *handler.Context, sel *bundle.S
 		if err := ids.remapAll(msg.FlowSources); err != nil {
 			return store.BundleInstallContents{}, nil, err
 		}
-		hash, err := msg.ContentHash()
+		// A message the user changed while adding it counts as changed, so
+		// updates of the bundle keep it.
+		hashed := *msg
+		if def := sel.Messages[i].Default; def != nil {
+			hashed.Data = *def
+		}
+		hash, err := hashed.ContentHash()
 		if err != nil {
 			return store.BundleInstallContents{}, nil, fmt.Errorf("failed to hash message: %w", err)
 		}
@@ -350,18 +426,20 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 		return nil, err
 	}
 	if req.BundleVersion != b.Version {
-		return nil, handler.ErrBadRequest("bundle_version_changed", "the bundle changed, reload the page and try again")
+		return nil, handler.ErrBadRequest("bundle_version_changed", "the template changed, reload the page and try again")
 	}
 	if install.BundleVersion >= b.Version {
 		return nil, handler.ErrBadRequest("bundle_install_up_to_date", "the install already has the latest version")
 	}
 
-	// Parameters the new version doesn't have anymore are dropped.
+	// Parameters the new version doesn't have anymore are dropped, and so are
+	// values that don't fit it anymore, like a removed dropdown option. The
+	// update asks for those again.
 	params := make(map[string]string, len(b.Parameters))
 	for _, p := range b.Parameters {
 		if value, ok := req.Parameters[p.Key]; ok {
 			params[p.Key] = value
-		} else if value, ok := install.Parameters[p.Key]; ok {
+		} else if value, ok := install.Parameters[p.Key]; ok && p.CheckValue(value) == nil {
 			params[p.Key] = value
 		}
 	}
@@ -388,6 +466,10 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 		keys = append(keys, item.Key)
 	}
 
+	if err := h.checkSharedParameters(c, req.Parameters, bundleParameterOf(b)); err != nil {
+		return nil, err
+	}
+
 	sel, err := selectItems(b, keys, params, "invalid_bundle_install")
 	if err != nil {
 		return nil, err
@@ -409,7 +491,7 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 			return nil, err
 		}
 		var createdItems []model.BundleInstallItem
-		if created, createdItems, err = h.prepareContents(c, used, ids, null.StringFrom(install.ID)); err != nil {
+		if created, createdItems, err = h.prepareContents(c, used, ids, null.StringFrom(install.ID), false); err != nil {
 			return nil, err
 		}
 		items = append(items, createdItems...)
@@ -420,7 +502,9 @@ func (h *BundleInstallHandler) HandleBundleInstallUpdate(c *handler.Context, req
 	for _, cmd := range sel.Commands {
 		item := &items[itemIndex[cmd.ID]]
 		current := contents.commands[item.ID]
-		next, ok, err := contents.nextFlow(item, cmd.FlowSource, current.FlowSource, req.Parameters, ids, func(f flow.FlowData) error {
+		// The command keeps its name, which can differ from the template's
+		// when it was taken while adding it, or the user renamed it.
+		next, ok, err := contents.nextFlow(item, cmd.FlowSource.WithCommandName(current.Name), current.FlowSource, req.Parameters, ids, func(f flow.FlowData) error {
 			return wire.CommandUpdateRequest{FlowSource: f}.Validate()
 		})
 		if err != nil {
@@ -527,7 +611,7 @@ func (ic *installedContents) nextFlow(item *model.BundleInstallItem, next, curre
 		return next, false, fmt.Errorf("failed to hash flow: %w", err)
 	}
 	item.Hash = hash
-	return next, ic.items[item.ID].hash != hash || !slices.Equal(next.Parameters, current.Parameters), nil
+	return next, ic.items[item.ID].hash != hash || !sameFlowParameters(next.Parameters, current.Parameters), nil
 }
 
 // HandleBundleInstallDelete deletes the install with everything it created
@@ -551,7 +635,7 @@ func (h *BundleInstallHandler) HandleBundleInstallDelete(c *handler.Context) (*w
 		}
 	}
 
-	if err := h.bundleInstallStore.DeleteBundleInstall(c.Context(), install.ID, keep); err != nil {
+	if err := h.bundleInstallStore.DeleteBundleInstall(c.Context(), install.ID, keep, c.Session.UserID); err != nil {
 		return nil, fmt.Errorf("failed to delete install: %w", err)
 	}
 
@@ -568,7 +652,7 @@ func usedByOthers(all store.BundleInstallContents, installID string) map[string]
 			if id := node.Data.MessageTemplateID; id != "" {
 				used[id] = true
 			}
-			if id := node.Data.VariableID; id != "" {
+			for _, id := range node.Data.VariableIDs() {
 				used[id] = true
 			}
 		}
@@ -630,12 +714,24 @@ func keepParameterValues(updated flow.FlowData, current flow.FlowData, set map[s
 	return updated
 }
 
+func sameFlowParameters(a, b []flow.FlowParameter) bool {
+	return slices.EqualFunc(a, b, func(p, q flow.FlowParameter) bool {
+		return p.Key == q.Key &&
+			p.Label == q.Label &&
+			p.Description == q.Description &&
+			p.Type == q.Type &&
+			p.Required == q.Required &&
+			slices.Equal(p.Options, q.Options) &&
+			p.Value == q.Value
+	})
+}
+
 // sameParameters reports whether the flows of two versions of a message have
 // the same parameters. The content hash leaves them out, so a new label or
 // type alone is still an update.
 func sameParameters(a map[string]flow.FlowData, b map[string]flow.FlowData) bool {
 	for key, flowSource := range a {
-		if !slices.Equal(flowSource.Parameters, b[key].Parameters) {
+		if !sameFlowParameters(flowSource.Parameters, b[key].Parameters) {
 			return false
 		}
 	}
@@ -657,7 +753,9 @@ func selectItems(b *bundle.Bundle, keys []string, params map[string]string, code
 }
 
 // currentBundle returns the version of the bundle apps install, if the user
-// can see the bundle. The app a bundle is made from has the originals of its
+// can see the bundle, with the name and description it's shown with. Versions
+// of users' bundles have none, and older ones have the ones they were
+// published with. The app a bundle is made from has the originals of its
 // items, so it can't install it.
 func (h *BundleInstallHandler) currentBundle(c *handler.Context, id string) (*bundle.Bundle, error) {
 	b, err := h.bundleStore.Bundle(c.Context(), id)
@@ -665,12 +763,23 @@ func (h *BundleInstallHandler) currentBundle(c *handler.Context, id string) (*bu
 		return nil, fmt.Errorf("failed to get bundle: %w", err)
 	}
 	if err != nil || !b.VisibleTo(c.Session.UserID) {
-		return nil, handler.ErrNotFound("unknown_bundle", "bundle not found")
+		return nil, handler.ErrNotFound("unknown_bundle", "template not found")
 	}
 	if b.SourceAppID.Valid && b.SourceAppID.String == c.App.ID {
-		return nil, handler.ErrBadRequest("bundle_source_app", "the bundle is made from this app, which has its items already")
+		return nil, handler.ErrBadRequest("bundle_source_app", "the template is made from this app, which has its items already")
 	}
-	return bundle.Parse(b.Content)
+	content, err := bundle.Parse(b.Content)
+	if err != nil {
+		return nil, err
+	}
+	// Only official bundles can say they run on the Kite bot, users' content
+	// could say anything.
+	if c.App.IsShared() && (b.OwnerUserID.Valid || !content.SharedBot) {
+		return nil, handler.ErrBadRequest("needs_own_bot", "This template needs a bot of its own, so it can't be added to an app on the Kite bot.")
+	}
+	content.Name = b.Name
+	content.Description = b.Description
+	return content, nil
 }
 
 func (h *BundleInstallHandler) bundleInstall(c *handler.Context) (*model.BundleInstall, error) {

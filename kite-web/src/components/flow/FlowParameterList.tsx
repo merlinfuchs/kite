@@ -9,6 +9,7 @@ import {
   useReferencedParameters,
   useSyncedParameters,
 } from "@/lib/flow/parametersStore";
+import { maxParameterOptions, parameterTypeLabels } from "@/lib/flow/templates";
 import { useAppStateGuilds } from "@/lib/hooks/api";
 import { FlowParameter } from "@/lib/types/flow.gen";
 import { CopyIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -31,24 +32,26 @@ import {
   ParameterInput,
 } from "../app/TemplateParameterFields";
 
-const parameterTypes = [
-  { value: "text", label: "Text" },
-  { value: "textarea", label: "Long text" },
-  { value: "channel", label: "Channel" },
-  { value: "role", label: "Role" },
-];
+const parameterTypes = Object.entries(parameterTypeLabels).map(
+  ([value, label]) => ({ value, label })
+);
 
-// Channels and roles are stored by ID, so a message needs these to mention
-// them.
+// Channels, categories and roles are stored by ID, so a message needs these to
+// mention them.
 const mentionFormats: Record<string, ((key: string) => string) | undefined> = {
   channel: (key) => `<#{{params.${key}}}>`,
+  category: (key) => `<#{{params.${key}}}>`,
   role: (key) => `<@&{{params.${key}}}>`,
 };
 
-// FlowParameterList is the sidebar tab with the parameters of the flow. Every
-// {{params.<key>}} in a block shows up here, so its value is set once instead
-// of in each block.
-export default function FlowParameterList() {
+// FlowParameterList is the sidebar tab and mobile drawer with the parameters
+// of the flow. Every {{params.<key>}} in a block shows up here, so its value is
+// set once instead of in each block.
+export default function FlowParameterList({
+  hideTitle,
+}: {
+  hideTitle?: boolean;
+}) {
   const store = useFlowParametersStore();
 
   // The server each channel and role is picked from, if the bot is in more
@@ -100,14 +103,18 @@ export default function FlowParameterList() {
   function copy(key: string) {
     navigator.clipboard
       .writeText(`{{params.${key}}}`)
-      .then(() => toast.success("Copied to clipboard!"))
+      .then(() => toast.success("Copied to clipboard."))
       .catch(() => toast.error("Failed to copy, use ctrl + c instead"));
   }
 
   return (
     <div className="w-full h-full flex flex-col min-h-0 overflow-hidden">
       <div className="px-5 pt-5 pb-4 flex-none">
-        <div className="text-xl font-bold text-foreground mb-2">Parameters</div>
+        {!hideTitle && (
+          <div className="text-xl font-bold text-foreground mb-2">
+            Parameters
+          </div>
+        )}
         <div className="text-muted-foreground text-sm">
           Values your blocks use as{" "}
           <code className="text-foreground">{"{{params.name}}"}</code>. Change
@@ -115,8 +122,10 @@ export default function FlowParameterList() {
           adds it fills in their own.
         </div>
       </div>
-      {/* pt-1 leaves room for the focus ring, the scroll area would clip it. */}
-      <ScrollArea className="flex-1 min-h-0">
+      {/* pt-1 leaves room for the focus ring, the scroll area would clip it.
+          Radix wraps the content in a display: table div, which grows to fit
+          the two column grids instead of shrinking them to the sidebar. */}
+      <ScrollArea className="flex-1 min-h-0 [&_[data-radix-scroll-area-viewport]>div]:!block">
         <div className="flex flex-col gap-3 px-4 pt-1 pb-4">
           {guilds?.length === 0 && parameters.some(isPickedParameter) && (
             <div className="text-sm text-muted-foreground">
@@ -203,8 +212,15 @@ export default function FlowParameterList() {
                       value={parameter.type}
                       onValueChange={(type) =>
                         // A channel isn't a role, so the value doesn't carry
-                        // over between types.
-                        update(parameter.key, { type, value: "" })
+                        // over between types. A yes/no starts as No.
+                        update(parameter.key, {
+                          type,
+                          value: type === "boolean" ? "false" : "",
+                          options:
+                            type === "dropdown"
+                              ? parameter.options ?? []
+                              : undefined,
+                        })
                       }
                     >
                       <SelectTrigger>
@@ -220,6 +236,93 @@ export default function FlowParameterList() {
                     </Select>
                   </div>
                 </div>
+                {parameter.type === "dropdown" && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Options</Label>
+                    <div className="space-y-2">
+                      {(parameter.options ?? []).map((option, index) => (
+                        <div key={index} className="flex gap-2">
+                          <Input
+                            aria-label={`Option ${index + 1} label`}
+                            value={option.label}
+                            maxLength={100}
+                            placeholder={`Option ${index + 1} label`}
+                            onChange={(e) => {
+                              const options = [...(parameter.options ?? [])];
+                              const previous = options[index]!;
+                              options[index] = {
+                                ...previous,
+                                label: e.target.value,
+                              };
+                              update(parameter.key, { options });
+                            }}
+                          />
+                          <Input
+                            aria-label={`Option ${index + 1} value`}
+                            value={option.value}
+                            maxLength={100}
+                            placeholder={`Option ${index + 1} value`}
+                            onChange={(e) => {
+                              const options = [...(parameter.options ?? [])];
+                              const previous = options[index]!;
+                              options[index] = {
+                                ...previous,
+                                value: e.target.value,
+                              };
+                              update(parameter.key, {
+                                options,
+                                ...(previous.value &&
+                                parameter.value === previous.value
+                                  ? { value: e.target.value }
+                                  : {}),
+                              });
+                            }}
+                          />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9 flex-none"
+                            aria-label={`Remove option ${index + 1}`}
+                            onClick={() => {
+                              const options = [...(parameter.options ?? [])];
+                              const [removed] = options.splice(index, 1);
+                              update(parameter.key, {
+                                options,
+                                ...(parameter.value === removed?.value
+                                  ? { value: "" }
+                                  : {}),
+                              });
+                            }}
+                          >
+                            <Trash2Icon className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ))}
+                      {(parameter.options ?? []).length <
+                        maxParameterOptions && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            update(parameter.key, {
+                              options: [
+                                ...(parameter.options ?? []),
+                                { label: "", value: "" },
+                              ],
+                            })
+                          }
+                        >
+                          <PlusIcon className="h-4 w-4 mr-1.5" />
+                          Add option
+                        </Button>
+                      )}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      The list shows the labels. Blocks get the value of the
+                      picked option.
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <Label className="text-xs">Value</Label>
                   <div

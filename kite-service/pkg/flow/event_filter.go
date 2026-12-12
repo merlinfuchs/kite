@@ -65,10 +65,19 @@ var eventFilterTargets = map[string][]EventFilterTarget{
 		EventFilterTypeUserID, EventFilterTypeGuildID, EventFilterTypeChannelID,
 		EventFilterTypeMessageID, EventFilterTypeRoleID,
 	},
+	// Bots can't boost, and the roles are the ones left after the booster
+	// role was taken away.
+	"guild_boost_remove": {
+		EventFilterTypeUserID, EventFilterTypeGuildID, EventFilterTypeRoleID,
+	},
 	// The user is whoever did it.
 	"guild_audit_log_entry_create": {
 		EventFilterTypeAuditLogAction, EventFilterTypeUserID, EventFilterTypeGuildID,
 		EventFilterTypeChannelID,
+	},
+	"voice_state_update": {
+		EventFilterTypeVoiceStateAction, EventFilterTypeUserID, EventFilterTypeGuildID,
+		EventFilterTypeChannelID, EventFilterTypeRoleID, EventFilterTypeUserIsBot,
 	},
 }
 
@@ -95,10 +104,23 @@ func eventFilterModes(target EventFilterTarget) []ComparsionMode {
 	switch {
 	case isBooleanEventFilterTarget(target), target == EventFilterTypeRoleID, target == EventFilterTypeEmoji:
 		return []ComparsionMode{ComparsionModeEqual, ComparsionModeNotEqual}
-	case target == EventFilterTypeAuditLogAction:
+	case target == EventFilterTypeAuditLogAction, target == EventFilterTypeVoiceStateAction:
 		return []ComparsionMode{ComparsionModeOneOf, ComparsionModeNotOneOf}
 	}
 	return nil
+}
+
+// MaxEventFilterValues is how many values one event filter can compare with.
+const MaxEventFilterValues = 25
+
+// isPickedEventFilterTarget reports whether a filter has no value typed in.
+// Yes or no filters have none, and emojis and actions are picked from a list,
+// so they can't have more values either.
+func isPickedEventFilterTarget(target EventFilterTarget) bool {
+	return isBooleanEventFilterTarget(target) ||
+		target == EventFilterTypeEmoji ||
+		target == EventFilterTypeAuditLogAction ||
+		target == EventFilterTypeVoiceStateAction
 }
 
 // ValidateEventFilters checks that the event filters of an event listener fit
@@ -122,6 +144,13 @@ func ValidateEventFilters(entry *CompiledFlowNode) error {
 		if modes := eventFilterModes(target); modes != nil && !slices.Contains(modes, node.Data.EventFilterMode) {
 			return fmt.Errorf("event filter %s can only use the modes %v", target, modes)
 		}
+
+		if len(node.Data.EventFilterValues) > 0 && isPickedEventFilterTarget(target) {
+			return fmt.Errorf("event filter %s can't have more than one value", target)
+		}
+		if len(node.Data.EventFilterValues)+1 > MaxEventFilterValues {
+			return fmt.Errorf("an event filter can have at most %d values", MaxEventFilterValues)
+		}
 	}
 
 	return nil
@@ -144,16 +173,24 @@ func (n *CompiledFlowNode) FilterEvent(data FlowContextData, botID discord.UserI
 // of an emoji filter is a unicode emoji, or the ID, name or mention of a
 // custom emoji. Yes or no filters, like user_is_bot, have no value, equal means
 // yes and not equal no. EventFilterIgnoreCase only applies to message content.
+//
+// A filter can have several values. It passes if the event matches any of
+// them, and with not equal, not one of or doesn't have role, if it matches
+// none of them.
 func eventFilterMatches(filter *FlowNodeData, data FlowContextData, botID discord.UserID) bool {
 	event := data.Event()
-	value := filter.EventFilterValue
+	values := eventFilterValues(filter)
 	notEqual := filter.EventFilterMode == ComparsionModeNotEqual
 
 	switch target := filter.EventFilterTarget; {
 	case target == EventFilterTypeRoleID:
-		return eventMemberHasRole(event, value) != notEqual
+		return slices.ContainsFunc(values, func(v string) bool {
+			return eventMemberHasRole(event, v)
+		}) != notEqual
 	case target == EventFilterTypeEmoji:
-		return eventEmojiMatches(event, value) != notEqual
+		return slices.ContainsFunc(values, func(v string) bool {
+			return eventEmojiMatches(event, v)
+		}) != notEqual
 	case isBooleanEventFilterTarget(target):
 		return eventFilterBool(target, event, botID) != notEqual
 	}
@@ -176,31 +213,67 @@ func eventFilterMatches(filter *FlowNodeData, data FlowContextData, botID discor
 		if e, ok := event.(*gateway.GuildAuditLogEntryCreateEvent); ok {
 			subject = auditlog.Action(e.AuditLogEntry)
 		}
+	case EventFilterTypeVoiceStateAction:
+		subject = voiceStateAction(event)
 	}
 
 	if filter.EventFilterIgnoreCase && filter.EventFilterTarget == EventFilterTypeMessageContent {
 		subject = strings.ToLower(subject)
-		value = strings.ToLower(value)
+		for i, v := range values {
+			values[i] = strings.ToLower(v)
+		}
+	}
+
+	var compare func(value string) bool
+	negate := false
+
+	// An empty value only matches an empty subject, so a value left empty or
+	// a parameter without a value doesn't let every event through.
+	nonEmpty := func(match func(subject, value string) bool) func(string) bool {
+		return func(v string) bool { return v == subject || (v != "" && match(subject, v)) }
 	}
 
 	switch filter.EventFilterMode {
 	case ComparsionModeEqual:
-		return subject == value
+		compare = func(v string) bool { return subject == v }
 	case ComparsionModeNotEqual:
-		return subject != value
+		compare = func(v string) bool { return subject == v }
+		negate = true
 	case ComparsionModeContains:
-		return strings.Contains(subject, value)
+		compare = nonEmpty(strings.Contains)
 	case ComparsionModeStartsWith:
-		return strings.HasPrefix(subject, value)
+		compare = nonEmpty(strings.HasPrefix)
 	case ComparsionModeEndsWith:
-		return strings.HasSuffix(subject, value)
+		compare = nonEmpty(strings.HasSuffix)
 	case ComparsionModeOneOf:
-		return isOneOf(subject, value)
+		compare = func(v string) bool { return isOneOf(subject, v) }
 	case ComparsionModeNotOneOf:
-		return !isOneOf(subject, value)
+		compare = func(v string) bool { return isOneOf(subject, v) }
+		negate = true
+	default:
+		return true
 	}
 
-	return true
+	return slices.ContainsFunc(values, compare) != negate
+}
+
+// eventFilterValues returns the values a filter compares with: its value and
+// its more values, leaving out empty ones. A filter without any value compares
+// with an empty value, like before filters could have several values.
+func eventFilterValues(filter *FlowNodeData) []string {
+	values := make([]string, 0, len(filter.EventFilterValues)+1)
+	if filter.EventFilterValue != "" {
+		values = append(values, filter.EventFilterValue)
+	}
+	for _, v := range filter.EventFilterValues {
+		if v != "" {
+			values = append(values, v)
+		}
+	}
+	if len(values) == 0 {
+		return []string{""}
+	}
+	return values
 }
 
 // isOneOf reports whether subject is one of the values separated by commas.
@@ -234,6 +307,10 @@ func eventFilterBool(target EventFilterTarget, event any, botID discord.UserID) 
 			return e.User.Bot
 		case *gateway.MessageReactionAddEvent:
 			return e.Member != nil && e.Member.User.Bot
+		case *gateway.VoiceStateUpdateEvent:
+			return e.Member != nil && e.Member.User.Bot
+		case *guildevent.VoiceStateUpdate:
+			return e.Member != nil && e.Member.User.Bot
 		}
 		return false
 	}
@@ -265,6 +342,12 @@ func eventMemberHasRole(event any, value string) bool {
 		member = e.Member
 	case *gateway.GuildMemberAddEvent:
 		member = &e.Member
+	case *gateway.VoiceStateUpdateEvent:
+		member = e.Member
+	case *guildevent.VoiceStateUpdate:
+		member = e.Member
+	case *guildevent.BoostRemove:
+		member = &discord.Member{RoleIDs: e.RoleIDs}
 	}
 	if member == nil {
 		return false
@@ -301,4 +384,17 @@ func eventEmojiMatches(event any, value string) bool {
 
 	// Some unicode emojis come with or without a variation selector.
 	return strings.ReplaceAll(value, "\uFE0F", "") == strings.ReplaceAll(emoji.Name, "\uFE0F", "")
+}
+
+func voiceStateAction(event any) string {
+	switch e := event.(type) {
+	case *guildevent.VoiceStateUpdate:
+		return e.Action
+	case *gateway.VoiceStateUpdateEvent:
+		if !e.ChannelID.IsValid() {
+			return "leave"
+		}
+		return "join"
+	}
+	return ""
 }

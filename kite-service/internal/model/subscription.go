@@ -25,9 +25,41 @@ type Subscription struct {
 	LemonsqueezyOrderID        null.String
 	LemonsqueezyProductID      null.String
 	LemonsqueezyVariantID      null.String
+	PaddleSubscriptionID       null.String
+	PaddleCustomerID           null.String
+	PaddleProductID            null.String
+	PaddlePriceID              null.String
+	// CreditAddonQuantity is how many units of the credit add-on the
+	// subscription pays for, next to its plan.
+	CreditAddonQuantity int
 }
 
-// The statuses a LemonSqueezy subscription can have.
+// ProviderID is the ID of the subscription at its provider, empty if it isn't
+// from one.
+func (s *Subscription) ProviderID() string {
+	switch s.Source {
+	case SubscriptionSourceLemonSqueezy:
+		return s.LemonsqueezySubscriptionID.String
+	case SubscriptionSourcePaddle:
+		return s.PaddleSubscriptionID.String
+	}
+	return ""
+}
+
+// PriceID is what the subscription pays for at its provider, a Lemon Squeezy
+// variant or a Paddle price.
+func (s *Subscription) PriceID() string {
+	switch s.Source {
+	case SubscriptionSourceLemonSqueezy:
+		return s.LemonsqueezyVariantID.String
+	case SubscriptionSourcePaddle:
+		return s.PaddlePriceID.String
+	}
+	return ""
+}
+
+// The statuses a LemonSqueezy subscription can have. Paddle subscriptions are
+// stored with these too, see billing.SubscriptionFromPaddle.
 const (
 	SubscriptionStatusOnTrial   = "on_trial"
 	SubscriptionStatusActive    = "active"
@@ -50,10 +82,27 @@ func (s *Subscription) IsActive() bool {
 	}
 }
 
+// PaidUntil is the end of the period the subscription has been paid for. That's
+// when it renews, or when it ends if that comes first, like for a cancelled
+// subscription serving out its remaining period. It's unset when neither date
+// is, like for a paused subscription.
+func (s *Subscription) PaidUntil() null.Time {
+	return PaidUntil(s.RenewsAt, s.EndsAt)
+}
+
+// PaidUntil is Subscription.PaidUntil for the dates on their own.
+func PaidUntil(renewsAt null.Time, endsAt null.Time) null.Time {
+	if endsAt.Valid && (!renewsAt.Valid || endsAt.Time.Before(renewsAt.Time)) {
+		return endsAt
+	}
+	return renewsAt
+}
+
 type SubscriptionSource string
 
 const (
 	SubscriptionSourceLemonSqueezy SubscriptionSource = "lemonsqueezy"
+	SubscriptionSourcePaddle       SubscriptionSource = "paddle"
 )
 
 func (s SubscriptionSource) String() string {

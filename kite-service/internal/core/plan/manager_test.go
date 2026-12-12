@@ -1,10 +1,14 @@
 package plan
 
 import (
+	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/config"
 	"github.com/kitecloud/kite/kite-service/internal/model"
+	"github.com/kitecloud/kite/kite-service/internal/store"
 )
 
 func testManager() *PlanManager {
@@ -34,6 +38,17 @@ func TestDefaultFeaturesIsTheFloor(t *testing.T) {
 	}
 	if entitled.UsageCreditsPerMonth != 100000 {
 		t.Errorf("entitled credits = %d, want the pro plan's 100000", entitled.UsageCreditsPerMonth)
+	}
+}
+
+// Extra credits add to the plan's, instead of being merged like a limit,
+// which would keep only the plan's credits.
+func TestFeaturesAddExtraCredits(t *testing.T) {
+	m := testManager()
+
+	got := m.featuresFromEntitlements([]*model.Entitlement{{PlanID: "pro", ExtraCredits: 2000000}})
+	if got.UsageCreditsPerMonth != 2100000 {
+		t.Errorf("credits = %d, want the pro plan's 100000 plus 2000000 extra", got.UsageCreditsPerMonth)
 	}
 }
 
@@ -72,21 +87,21 @@ func TestPlansFromConfigDefaultsMinScheduleInterval(t *testing.T) {
 	}
 }
 
-// Switching to a yearly variant must resolve to the same plan, and the empty
-// yearly ID of a monthly-only plan must not match an empty request.
-func TestPlanByLemonSqueezyVariantID(t *testing.T) {
-	m := &PlanManager{plans: []model.Plan{
-		{ID: "basic", Default: true},
-		{ID: "pro", LemonSqueezyVariantID: "1", LemonSqueezyYearlyVariantID: "2"},
-	}}
+type brokenEntitlementStore struct {
+	store.EntitlementStore
+}
 
-	for variantID, want := range map[string]string{"1": "pro", "2": "pro", "3": "", "": ""} {
-		got := ""
-		if plan := m.PlanByLemonSqueezyVariantID(variantID); plan != nil {
-			got = plan.ID
-		}
-		if got != want {
-			t.Errorf("variant %q resolved to plan %q, want %q", variantID, got, want)
-		}
+func (brokenEntitlementStore) ActiveEntitlements(context.Context, string, time.Time) ([]*model.Entitlement, error) {
+	return nil, errors.New("database unavailable")
+}
+
+// Falling back to the default plan would treat paid apps as free ones, like
+// saving their settings without the premium features they pay for.
+func TestAppFeaturesFailsWhenEntitlementsFail(t *testing.T) {
+	m := testManager()
+	m.entitlementStore = brokenEntitlementStore{}
+
+	if _, err := m.AppFeatures(context.Background(), "app"); err == nil {
+		t.Error("expected an error")
 	}
 }

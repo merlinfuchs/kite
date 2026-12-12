@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { templated } from "../flow/dataSchema";
+import { robloxUserSettings } from "./fields";
 import { BlockDefinition } from "./types";
 
 export const robloxUserGet: BlockDefinition = {
@@ -11,21 +10,7 @@ export const robloxUserGet: BlockDefinition = {
   category: "Roblox",
   requires: ["roblox"],
   credits: 1,
-  fields: [
-    {
-      name: "roblox_user_target",
-      schema: templated(
-        z.string(),
-        "ID or username of the Roblox user, depending on roblox_lookup_mode."
-      ),
-    },
-    {
-      name: "roblox_lookup_mode",
-      schema: z
-        .enum(["id", "username"])
-        .describe("Whether roblox_user_target is an ID or a username."),
-    },
-  ],
+  fields: robloxUserSettings,
   result: { thing: "roblox_user" },
   run: { kind: "custom" },
 };

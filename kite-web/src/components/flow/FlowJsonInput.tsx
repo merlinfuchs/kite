@@ -3,7 +3,8 @@ import { linter, lintGutter } from "@codemirror/lint";
 import { githubDark, githubLight } from "@uiw/codemirror-theme-github";
 import ReactCodeMirror, { ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import { CircleAlertIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
+import { EditOnly, FlowReadOnlyContext } from "@/lib/flow/context";
 import { useHookedTheme } from "@/lib/hooks/theme";
 import JsonEditor from "../common/JsonEditor";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
@@ -23,6 +24,8 @@ export default function FlowJsonInput({
 }) {
   const { theme } = useHookedTheme();
   const ref = useRef<ReactCodeMirrorRef>(null);
+  // Previews can switch to JSON to read it.
+  const readOnly = useContext(FlowReadOnlyContext);
 
   const [mode, setMode] = useState<Mode>("visual");
   const [raw, setRaw] = useState("");
@@ -80,32 +83,35 @@ export default function FlowJsonInput({
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        {mode === "visual" && (
+        {mode === "visual" && !readOnly && (
           <div className="text-muted-foreground text-xs">
             Switch to JSON to insert placeholders.
           </div>
         )}
+        {mode === "json" && (
+          <EditOnly>
+            <FlowPlaceholderExplorer onSelect={insertPlaceholder} />
+          </EditOnly>
+        )}
       </div>
       {mode === "visual" ? (
-        <JsonEditor src={value ?? {}} onChange={onChange} />
+        <JsonEditor src={value ?? {}} onChange={onChange} readOnly={readOnly} />
       ) : (
-        <div className="relative">
-          <ReactCodeMirror
-            ref={ref}
-            className="rounded overflow-hidden"
-            maxHeight="400px"
-            value={raw}
-            basicSetup={{
-              lineNumbers: false,
-              foldGutter: false,
-              indentOnInput: true,
-            }}
-            extensions={[lintGutter(), json(), linter(jsonParseLinter())]}
-            theme={theme === "light" ? githubLight : githubDark}
-            onChange={update}
-          />
-          <FlowPlaceholderExplorer onSelect={insertPlaceholder} />
-        </div>
+        <ReactCodeMirror
+          ref={ref}
+          className="rounded overflow-hidden"
+          maxHeight="400px"
+          value={raw}
+          basicSetup={{
+            lineNumbers: false,
+            foldGutter: false,
+            indentOnInput: true,
+          }}
+          extensions={[lintGutter(), json(), linter(jsonParseLinter())]}
+          theme={theme === "light" ? githubLight : githubDark}
+          onChange={update}
+          readOnly={readOnly}
+        />
       )}
       {invalid && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">

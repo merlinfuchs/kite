@@ -193,8 +193,8 @@ type fakeFeatures struct {
 	minIntervalSeconds int
 }
 
-func (f fakeFeatures) AppFeatures(ctx context.Context, appID string) model.Features {
-	return model.Features{MinScheduleIntervalSeconds: f.minIntervalSeconds}
+func (f fakeFeatures) AppFeatures(ctx context.Context, appID string) (model.Features, error) {
+	return model.Features{MinScheduleIntervalSeconds: f.minIntervalSeconds}, nil
 }
 
 func (f fakeFeatures) AppFeaturesForApps(ctx context.Context, appIDs []string) (map[string]model.Features, error) {
@@ -241,6 +241,7 @@ func newTestScheduler(e *Engine, sessions SessionProvider) *scheduler {
 func newScheduleTestEngine(listeners *fakeScheduleListenerStore, logs *fakeLogStore) *Engine {
 	return NewEngine(Env{
 		Config:              EngineConfig{ClusterCount: 1},
+		AppStore:            &fakeSharedAppStore{},
 		EventListenerStore:  listeners,
 		LogStore:            logs,
 		UsageStore:          &fakeUsageStore{},

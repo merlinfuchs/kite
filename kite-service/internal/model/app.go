@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/diamondburned/arikawa/v3/gateway"
 	"github.com/diamondburned/arikawa/v3/utils/ws"
 	"gopkg.in/guregu/null.v4"
 )
@@ -16,11 +17,17 @@ type App struct {
 	DisabledReason null.String
 	OwnerUserID    string
 	CreatorUserID  string
-	DiscordToken   string
-	DiscordID      string
-	DiscordStatus  *AppDiscordStatus
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// DiscordToken and DiscordID are the app's own bot, empty for shared apps.
+	DiscordToken  string
+	DiscordID     string
+	DiscordStatus *AppDiscordStatus
+	BotType       AppBotType
+	// DiscordGuildID is the server a shared app runs in, null for own apps.
+	DiscordGuildID null.String
+	// Ref is where the app came from, like "xenon" for links from Xenon.
+	Ref       null.String
+	CreatedAt time.Time
+	UpdatedAt time.Time
 
 	// CommandsDeployAt is when the commands are deployed to Discord next, or
 	// null if Discord is up to date.
@@ -38,6 +45,55 @@ type App struct {
 	// interactions and webhook events with. It's stored when the app is
 	// created, or for older apps the first time a flow needs it.
 	DiscordVerifyKey null.String
+	// DiscordAvatar is the avatar hash of the app's bot, null when it has
+	// none. It's stored when the token is set, the avatar is changed in Kite
+	// and the bot connects, so it's known while the bot isn't running. Shared
+	// apps never have one.
+	DiscordAvatar null.String
+
+	// CreditsPausedAt is when the app was paused for using all of its credits
+	// for the month. Paused apps stay enabled and connected, so their bot can
+	// tell users why it doesn't respond, but run no flows.
+	CreditsPausedAt null.Time
+	// CreditNoticesEnabled is whether the owner gets a DM from the bot when
+	// the app used 80% or all of its credits for the month.
+	CreditNoticesEnabled bool
+}
+
+// AppBotType is whose bot an app runs on.
+type AppBotType string
+
+const (
+	// AppBotTypeOwn apps run on a bot of their own, with its token.
+	AppBotTypeOwn AppBotType = "own"
+	// AppBotTypeShared apps run on the Kite bot in one server, see
+	// design/kite-lite.md. The shared process runs them, the clusters don't.
+	AppBotTypeShared AppBotType = "shared"
+)
+
+// IsShared is whether the app runs on the Kite bot instead of its own bot.
+func (a *App) IsShared() bool {
+	return a.BotType == AppBotTypeShared
+}
+
+// SharedAppMember is a user in the server of an app on the Kite bot, as
+// Discord says right now. Who can change the app follows Manage Server, not
+// its owner and collaborators, which only list it in their apps.
+type SharedAppMember struct {
+	// BotInServer is false when the Kite bot isn't in the server, so the
+	// user's permissions there aren't known.
+	BotInServer   bool
+	ManagesServer bool
+	// ServerOwner can give every role, others only the roles below their
+	// HighestRole, by its position.
+	ServerOwner bool
+	HighestRole int
+}
+
+// CanGiveRole is whether the member could give the role at the position
+// themselves, which Discord only allows below their highest role.
+func (m SharedAppMember) CanGiveRole(position int) bool {
+	return m.ServerOwner || position < m.HighestRole
 }
 
 // CommandsDeployError is why the commands couldn't be deployed to Discord.
@@ -45,6 +101,9 @@ type CommandsDeployError struct {
 	Message string `json:"message"`
 	// Command is the name of the root command it's about, if known.
 	Command string `json:"command,omitempty"`
+	// CommandType is "user" or "message" for context menu commands, empty for
+	// slash commands.
+	CommandType string `json:"command_type,omitempty"`
 }
 
 func (e *CommandsDeployError) Error() string {
@@ -59,15 +118,14 @@ const AppDisabledReasonInvalidToken = "Discord bot token is invalid, please upda
 // needs privileged intents that are turned off in the Developer Portal.
 const AppDisabledReasonDisallowedIntents = "Your bot needs privileged intents that are turned off. Turn them on under Bot in the Discord Developer Portal, then start the app again."
 
-// AppDisabledReasonNoCredits is the reason an app is disabled when it used all
-// of its credits for the month. Kite starts it again once it has credits. The
-// credit sweep finds these apps by this text, so changing it needs a migration
-// of the stopped apps.
-const AppDisabledReasonNoCredits = "No credits remaining"
+// AppDisabledReasonSharedBotRemoved is the reason an app on the Kite bot is
+// disabled when the bot was removed from its server. Adding the bot again
+// starts it.
+const AppDisabledReasonSharedBotRemoved = "The Kite bot was removed from this server. Add it again to start the app."
 
-// AppNoCreditsRestartNote tells the user when an app that ran out of credits
-// starts again.
-const AppNoCreditsRestartNote = "It starts again by itself when the next month begins, or a few minutes after you upgrade your plan."
+// AppDisabledReasonOwnerBanned is the reason the apps of a user Kite banned
+// are stopped. Unbanning them starts the apps stopped for this reason again.
+const AppDisabledReasonOwnerBanned = "Kite banned the owner of this app"
 
 // HasInvalidToken reports whether the app was disabled because Discord doesn't
 // accept its token.
@@ -75,10 +133,10 @@ func HasInvalidToken(app *App) bool {
 	return !app.Enabled && app.DisabledReason.String == AppDisabledReasonInvalidToken
 }
 
-// HasNoCredits reports whether the app was disabled because it used all of its
-// credits.
+// HasNoCredits reports whether the app is paused because it used all of its
+// credits. Only the credit sweep pauses and unpauses apps.
 func HasNoCredits(app *App) bool {
-	return !app.Enabled && app.DisabledReason.String == AppDisabledReasonNoCredits
+	return app.CreditsPausedAt.Valid
 }
 
 type AppCredentials struct {
@@ -104,11 +162,53 @@ type AppGatewayRequirements struct {
 	// longer relies on gateway events, it can be dropped and these apps will
 	// stop receiving message traffic they otherwise have no use for.
 	HasMessageInstances bool
+	// UsesVoice reports whether the app has flows that play audio. Joining a
+	// voice channel for that needs the bot's own voice state updates.
+	UsesVoice bool
+	// WaitsForMessages and WaitsForReactions report whether the app has flows
+	// that wait for a message or reaction. A wait in a channel is in a DM when
+	// the flow runs in one, so these need the DM intents.
+	WaitsForMessages  bool
+	WaitsForReactions bool
+	// WaitsInChannelsForMessages and WaitsInChannelsForReactions report whether
+	// any of those wait in a channel, which needs the server intents. Waits in
+	// the user's DMs don't.
+	WaitsInChannelsForMessages  bool
+	WaitsInChannelsForReactions bool
+}
+
+// Intents are the intents the app needs for what it consumes. Message Content
+// isn't among them, as event listeners can't tell whether flows read the
+// text. Bots of their own get it with guild messages when it's permitted.
+func (r AppGatewayRequirements) Intents() Intents {
+	var res Intents
+	if r.NeedsGuildMessages() {
+		res |= Intents(gateway.IntentGuildMessages)
+	}
+	if r.NeedsDirectMessages() {
+		res |= Intents(gateway.IntentDirectMessages)
+	}
+	if r.NeedsGuildMembers() {
+		res |= Intents(gateway.IntentGuildMembers)
+	}
+	if r.NeedsGuildMessageReactions() {
+		res |= Intents(gateway.IntentGuildMessageReactions)
+	}
+	if r.NeedsGuildModeration() {
+		res |= Intents(gateway.IntentGuildModeration)
+	}
+	if r.NeedsGuildVoiceStates() {
+		res |= Intents(gateway.IntentGuildVoiceStates)
+	}
+	if r.NeedsDirectMessageReactions() {
+		res |= Intents(gateway.IntentDirectMessageReactions)
+	}
+	return res
 }
 
 // NeedsGuildMessages reports whether the app consumes guild message events.
 func (r AppGatewayRequirements) NeedsGuildMessages() bool {
-	if r.HasMessageInstances {
+	if r.HasMessageInstances || r.WaitsInChannelsForMessages {
 		return true
 	}
 
@@ -136,6 +236,10 @@ func (r AppGatewayRequirements) NeedsGuildMessages() bool {
 // NeedsDirectMessages reports whether the app consumes messages sent to the
 // bot in DMs.
 func (r AppGatewayRequirements) NeedsDirectMessages() bool {
+	if r.WaitsForMessages {
+		return true
+	}
+
 	for _, t := range r.EventListenerTypes {
 		if t == EventListenerTypeDiscordDirectMessageCreate {
 			return true
@@ -150,7 +254,9 @@ func (r AppGatewayRequirements) NeedsGuildMembers() bool {
 	for _, t := range r.EventListenerTypes {
 		switch t {
 		case EventListenerTypeDiscordGuildMemberAdd,
-			EventListenerTypeDiscordGuildMemberRemove:
+			EventListenerTypeDiscordGuildMemberRemove,
+			// Boost removals are detected from GUILD_MEMBER_UPDATE.
+			EventListenerTypeDiscordGuildBoostRemove:
 			return true
 		}
 	}
@@ -167,6 +273,10 @@ func (r AppGatewayRequirements) NeedsGuildMembers() bool {
 
 // NeedsGuildMessageReactions reports whether the app consumes reaction events.
 func (r AppGatewayRequirements) NeedsGuildMessageReactions() bool {
+	if r.WaitsInChannelsForReactions {
+		return true
+	}
+
 	for _, t := range r.EventListenerTypes {
 		switch t {
 		case EventListenerTypeDiscordMessageReactionAdd,
@@ -185,9 +295,22 @@ func (r AppGatewayRequirements) NeedsGuildMessageReactions() bool {
 	return false
 }
 
+// NeedsDirectMessageReactions reports whether the app consumes reactions in
+// DMs, which only flows that wait for a reaction do.
+func (r AppGatewayRequirements) NeedsDirectMessageReactions() bool {
+	return r.WaitsForReactions
+}
+
 // NeedsGuildModeration reports whether the app consumes audit log events.
 func (r AppGatewayRequirements) NeedsGuildModeration() bool {
 	return slices.Contains(r.EventListenerTypes, EventListenerTypeDiscordGuildAuditLogEntryCreate)
+}
+
+// NeedsGuildVoiceStates reports whether the app consumes voice state events.
+func (r AppGatewayRequirements) NeedsGuildVoiceStates() bool {
+	return r.UsesVoice ||
+		slices.Contains(r.EventListenerTypes, EventListenerTypeDiscordVoiceStateUpdate) ||
+		slices.Contains(r.PluginEventTypes, "VOICE_STATE_UPDATE")
 }
 
 // AppDiscordStatus holds the statuses an app can show. ActiveID picks the one
@@ -287,6 +410,8 @@ type AppEntity struct {
 	ID   string
 	Type AppEntityType
 	Name string
+	// Enabled is always true for messages and variables.
+	Enabled bool
 }
 
 type AppEntityType string

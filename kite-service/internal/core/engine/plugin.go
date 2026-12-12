@@ -89,7 +89,9 @@ func (p *pluginInstance) Events() []plugin.Event {
 func (p *pluginInstance) WantsEvent(event gateway.Event) bool {
 	if e, ok := event.(*gateway.InteractionCreateEvent); ok {
 		if d, ok := e.Data.(*discord.CommandInteraction); ok {
-			return p.commandNames[d.Name]
+			// Plugin commands are slash commands. A User or Message command
+			// of the app can have the same name.
+			return p.commandNames[d.Name] && interactionCommandKey(d).Type == discord.ChatInputCommand
 		}
 
 		return true
@@ -139,11 +141,13 @@ func (p *pluginInstance) HandleEvent(ctx context.Context, session *state.State, 
 }
 
 func (p *pluginInstance) pluginContext(ctx context.Context, session *state.State) *pluginContext {
+	discord := p.env.discordProvider(p.model.AppID, session)
+
 	return &pluginContext{
 		Context:       ctx,
 		ValueProvider: NewValueProvider(p.model.ID, p.env.PluginValueStore),
 		appID:         p.model.AppID,
-		discord:       NewDiscordProvider(p.model.AppID, p.env.AppStore, p.env.FeatureProvider, p.env.BlockRateLimiter, session),
+		discord:       discord,
 	}
 }
 

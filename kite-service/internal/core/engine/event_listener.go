@@ -66,6 +66,14 @@ func NewEventListener(
 	return res, nil
 }
 
+// entityLinks attributes runs of the listener to it, and to its source.
+func (l *EventListener) entityLinks() entityLinks {
+	return entityLinks{
+		EventListenerID: null.NewString(l.listener.ID, true),
+		EventSource:     l.listener.Source,
+	}
+}
+
 func (l *EventListener) HandleScheduledRun(session *state.State, occurrence time.Time) {
 	l.env.executeFlowEvent(
 		context.Background(),
@@ -73,45 +81,48 @@ func (l *EventListener) HandleScheduledRun(session *state.State, occurrence time
 		l.flow,
 		session,
 		&schedule.Event{Time: occurrence},
-		entityLinks{
-			EventListenerID: null.NewString(l.listener.ID, true),
-		},
+		l.entityLinks(),
 		nil,
 	)
 }
 
-func (l *EventListener) HandleEvent(appID string, session *state.State, event gateway.Event) {
-	links := entityLinks{
-		EventListenerID: null.NewString(l.listener.ID, true),
+// eventTypes is the type of a Discord listener. Scheduled and webhook
+// listeners get no Discord events.
+func (l *EventListener) eventTypes() []model.EventListenerType {
+	if l.listener.Source != model.EventSourceDiscord {
+		return nil
 	}
+	return []model.EventListenerType{l.listener.Type}
+}
 
-	var botID discord.UserID
-	if session != nil {
-		botID = session.Ready().User.ID
-	}
-
+func (l *EventListener) handleEvent(_ model.EventListenerType, session *state.State, event gateway.Event) {
 	// TODO: check listener specific filters as well
-	if !l.shouldHandleEvent(event, botID) {
-		return
-	}
-
 	l.env.executeFlowEvent(
 		context.Background(),
 		l.listener.AppID,
 		l.flow,
 		session,
 		event,
-		links,
+		l.entityLinks(),
 		nil,
 	)
 }
 
-// shouldHandleEvent reports whether the listener runs for an event. botID is
-// the app's own user, zero if unknown.
-func (l *EventListener) shouldHandleEvent(e ws.Event, botID discord.UserID) bool {
+// ShouldHandleEvent reports whether an event listener runs for an event, for
+// test runs. botID is the app's own user.
+func ShouldHandleEvent(listener *model.EventListener, e ws.Event, botID discord.UserID) bool {
+	if listener.Source != model.EventSourceDiscord {
+		return true
+	}
+	return shouldHandleEvent(listener.Type, e, botID)
+}
+
+// shouldHandleEvent reports whether handlers of eventType run for an event.
+// botID is the app's own user, zero if unknown.
+func shouldHandleEvent(eventType model.EventListenerType, e ws.Event, botID discord.UserID) bool {
 	switch d := e.(type) {
 	case *gateway.MessageCreateEvent:
-		if l.listener != nil && l.listener.Type == model.EventListenerTypeDiscordGuildBoost {
+		if eventType == model.EventListenerTypeDiscordGuildBoost {
 			return isBoostMessage(d.Message)
 		}
 		// TODO?: It would be better if we check if the author is specifically the current app
@@ -139,6 +150,10 @@ func (l *EventListener) shouldHandleEvent(e ws.Event, botID discord.UserID) bool
 	case *gateway.GuildAuditLogEntryCreateEvent:
 		// Ignore the app's own actions, or a flow that logs channel updates
 		// by editing a channel would trigger itself.
+		return d.UserID != botID
+	case *gateway.VoiceStateUpdateEvent:
+		return d.UserID != botID
+	case *guildevent.VoiceStateUpdate:
 		return d.UserID != botID
 	// Kite's own events derived from Discord's. Discord's MESSAGE_DELETE
 	// never gets here, see listenersForEvent.

@@ -20,6 +20,31 @@ export const FlowParameterTypeTextarea: FlowParameterType = "textarea";
 export const FlowParameterTypeChannel: FlowParameterType = "channel";
 export const FlowParameterTypeRole: FlowParameterType = "role";
 /**
+ * A channel category, like the one tickets are created in.
+ */
+export const FlowParameterTypeCategory: FlowParameterType = "category";
+/**
+ * A forum or media channel, like the one Create forum post posts in.
+ */
+export const FlowParameterTypeForum: FlowParameterType = "forum";
+/**
+ * Yes or no, picked from a menu. The value is true or false.
+ */
+export const FlowParameterTypeBoolean: FlowParameterType = "boolean";
+/**
+ * A value picked from a list of options.
+ */
+export const FlowParameterTypeDropdown: FlowParameterType = "dropdown";
+/**
+ * MaxParameterOptions is how many options a dropdown parameter can have, as
+ * many as a Discord select menu.
+ */
+export const MaxParameterOptions = 25;
+export interface FlowParameterOption {
+  label: string;
+  value: string;
+}
+/**
  * FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
  */
 export interface FlowParameter {
@@ -28,8 +53,10 @@ export interface FlowParameter {
   description?: string;
   type: FlowParameterType;
   required?: boolean;
+  options?: FlowParameterOption[];
   /**
-   * Value is the ID of the channel or role for those types.
+   * Value is the selected option, boolean, or channel/category/role ID,
+   * depending on the type.
    */
   value: string;
 }
@@ -37,6 +64,11 @@ export type FlowNodeType = string;
 export const FlowNodeTypeEntryCommand: FlowNodeType = "entry_command";
 export const FlowNodeTypeEntryEvent: FlowNodeType = "entry_event";
 export const FlowNodeTypeEntryComponentButton: FlowNodeType = "entry_component_button";
+/**
+ * Notes are text the editor puts on the canvas. They aren't blocks:
+ * nothing connects to them, so they never run.
+ */
+export const FlowNodeTypeNote: FlowNodeType = "note";
 export const FlowNodeTypeOptionCommandArgument: FlowNodeType = "option_command_argument";
 export const FlowNodeTypeOptionCommandPermissions: FlowNodeType = "option_command_permissions";
 export const FlowNodeTypeOptionCommandContexts: FlowNodeType = "option_command_contexts";
@@ -79,22 +111,32 @@ export const FlowNodeTypeActionRoleGet: FlowNodeType = "action_role_get";
 export const FlowNodeTypeActionGuildGet: FlowNodeType = "action_guild_get";
 export const FlowNodeTypeActionMessageGet: FlowNodeType = "action_message_get";
 export const FlowNodeTypeActionRobloxUserGet: FlowNodeType = "action_roblox_user_get";
+export const FlowNodeTypeActionBloxlinkUserGet: FlowNodeType = "action_bloxlink_user_get";
+export const FlowNodeTypeActionBloxlinkMemberList: FlowNodeType = "action_bloxlink_member_list";
+export const FlowNodeTypeActionBloxlinkUserUpdate: FlowNodeType = "action_bloxlink_user_update";
 export const FlowNodeTypeActionHTTPRequest: FlowNodeType = "action_http_request";
 export const FlowNodeTypeActionDiscordAPIRequest: FlowNodeType = "action_discord_api_request";
 export const FlowNodeTypeActionAIChatCompletion: FlowNodeType = "action_ai_chat_completion";
 export const FlowNodeTypeActionAISearchWeb: FlowNodeType = "action_ai_web_search";
 export const FlowNodeTypeActionAIScore: FlowNodeType = "action_ai_score";
+export const FlowNodeTypeActionAITranslate: FlowNodeType = "action_ai_translate";
 export const FlowNodeTypeActionExpressionEvaluate: FlowNodeType = "action_expression_evaluate";
+export const FlowNodeTypeActionJavaScriptRun: FlowNodeType = "action_javascript_run";
 export const FlowNodeTypeActionRandomGenerate: FlowNodeType = "action_random_generate";
 export const FlowNodeTypeActionValueLookup: FlowNodeType = "action_value_lookup";
 export const FlowNodeTypeActionLog: FlowNodeType = "action_log";
 export const FlowNodeTypeActionVariableSet: FlowNodeType = "action_variable_set";
 export const FlowNodeTypeActionVariableDelete: FlowNodeType = "action_variable_delete";
 export const FlowNodeTypeActionVariableGet: FlowNodeType = "action_variable_get";
+export const FlowNodeTypeActionVariableList: FlowNodeType = "action_variable_list";
 export const FlowNodeTypeActionVoiceChannelJoin: FlowNodeType = "action_voice_channel_join";
 export const FlowNodeTypeActionVoiceChannelLeave: FlowNodeType = "action_voice_channel_leave";
+export const FlowNodeTypeActionVoiceAudioPlay: FlowNodeType = "action_voice_audio_play";
+export const FlowNodeTypeActionVoiceAudioStop: FlowNodeType = "action_voice_audio_stop";
 export const FlowNodeTypeActionStatusSet: FlowNodeType = "action_status_set";
 export const FlowNodeTypeActionServerLeave: FlowNodeType = "action_server_leave";
+export const FlowNodeTypeActionServerProfileEdit: FlowNodeType = "action_server_profile_edit";
+export const FlowNodeTypeActionPersonaMessageCreate: FlowNodeType = "action_persona_message_create";
 export const FlowNodeTypeControlConditionCompare: FlowNodeType = "control_condition_compare";
 export const FlowNodeTypeControlConditionItemCompare: FlowNodeType = "control_condition_item_compare";
 export const FlowNodeTypeControlConditionUser: FlowNodeType = "control_condition_user";
@@ -104,6 +146,7 @@ export const FlowNodeTypeControlConditionItemChannel: FlowNodeType = "control_co
 export const FlowNodeTypeControlConditionRole: FlowNodeType = "control_condition_role";
 export const FlowNodeTypeControlConditionItemRole: FlowNodeType = "control_condition_item_role";
 export const FlowNodeTypeControlConditionItemElse: FlowNodeType = "control_condition_item_else";
+export const FlowNodeTypeControlIf: FlowNodeType = "control_if";
 export const FlowNodeTypeControlErrorHandler: FlowNodeType = "control_error_handler";
 export const FlowNodeTypeControlLoop: FlowNodeType = "control_loop";
 export const FlowNodeTypeControlLoopEach: FlowNodeType = "control_loop_each";
@@ -116,6 +159,14 @@ export const FlowNodeTypeControlConditionAIChoice: FlowNodeType = "control_condi
 export const FlowNodeTypeControlConditionItemAIChoice: FlowNodeType = "control_condition_item_ai_choice";
 export const FlowNodeTypeControlAICheck: FlowNodeType = "control_ai_check";
 export const FlowNodeTypeSuspendResponseModal: FlowNodeType = "suspend_response_modal";
+export const FlowNodeTypeSuspendWaitMessage: FlowNodeType = "suspend_wait_message";
+export const FlowNodeTypeSuspendWaitReaction: FlowNodeType = "suspend_wait_reaction";
+/**
+ * Roblox group blocks
+ */
+export const FlowNodeTypeActionRobloxGroupMemberGet: FlowNodeType = "action_roblox_group_member_get";
+export const FlowNodeTypeActionRobloxGroupMemberRoleEdit: FlowNodeType = "action_roblox_group_member_role_edit";
+export const FlowNodeTypeActionRobloxGroupJoinRequestRespond: FlowNodeType = "action_roblox_group_join_request_respond";
 /**
  * EventTypeScheduleCron is the event type of listeners that run on a cron
  * schedule instead of reacting to Discord events.
@@ -131,6 +182,11 @@ export interface FlowNode {
   type?: FlowNodeType;
   data: FlowNodeData & StringIndexable;
   position: FlowNodePosition;
+  /**
+   * Only notes have a size, other nodes are as large as their content.
+   */
+  width?: number /* float64 */;
+  height?: number /* float64 */;
 }
 export interface FlowNodeData {
   /**
@@ -147,6 +203,7 @@ export interface FlowNodeData {
   /**
    * Command Entry
    */
+  command_type?: CommandType;
   command_argument_order?: string[];
   /**
    * Command Argument
@@ -188,6 +245,11 @@ export interface FlowNodeData {
   message_template_id?: string;
   message_ephemeral?: boolean;
   /**
+   * Persona Message Create
+   */
+  persona_name?: string;
+  persona_avatar_url?: string;
+  /**
    * Message Reaction Create, Delete
    */
   emoji_data?: EmojiData;
@@ -221,19 +283,35 @@ export interface FlowNodeData {
   voice_self_mute?: boolean;
   voice_self_deaf?: boolean;
   /**
+   * Voice Audio Play
+   */
+  audio_asset_id?: string;
+  audio_leave_after?: boolean;
+  /**
    * Status Set
    */
   status_data?: StatusData;
+  /**
+   * Server Profile Edit
+   */
+  server_profile_data?: ServerProfileData;
   /**
    * Role Create, Edit, Delete, Get
    */
   role_target?: string;
   role_data?: RoleData;
   /**
-   * Roblox User Get
+   * Roblox User Get, and the user of the Roblox group blocks
    */
   roblox_user_target?: string;
   roblox_lookup_mode?: RobloxLookupType;
+  /**
+   * Roblox Group Member Get, Role Edit, Join Request Respond
+   */
+  roblox_group_id?: string;
+  roblox_group_role?: string;
+  roblox_group_role_mode?: RobloxGroupRoleMode;
+  roblox_join_request_action?: RobloxJoinRequestAction;
   /**
    * Variable Set, Delete
    */
@@ -241,6 +319,13 @@ export interface FlowNodeData {
   variable_scope?: string;
   variable_value?: string;
   variable_operation?: any /* provider.VariableOperation */;
+  /**
+   * Variable List
+   */
+  variable_sort?: any /* provider.VariableListSort */;
+  variable_scope_prefix?: string;
+  variable_limit?: string;
+  variable_skip?: string;
   /**
    * HTTP Request
    */
@@ -278,15 +363,23 @@ export interface FlowNodeData {
   ai_choice_name?: string;
   ai_choice_description?: string;
   /**
+   * AI Translate
+   */
+  ai_translate_data?: AITranslateData;
+  /**
    * Random Generate
    */
   random_mode?: RandomMode;
   random_min?: string;
   random_max?: string;
   /**
-   * Items of the item mode, one per line, or a list placeholder.
+   * Items of the item and items modes, one per line, or a list placeholder.
    */
   random_items?: string;
+  /**
+   * How many different items the items mode picks.
+   */
+  random_count?: string;
   /**
    * Event Entry
    */
@@ -298,6 +391,11 @@ export interface FlowNodeData {
   event_filter_target?: EventFilterTarget;
   event_filter_mode?: ComparsionMode;
   event_filter_value?: string;
+  /**
+   * More values to compare against. The event passes if it matches any of
+   * the values, or with not equal if it matches none of them.
+   */
+  event_filter_values?: string[];
   event_filter_ignore_case?: boolean;
   /**
    * Log
@@ -308,6 +406,10 @@ export interface FlowNodeData {
    * Expression Evaluate
    */
   expression?: string;
+  /**
+   * Run JavaScript
+   */
+  javascript_data?: JavaScriptData;
   /**
    * Value Lookup
    */
@@ -332,6 +434,12 @@ export interface FlowNodeData {
    * Sleep
    */
   sleep_duration_seconds?: string;
+  /**
+   * Wait for message, Wait for reaction
+   */
+  wait_from?: WaitFrom;
+  wait_location?: WaitLocation;
+  wait_timeout_seconds?: string;
 }
 export type CooldownScope = string;
 export const CooldownScopeUser: CooldownScope = "user";
@@ -375,9 +483,39 @@ export type CommandContextType = string;
 export const CommandContextTypeGuild: CommandContextType = "guild";
 export const CommandContextTypeBotDM: CommandContextType = "bot_dm";
 export const CommandContextTypePrivateChannel: CommandContextType = "private_channel";
+export type CommandType = string;
+export const CommandTypeChatInput: CommandType = "chat_input";
+export const CommandTypeUser: CommandType = "user";
+export const CommandTypeMessage: CommandType = "message";
 export type CommandDisabledIntegrationType = string;
 export const CommandDisabledIntegrationTypeGuildInstall: CommandDisabledIntegrationType = "guild_install";
 export const CommandDisabledIntegrationTypeUserInstall: CommandDisabledIntegrationType = "user_install";
+/**
+ * WaitFrom is whose message or reaction a wait block waits for.
+ */
+export type WaitFrom = string;
+/**
+ * WaitFromUser waits for the user in user_target, or the user the flow
+ * runs for. It's the default.
+ */
+export const WaitFromUser: WaitFrom = "user";
+/**
+ * WaitFromAnyone waits for anyone but bots.
+ */
+export const WaitFromAnyone: WaitFrom = "anyone";
+/**
+ * WaitLocation is where a wait block waits.
+ */
+export type WaitLocation = string;
+/**
+ * WaitLocationChannel waits in channel_target, or the channel the flow
+ * runs in. It's the default.
+ */
+export const WaitLocationChannel: WaitLocation = "channel";
+/**
+ * WaitLocationDM waits in the DMs of the user with the bot.
+ */
+export const WaitLocationDM: WaitLocation = "dm";
 export type EventFilterTarget = string;
 export const EventFilterTypeMessageContent: EventFilterTarget = "message_content";
 export const EventFilterTypeUserID: EventFilterTarget = "user_id";
@@ -393,6 +531,7 @@ export const EventFilterTypeUserIsBot: EventFilterTarget = "user_is_bot";
  * The action of an audit log entry, see auditlog.Action.
  */
 export const EventFilterTypeAuditLogAction: EventFilterTarget = "audit_log_action";
+export const EventFilterTypeVoiceStateAction: EventFilterTarget = "voice_state_action";
 export type RandomMode = string;
 /**
  * Empty is the number mode too, as blocks from before the item mode have
@@ -400,9 +539,23 @@ export type RandomMode = string;
  */
 export const RandomModeNumber: RandomMode = "number";
 export const RandomModeItem: RandomMode = "item";
+/**
+ * Several different items, see randomItems.
+ */
+export const RandomModeItems: RandomMode = "items";
 export type RobloxLookupType = string;
 export const RobloxLookupTypeID: RobloxLookupType = "id";
 export const RobloxLookupTypeName: RobloxLookupType = "username";
+export type RobloxGroupRoleMode = string;
+/**
+ * The member has only this role afterwards.
+ */
+export const RobloxGroupRoleModeSet: RobloxGroupRoleMode = "set";
+export const RobloxGroupRoleModeAdd: RobloxGroupRoleMode = "add";
+export const RobloxGroupRoleModeRemove: RobloxGroupRoleMode = "remove";
+export type RobloxJoinRequestAction = string;
+export const RobloxJoinRequestActionAccept: RobloxJoinRequestAction = "accept";
+export const RobloxJoinRequestActionDecline: RobloxJoinRequestAction = "decline";
 /**
  * LookupRow is a row of a lookup block's table, mapping a key to the value
  * the block returns when the key matches.
@@ -422,6 +575,37 @@ export interface StatusData {
   activity_state?: string;
   activity_url?: string;
 }
+/**
+ * ServerProfileData is the bot's profile in one server. A field that isn't set
+ * stays as it is, and one that's empty resets to the bot's own profile.
+ */
+export interface ServerProfileData {
+  nick?: string;
+  avatar_url?: string;
+  banner_url?: string;
+  bio?: string;
+  /**
+   * NameStyle changes the style of the bot's name, the bot's own has none.
+   */
+  name_style?: NameStyleData;
+  /**
+   * Reset resets the whole profile to the bot's own, the other fields are
+   * ignored then.
+   */
+  reset?: boolean;
+}
+export interface NameStyleData {
+  /**
+   * Font and Effect are keys of provider.NameStyleFonts and
+   * provider.NameStyleEffects.
+   */
+  font: string;
+  effect: string;
+  /**
+   * Colors are hex colors like #5865F2 or numbers, with placeholders.
+   */
+  colors: string[];
+}
 export interface ChannelData {
   name?: string;
   type?: number /* int */;
@@ -434,9 +618,14 @@ export interface ChannelData {
   rate_limit_per_user?: string;
   permission_overwrites?: PermissionOverwriteData[];
   /**
-   * Thread specific
+   * Thread specific, nil for Discord's default, which is invitable
    */
   invitable?: boolean;
+  /**
+   * Thread specific, for editing a thread, nil leaves them as they are
+   */
+  archived?: boolean;
+  locked?: boolean;
   /**
    * Forum post specific, names or IDs of the forum's tags separated by
    * commas
@@ -590,6 +779,47 @@ export interface AIDecisionData {
    */
   levels?: string[];
 }
+export interface JavaScriptData {
+  /**
+   * The body of a function with the parameter input. Placeholders in it
+   * aren't evaluated, they would let anyone who can put text in them run
+   * code. Values go in through inputs.
+   */
+  code?: string;
+  inputs?: JavaScriptInput[];
+  /**
+   * The stored variables the code can use, by the names it uses for them.
+   */
+  variables?: JavaScriptVariable[];
+}
+/**
+ * MaxJavaScriptVariables is how many stored variables a Run JavaScript block
+ * can use.
+ */
+export const MaxJavaScriptVariables = 10;
+/**
+ * JavaScriptVariable is a stored variable the code uses as name, like
+ * variables.get({name: "xp"}). The name stays the same when the variable is
+ * renamed, or gets another ID when a template is added.
+ */
+export interface JavaScriptVariable {
+  name: string;
+  variable_id?: string;
+}
+export interface JavaScriptInput {
+  /**
+   * Property of input in the code.
+   */
+  name: string;
+  value?: string;
+}
+export interface AITranslateData {
+  text?: string;
+  /**
+   * A code of aiTranslateLanguages, or a placeholder that becomes one.
+   */
+  language?: string;
+}
 export const AIModelSmall = "small";
 export const AIModelMedium = "medium";
 export const AIModelLarge = "large";
@@ -607,6 +837,14 @@ export interface FlowEdge {
 }
 
 //////////
+// source: event_filter.go
+
+/**
+ * MaxEventFilterValues is how many values one event filter can compare with.
+ */
+export const MaxEventFilterValues = 25;
+
+//////////
 // source: hash.go
 
 
@@ -616,6 +854,18 @@ export interface FlowEdge {
 
 //////////
 // source: modal.go
+
+
+//////////
+// source: operation_handlers.go
+
+
+//////////
+// source: operation_handlers_variables.go
+
+
+//////////
+// source: operations.go
 
 
 //////////
@@ -640,12 +890,56 @@ export interface FlowContextState {
    * alive forever. Clicks and submits start a new execution from zero.
    */
   durable_sleeps?: number /* int */;
+  /**
+   * ReplyWaits counts how often this execution waited for a message or
+   * reaction, including the waits it resumed from.
+   */
+  reply_waits?: number /* int */;
 }
 export interface FlowContextNodeState {
   condition_base_value?: any /* thing.Thing */;
   condition_item_met?: boolean;
   result?: any /* thing.Thing */;
   loop_exited?: boolean;
+}
+
+//////////
+// source: test_note.go
+
+/**
+ * TestNoteCode tells the notes of test runs apart, so the editor can word
+ * them for users and offer to set a block's test result. The text of a note
+ * is written for MCP agents.
+ */
+export type TestNoteCode = string;
+/**
+ * The block calls a service other than Discord and wasn't run.
+ */
+export const TestNoteNotRun: TestNoteCode = "not_run";
+/**
+ * The block was mocked.
+ */
+export const TestNoteMocked: TestNoteCode = "mocked";
+/**
+ * AI Choice and AI Check, which aren't asked AI in test runs.
+ */
+export const TestNoteAIChoiceNotAsked: TestNoteCode = "ai_choice_not_asked";
+export const TestNoteAICheckNotAsked: TestNoteCode = "ai_check_not_asked";
+/**
+ * Verify Webhook, which takes the valid branch.
+ */
+export const TestNoteSignatureNotChecked: TestNoteCode = "signature_not_checked";
+export const TestNoteWaitSkipped: TestNoteCode = "wait_skipped";
+/**
+ * Wait for message and Wait for reaction, which time out.
+ */
+export const TestNoteReplyNotWaited: TestNoteCode = "reply_not_waited";
+/**
+ * TestNote is how a block ran differently than it would outside of a test.
+ */
+export interface TestNote {
+  code: TestNoteCode;
+  text: string;
 }
 
 //////////

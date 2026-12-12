@@ -8,21 +8,51 @@ export const aiModelTiers = [
     value: AIModelSmall,
     label: "Fast",
     model: "gpt-6-luna",
-    credits: { chat: 5, search: 25 },
+    maxInputLength: 64000,
+    credits: { chat: 5, search: 250 },
   },
   {
     value: AIModelMedium,
     label: "Balanced",
     model: "gpt-6-luna with reasoning",
-    credits: { chat: 20, search: 100 },
+    maxInputLength: 64000,
+    credits: { chat: 20, search: 300 },
   },
   {
     value: AIModelLarge,
     label: "Smartest",
-    model: "gpt-6-sol",
-    credits: { chat: 100, search: 500 },
+    model: "gpt-6.1-terra",
+    maxInputLength: 8000,
+    credits: { chat: 100, search: 600 },
   },
 ] as const;
+
+// A block's credits cover a step of prompt and one of answer. Every further
+// step costs the tier's chat credits again. Mirrors aiInputStepLength and the
+// output tokens in kite-service/pkg/flow/data.go.
+export const aiInputStepLength = 8000;
+export const aiOutputStepTokens = 500;
+export const aiMaxOutputTokens = 1000;
+
+const n = (v: number) => v.toLocaleString("en-US");
+const smartest = aiModelTiers.find((t) => t.value === AIModelLarge)!;
+const mostInput = Math.max(...aiModelTiers.map((t) => t.maxInputLength));
+
+// For the descriptions of the prompt and answer length of AI blocks.
+export const aiPromptLimits = `Up to ${n(
+  mostInput
+)} bytes with placeholders filled in, or ${n(
+  smartest.maxInputLength
+)} with the ${smartest.label} model. Each ${n(
+  aiInputStepLength
+)} bytes after the first cost the model's Ask AI credits again.`;
+export const aiAnswerLimits = `Up to ${n(
+  aiMaxOutputTokens
+)} tokens, including reasoning, and ${n(
+  aiOutputStepTokens
+)} if unset. Answers over ${n(
+  aiOutputStepTokens
+)} tokens cost the model's Ask AI credits once more.`;
 
 type AiModelTier = (typeof aiModelTiers)[number]["value"];
 

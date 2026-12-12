@@ -1,6 +1,7 @@
 import { discordEmojiUrl } from "@/tools/common/utils/discordCdn";
 import { discordEventTypes } from "@/lib/flow/eventTypes";
 import { auditLogActions } from "@/lib/flow/auditLogActions";
+import { voiceStateActions } from "@/lib/flow/voiceStateActions";
 import {
   decodePermissionsBitset,
   encodePermissionsBitset,
@@ -9,24 +10,64 @@ import {
 import { getNodeCreditsCost, useNodeValues } from "@/lib/flow/nodes";
 import { duplicateFlowNodes } from "@/lib/flow/clipboard";
 import { activityTypeOptions, statusOptions } from "@/lib/discord/presence";
-import { useAppFeature, useMessages, useVariables } from "@/lib/hooks/api";
+import {
+  useAppFeature,
+  useBundleInstalls,
+  useFeaturePlan,
+} from "@/lib/hooks/api";
 import { getFlowCredits } from "@/lib/flow/credits";
 import { describeList } from "@/lib/flow/list";
+import {
+  commandTypeOptions,
+  isContextMenuCommand,
+} from "@/lib/flow/commandTypes";
 import {
   getCommandArguments,
   moveCommandArgument,
 } from "@/lib/flow/commandArguments";
-import { aiModelTiers, getAiModelTier } from "@/lib/flow/aiModels";
-import { getBlockDefinition, parseColorValue } from "@/lib/blocks";
+import { insertAtCursor } from "@/lib/insertText";
+import {
+  aiAnswerLimits,
+  aiModelTiers,
+  aiOutputStepTokens,
+  aiPromptLimits,
+  getAiModelTier,
+} from "@/lib/flow/aiModels";
+import {
+  blockIntegrations,
+  blockOperation,
+  getBlockDefinition,
+} from "@/lib/blocks";
+import { parseColorValue } from "@/tools/common/utils/color";
 import { aiScoreMaxLevels } from "@/lib/blocks/aiScore";
+import { aiTranslateLimits } from "@/lib/blocks/aiTranslate";
+import { translateLanguages } from "@/lib/flow/translateLanguages";
+import {
+  colorsForEffect,
+  defaultNameStyleColors,
+  nameStyleEffects,
+  nameStyleFonts,
+} from "@/lib/nameStyle";
+import {
+  javascriptMaxInputs,
+  javascriptMaxVariables,
+} from "@/lib/blocks/javascriptRun";
 import { randomModes } from "@/lib/blocks/randomGenerate";
+import { variableListSorts } from "@/lib/blocks/variableList";
 import {
   lookupMaxRows,
   lookupModes,
   parseLookupLines,
 } from "@/lib/blocks/valueLookup";
 import ColorPicker from "@/tools/common/components/ColorPicker";
-import { integrations, needsCredential } from "@/lib/integrations";
+import {
+  getIntegration,
+  integrations,
+  needsCredential,
+} from "@/lib/integrations";
+import { useMissingIntegrations } from "@/lib/integrations/hooks";
+import { AppIntegrationEnableButton } from "../app/AppIntegrationList";
+import { CredentialIntegration } from "@/lib/integrations/types";
 import {
   discordApiOperationLabel,
   discordApiOperations,
@@ -34,15 +75,20 @@ import {
 } from "@/lib/flow/discordApi";
 import { EventTypeScheduleCron, EventTypeWebhook } from "@/lib/types/flow.gen";
 import { useAppId } from "@/lib/hooks/params";
+import { useAssetQuery } from "@/lib/api/queries";
+import { useAssetCreateMutation } from "@/lib/api/mutations";
+import { toast } from "sonner";
 import {
   CommandArgumentChoiceData,
   DiscordAPIRequestData,
   EmojiData,
   HTTPRequestData,
   LookupRow,
+  MaxEventFilterValues,
   PermissionOverwriteData,
   PollAnswerData,
   PollData,
+  ServerProfileData,
   StatusData,
 } from "@/lib/types/flow.gen";
 import {
@@ -57,10 +103,12 @@ import {
   eventFilterTargetLabels,
   getEventFilterModes,
   getEventFilterTargets,
+  isPickedEventFilterTarget,
 } from "@/lib/flow/eventFilterTargets";
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   ChevronUpIcon,
   CircleAlertIcon,
   CopyIcon,
@@ -71,24 +119,37 @@ import {
   SmileIcon,
   TrashIcon,
   XIcon,
+  PlugIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
+  ChangeEvent,
   ReactNode,
   memo,
   useCallback,
-  useEffect,
+  useContext,
   useMemo,
   useRef,
   useState,
 } from "react";
+import {
+  EditOnly,
+  FlowReadOnlyContext,
+  PreviewInert,
+  useFlowMessages,
+  useFlowVariables,
+} from "@/lib/flow/context";
 import { NodeData, NodeProps } from "../../lib/flow/dataSchema";
+import FlowMessageViewDialog from "./FlowMessageViewDialog";
 import MessageCreateDialog from "../app/MessageCreateDialog";
 import VariableCreateDialog from "../app/VariableCreateDialog";
+import EmojiInsertButton from "../common/EmojiInsertButton";
 import EmojiPicker from "../common/EmojiPicker";
 import ConfirmDialog from "../common/ConfirmDialog";
 import EntitySelect from "../common/EntitySelect";
+import { GroupableItem, itemGroup, sortByGroup } from "@/lib/flow/itemGroups";
 import JsonEditor from "../common/JsonEditor";
+import HttpRequestTestDialog from "./HttpRequestTestDialog";
 import PlaceholderInput from "../common/PlaceholderInput";
 import WebhookUrlInput from "../common/WebhookUrlInput";
 import {
@@ -96,18 +157,27 @@ import {
   webhookVerifyEncodings,
   webhookVerifyPresets,
 } from "@/lib/blocks/controlWebhookVerify";
+import {
+  waitFromOptions,
+  waitLocationOptions,
+} from "@/lib/blocks/discordSuspendWaitMessage";
+import { robloxGroupRoleModes } from "@/lib/blocks/robloxGroupMemberRoleEdit";
+import { robloxJoinRequestActions } from "@/lib/blocks/robloxGroupJoinRequestRespond";
 import ScheduleCronPreview, {
   ScheduleCronHelp,
 } from "../common/ScheduleCronPreview";
 import Twemoji from "../common/Twemoji";
 import MessageEditorDialog from "../message/MessageEditorDialog";
 import { hasComponentsV2Flag } from "@/lib/message/schema";
+import { channelTypeOptions } from "@/lib/message/selectMenu";
+import { z } from "zod";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -139,12 +209,17 @@ import {
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { GuildChoiceSetting, guildChoiceSettings } from "@/lib/guildSettings";
+import FlowDialogTrigger from "./FlowDialogTrigger";
 import FlowJsonInput from "./FlowJsonInput";
+import FlowCodeInput from "./FlowCodeInput";
 import FlowPlaceholderExplorer from "./FlowPlaceholderExplorer";
 import ModalEditorDialog from "./modal/ModalEditorDialog";
 import env from "@/lib/env/client";
 import { ScrollArea } from "../ui/scroll-area";
+import MessageCollapsibleSection from "../message/MessageCollapsibleSection";
 import { cn } from "@/lib/utils";
+import ImageUploadButton from "@/tools/common/components/ImageUploadButton";
 
 interface Props {
   nodeId: string;
@@ -169,6 +244,7 @@ export const settingInputs: Record<string, any> = {
   temporary_name: TemporaryNameInput,
   name: NameInput,
   description: DescriptionInput,
+  command_type: CommandTypeInput,
   command_argument_order: CommandArgumentOrderInput,
   command_argument_type: CommandArgumentTypeInput,
   command_argument_required: CommandArgumentRequiredInput,
@@ -187,6 +263,7 @@ export const settingInputs: Record<string, any> = {
   event_filter_target: EventFilterTargetInput,
   event_filter_mode: EventFilterModeInput,
   event_filter_value: EventFilterValueInput,
+  event_filter_values: EventFilterValuesInput,
   event_filter_ignore_case: EventFilterIgnoreCaseInput,
   message_data: MessageDataInput,
   message_template_id: MessageTemplateInput,
@@ -198,19 +275,35 @@ export const settingInputs: Record<string, any> = {
   message_ephemeral: MessageEphemeralInput,
   modal_data: ModalDataInput,
   channel_data: ChannelDataInput,
+  channel_edit_data: ChannelEditDataInput,
   thread_data: ThreadDataInput,
   forum_post_data: ForumPostDataInput,
   channel_target: ChannelTargetInput,
   forward_source_channel_target: ForwardSourceChannelTargetInput,
   forward_channel_target: ForwardChannelTargetInput,
+  persona_name: PersonaNameInput,
+  persona_avatar_url: PersonaAvatarUrlInput,
   voice_self_mute: VoiceSelfMuteInput,
   voice_self_deaf: VoiceSelfDeafInput,
+  member_voice_mute: MemberVoiceMuteInput,
+  member_voice_deaf: MemberVoiceDeafInput,
+  audio_channel_target: AudioChannelTargetInput,
+  audio_asset_id: AudioAssetInput,
+  audio_leave_after: AudioLeaveAfterInput,
   status_data: StatusDataInput,
+  server_profile_data: ServerProfileDataInput,
+  verification_level: guildChoiceInput("verification_level"),
+  default_message_notifications: guildChoiceInput(
+    "default_message_notifications"
+  ),
+  explicit_content_filter: guildChoiceInput("explicit_content_filter"),
+  afk_timeout: guildChoiceInput("afk_timeout"),
   role_data: RoleDataInput,
   role_target: RoleTargetInput,
   variable_id: VariableIdInput,
   variable_scope: VariableScopeInput,
   variable_operation: VariableOperationInput,
+  variable_list: VariableListInput,
   variable_value: VariableValueInput,
   http_request_data: HttpRequestDataInput,
   discord_api_request_data: DiscordApiRequestDataInput,
@@ -223,9 +316,11 @@ export const settingInputs: Record<string, any> = {
   ai_choice_data: AiChoiceDataInput,
   ai_check_data: AiCheckDataInput,
   ai_score_data: AiScoreDataInput,
+  ai_translate_data: AiTranslateDataInput,
   ai_choice_name: AiChoiceNameInput,
   ai_choice_description: AiChoiceDescriptionInput,
   expression: ExpressionInput,
+  javascript_data: JavaScriptDataInput,
   random: RandomInput,
   lookup_value: LookupValueInput,
   lookup_mode: LookupModeInput,
@@ -241,6 +336,10 @@ export const settingInputs: Record<string, any> = {
   member_data: MemberNickInput,
   roblox_user_target: RobloxUserTargetInput,
   roblox_lookup_mode: RobloxLookupModeInput,
+  roblox_group_id: RobloxGroupIdInput,
+  roblox_group_role: RobloxGroupRoleInput,
+  roblox_group_role_mode: RobloxGroupRoleModeInput,
+  roblox_join_request_action: RobloxJoinRequestActionInput,
   log_level: LogLevelInput,
   log_message: LogMessageInput,
   condition_compare_base_value: ConditionCompareBaseValueInput,
@@ -259,13 +358,28 @@ export const settingInputs: Record<string, any> = {
   condition_allow_multiple: ConditionAllowMultipleInput,
   loop_count: ControlLoopCountInput,
   sleep_duration_seconds: ControlSleepDurationInput,
+  wait_reply: WaitReplyInput,
 };
+
+// A setting that fails every option of a union, like an ID or a placeholder,
+// only says "Invalid input". Its options usually share one message that says
+// what's allowed, so that is shown instead.
+function issueMessage(issue: z.core.$ZodIssue) {
+  if (issue.code === "invalid_union") {
+    const messages = new Set(issue.errors.flat().map((i) => i.message));
+    if (messages.size === 1) return [...messages][0];
+  }
+  return issue.message;
+}
 
 function nodeTypeDocsPage(nodeType: string) {
   let group: string | null = null;
   if (nodeType.startsWith("action_")) {
     group = "actions";
-  } else if (nodeType.startsWith("control_")) {
+  } else if (
+    nodeType.startsWith("control_") ||
+    nodeType.startsWith("suspend_wait_")
+  ) {
     group = "controls";
   } else if (nodeType.startsWith("option_")) {
     group = "options";
@@ -296,26 +410,34 @@ export default function FlowNodeEditor({
   }
 
   const nodes = useNodes<Node<NodeData>>();
+  // Flows that are only shown, like the ones of a template, show the settings
+  // of their blocks without letting them change.
+  const readOnly = useContext(FlowReadOnlyContext);
 
   const node = nodes.find((n) => n.id === nodeId);
   const data = node?.data;
 
-  function updateData(newData: Partial<NodeData>) {
-    setNodes((nodes) =>
-      nodes.map((n) => {
-        if (n.id === nodeId) {
-          return {
-            ...n,
-            data: {
-              ...n.data,
-              ...newData,
-            },
-          };
-        }
-        return n;
-      })
-    );
-  }
+  const updateData = useCallback(
+    (newData: Partial<NodeData>) => {
+      // Nothing in a preview changes, even where an input misses it.
+      if (readOnly) return;
+      setNodes((nodes) =>
+        nodes.map((n) => {
+          if (n.id === nodeId) {
+            return {
+              ...n,
+              data: {
+                ...n.data,
+                ...newData,
+              },
+            };
+          }
+          return n;
+        })
+      );
+    },
+    [setNodes, nodeId, readOnly]
+  );
 
   function deleteNode() {
     deleteElements({
@@ -344,6 +466,8 @@ export default function FlowNodeEditor({
   const hasPremiumFeature = useAppFeature((f) =>
     premiumFeature ? !!f[premiumFeature] : true
   );
+  const premiumPlan = useFeaturePlan(premiumFeature);
+  const missingIntegrations = useMissingIntegrations(node?.type);
 
   const errors: Record<string, string> = useMemo(() => {
     if (!values.dataSchema) return {};
@@ -354,13 +478,21 @@ export default function FlowNodeEditor({
     }
 
     return Object.fromEntries(
-      res.error.issues.map((issue) => [issue.path.join("."), issue.message])
+      res.error.issues.map((issue) => [
+        issue.path.join("."),
+        issueMessage(issue),
+      ])
     );
   }, [values.dataSchema, data]);
 
   if (!node || !data) return null;
 
   const creditsCost = getNodeCreditsCost(values, data);
+  // The services other than Discord the block talks to, like Cookie API.
+  const block = getBlockDefinition(node.type);
+  const blockServices = (block ? blockIntegrations(block) : [])
+    .filter((id) => id !== "discord")
+    .map((id) => getIntegration(id)?.name ?? id);
 
   const docsPage = nodeTypeDocsPage(node.type!);
 
@@ -368,7 +500,9 @@ export default function FlowNodeEditor({
     <div
       className={cn(
         "bg-background flex flex-col min-h-0 overflow-hidden",
-        className ?? "absolute top-0 left-0 w-96 h-full"
+        // Above the panel it covers, whose content can stack, like the
+        // avatars of message previews in test results.
+        className ?? "absolute top-0 left-0 w-96 h-full z-10"
       )}
     >
       <ScrollArea className="flex-1 min-h-0 w-full">
@@ -377,7 +511,7 @@ export default function FlowNodeEditor({
             {!hideTitle && (
               <div className="flex items-start justify-between mb-5">
                 <div className="text-xl font-bold text-foreground">
-                  Block Settings
+                  Block settings
                 </div>
                 <XIcon
                   className="h-6 w-6 text-muted-foreground hover:text-foreground cursor-pointer"
@@ -403,12 +537,21 @@ export default function FlowNodeEditor({
                 <div className="bg-muted rounded px-2 py-1 text-xs">
                   {nodeId}
                 </div>
-                {creditsCost && (
+                {!!creditsCost && (
                   <div className="bg-muted rounded px-2 py-1 text-xs flex gap-1">
                     {creditsCost}
                     <div>credit{creditsCost === 1 ? "" : "s"}</div>
                   </div>
                 )}
+                {blockServices.map((name) => (
+                  <div
+                    key={name}
+                    className="bg-muted rounded px-2 py-1 text-xs flex items-center gap-1"
+                  >
+                    <PlugIcon className="h-3 w-3" />
+                    {name}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -421,11 +564,25 @@ export default function FlowNodeEditor({
                   target="_blank"
                   className="text-primary hover:underline"
                 >
-                  Premium
+                  {premiumPlan ? `Kite ${premiumPlan.title}` : "a paid plan"}
                 </Link>{" "}
                 and fails without it.
               </div>
             )}
+            {!readOnly &&
+              missingIntegrations.map((integration) => (
+                <div
+                  key={integration.id}
+                  className="flex items-center gap-3 rounded-md border p-3 text-sm"
+                >
+                  <PlugIcon className="h-4 w-4 flex-none text-muted-foreground" />
+                  <div className="flex-1 text-muted-foreground">
+                    Uses {integration.name}, which isn&apos;t enabled in your
+                    app. This block fails until you enable it.
+                  </div>
+                  <AppIntegrationEnableButton integration={integration} />
+                </div>
+              ))}
             {values.dataFields.map((field) => {
               // Fields of a block's definition without an input of their own.
               const name = field.startsWith("field:")
@@ -448,7 +605,7 @@ export default function FlowNodeEditor({
             })}
           </div>
           <div className="flex-none space-y-3 mt-5">
-            {!values.fixed && (
+            {!values.fixed && !readOnly && (
               <>
                 <Button
                   variant="destructive"
@@ -456,7 +613,7 @@ export default function FlowNodeEditor({
                   className="w-full flex gap-2"
                 >
                   <TrashIcon className="h-5 w-5" />
-                  <div>Delete Block</div>
+                  <div>Delete block</div>
                 </Button>
                 <Button
                   variant="secondary"
@@ -464,7 +621,7 @@ export default function FlowNodeEditor({
                   className="w-full flex gap-2"
                 >
                   <CopyIcon className="h-5 w-5" />
-                  <div>Duplicate Block</div>
+                  <div>Duplicate block</div>
                 </Button>
               </>
             )}
@@ -479,8 +636,8 @@ function CustomLabelInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="custom_label"
-      title="Custom Label"
-      description="Set a custom label for this block so its easier to recognize. This is optional."
+      title="Custom label"
+      description="Set a custom label for this block so it's easier to recognize. This is optional."
       value={data.custom_label || ""}
       updateValue={(v) => updateData({ custom_label: v || undefined })}
       errors={errors}
@@ -492,7 +649,7 @@ function TemporaryNameInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="temporary_name"
-      title="Temporary Variable"
+      title="Temporary variable"
       description="Store the result of this block in a temporary variable to use later."
       value={data.temporary_name || ""}
       updateValue={(v) => updateData({ temporary_name: v || undefined })}
@@ -513,7 +670,10 @@ function NameInput({ data, updateData, errors }: InputProps) {
   );
 }
 
-function DescriptionInput({ data, updateData, errors }: InputProps) {
+function DescriptionInput({ type, data, updateData, errors }: InputProps) {
+  // Only slash commands have a description in Discord.
+  if (type === "entry_command" && isContextMenuCommand(data)) return null;
+
   return (
     <BaseInput
       field="description"
@@ -545,7 +705,7 @@ function CommandArgumentOrderInput({ id, updateData }: InputProps) {
 
   return (
     <div>
-      <div className="font-medium text-foreground mb-2">Argument Order</div>
+      <div className="font-medium text-foreground mb-2">Argument order</div>
       <div className="text-muted-foreground text-sm mb-2">
         The order of the arguments in Discord. Required arguments always come
         before optional ones.
@@ -565,30 +725,32 @@ function CommandArgumentOrderInput({ id, updateData }: InputProps) {
             <div className="text-xs text-muted-foreground flex-none">
               {arg.data.command_argument_required ? "Required" : "Optional"}
             </div>
-            <div className="flex flex-none">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled={!moveCommandArgument(args, i, -1)}
-                onClick={() => move(i, -1)}
-                aria-label="Move up"
-              >
-                <ChevronUpIcon className="h-5 w-5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                disabled={!moveCommandArgument(args, i, 1)}
-                onClick={() => move(i, 1)}
-                aria-label="Move down"
-              >
-                <ChevronDownIcon className="h-5 w-5" />
-              </Button>
-            </div>
+            <EditOnly>
+              <div className="flex flex-none">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={!moveCommandArgument(args, i, -1)}
+                  onClick={() => move(i, -1)}
+                  aria-label="Move up"
+                >
+                  <ChevronUpIcon className="h-5 w-5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={!moveCommandArgument(args, i, 1)}
+                  onClick={() => move(i, 1)}
+                  aria-label="Move down"
+                >
+                  <ChevronDownIcon className="h-5 w-5" />
+                </Button>
+              </div>
+            </EditOnly>
           </div>
         ))}
       </div>
@@ -600,12 +762,12 @@ function CommandArgumentTypeInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="command_argument_type"
-      title="Argument Type"
+      title="Argument type"
       type="select"
       options={[
         { value: "string", label: "Text" },
-        { value: "integer", label: "Whole Number" },
-        { value: "number", label: "Decimal Number" },
+        { value: "integer", label: "Whole number" },
+        { value: "number", label: "Decimal number" },
         { value: "boolean", label: "True/False" },
         { value: "user", label: "User" },
         { value: "channel", label: "Channel" },
@@ -620,6 +782,21 @@ function CommandArgumentTypeInput({ data, updateData, errors }: InputProps) {
   );
 }
 
+function CommandTypeInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      field="command_type"
+      title="Type"
+      description="User and Message commands show in the Apps menu when someone right-clicks a user or message."
+      type="select"
+      options={commandTypeOptions}
+      value={data.command_type || "chat_input"}
+      updateValue={(v) => updateData({ command_type: v || undefined })}
+      errors={errors}
+    />
+  );
+}
+
 function CommandArgumentRequiredInput({
   data,
   updateData,
@@ -628,7 +805,7 @@ function CommandArgumentRequiredInput({
   return (
     <BaseCheckbox
       field="command_argument_required"
-      title="Argument Required"
+      title="Argument required"
       value={!!data.command_argument_required}
       updateValue={(v) =>
         updateData({ command_argument_required: v || undefined })
@@ -653,7 +830,7 @@ function CommandArgumentMinValueInput({
     <BaseInput
       type="text"
       field="command_argument_min_value"
-      title="Minimum Value"
+      title="Minimum value"
       value={data.command_argument_min_value?.toString() || ""}
       updateValue={(v) =>
         updateData({
@@ -680,7 +857,7 @@ function CommandArgumentMaxValueInput({
     <BaseInput
       type="text"
       field="command_argument_max_value"
-      title="Maximum Value"
+      title="Maximum value"
       value={data.command_argument_max_value?.toString() || ""}
       updateValue={(v) =>
         updateData({
@@ -703,7 +880,7 @@ function CommandArgumentMaxLengthInput({
     <BaseInput
       type="text"
       field="command_argument_max_length"
-      title="Maximum Length"
+      title="Maximum length"
       value={data.command_argument_max_length?.toString() || ""}
       updateValue={(v) =>
         updateData({ command_argument_max_length: parseInt(v) || undefined })
@@ -714,6 +891,7 @@ function CommandArgumentMaxLengthInput({
 }
 
 function CommandArgumentChoicesInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
   const addChoice = useCallback(() => {
     updateData({
       command_argument_choices: [
@@ -773,33 +951,39 @@ function CommandArgumentChoicesInput({ data, updateData, errors }: InputProps) {
               placeholder="Name"
               value={choice.name || ""}
               onChange={(e) => updateChoice(i, { name: e.target.value })}
+              readOnly={readOnly}
             />
             <Input
               type="text"
               placeholder="Value"
               value={choice.value || ""}
               onChange={(e) => updateChoice(i, { value: e.target.value })}
+              readOnly={readOnly}
             />
-            <Button
-              variant="outline"
-              size="icon"
-              className="flex-none"
-              aria-label="Remove choice"
-              onClick={() => removeChoice(i)}
-            >
-              <MinusIcon className="h-5 w-5" />
-            </Button>
+            <EditOnly>
+              <Button
+                variant="outline"
+                size="icon"
+                className="flex-none"
+                aria-label="Remove choice"
+                onClick={() => removeChoice(i)}
+              >
+                <MinusIcon className="h-5 w-5" />
+              </Button>
+            </EditOnly>
           </div>
         ))}
       </div>
-      <div className="flex space-x-2">
-        <Button variant="outline" size="icon" onClick={addChoice}>
-          <PlusIcon className="h-5 w-5" />
-        </Button>
-        <Button variant="outline" size="icon" onClick={clearChoices}>
-          <TrashIcon className="h-5 w-5" />
-        </Button>
-      </div>
+      <EditOnly>
+        <div className="flex space-x-2">
+          <Button variant="outline" size="icon" onClick={addChoice}>
+            <PlusIcon className="h-5 w-5" />
+          </Button>
+          <Button variant="outline" size="icon" onClick={clearChoices}>
+            <TrashIcon className="h-5 w-5" />
+          </Button>
+        </div>
+      </EditOnly>
     </div>
   );
 }
@@ -808,7 +992,7 @@ function CommandPermissionsInput({ data, updateData, errors }: InputProps) {
   return (
     <BasePermissionInput
       field="command_permissions"
-      title="Required Permissions"
+      title="Required permissions"
       value={data.command_permissions || "0"}
       updateValue={(v) =>
         updateData({
@@ -825,12 +1009,12 @@ function CooldownScopeInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="cooldown_scope"
-      title="Cooldown Scope"
+      title="Cooldown scope"
       description="Who the cooldown applies to."
       type="select"
       options={[
-        { value: "user", label: "Per User" },
-        { value: "guild", label: "Per Server" },
+        { value: "user", label: "Per user" },
+        { value: "guild", label: "Per server" },
         { value: "global", label: "Global" },
       ]}
       value={data.cooldown_scope || "user"}
@@ -848,7 +1032,7 @@ function CooldownDurationSecondsInput({
   return (
     <BaseInput
       field="cooldown_duration_seconds"
-      title="Cooldown Duration"
+      title="Cooldown duration"
       description="How many seconds the command is on cooldown for after it's used, up to 3600 (1 hour). Cooldowns reset when Kite restarts, so use stored variables for longer ones."
       value={data.cooldown_duration_seconds || ""}
       updateValue={(v) =>
@@ -867,12 +1051,13 @@ function CooldownMessageInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="textarea"
       field="cooldown_message"
-      title="Cooldown Message"
+      title="Cooldown message"
       description="Shown when someone uses the command while it's on cooldown. Use {{var('cooldown_remaining')}} to show how many seconds are left. Leave empty for a default message."
       value={data.cooldown_message || ""}
       updateValue={(v) => updateData({ cooldown_message: v || undefined })}
       errors={errors}
       placeholders
+      emojis
     />
   );
 }
@@ -906,9 +1091,9 @@ function CommandContextsInput({ data, updateData, errors }: InputProps) {
         title="Contexts"
         values={values}
         options={[
-          { value: "guild", label: "In Servers" },
-          { value: "bot_dm", label: "In Bot DMs" },
-          { value: "private_channel", label: "In Other DMs" },
+          { value: "guild", label: "In servers" },
+          { value: "bot_dm", label: "In bot DMs" },
+          { value: "private_channel", label: "In other DMs" },
         ]}
         updateValues={updateValues}
         errors={errors}
@@ -943,11 +1128,11 @@ function CommandIntegrationsInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseMultiSelect
       field="command_disabled_integrations"
-      title="Integrations Types"
+      title="Integration types"
       values={values}
       options={[
-        { value: "guild_install", label: "Server Install" },
-        { value: "user_install", label: "User Install" },
+        { value: "guild_install", label: "Server install" },
+        { value: "user_install", label: "User install" },
       ]}
       updateValues={updateValues}
       errors={errors}
@@ -956,10 +1141,15 @@ function CommandIntegrationsInput({ data, updateData, errors }: InputProps) {
 }
 
 function EventTypeInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
+
   // Scheduled and webhook listeners can't become Discord listeners or the
   // other way around.
   if (data.event_type === EventTypeScheduleCron) return null;
-  if (data.event_type === EventTypeWebhook) return <WebhookUrlInput />;
+  // The URL belongs to the listener being edited, not to a previewed flow.
+  if (data.event_type === EventTypeWebhook) {
+    return readOnly ? null : <WebhookUrlInput />;
+  }
 
   return (
     <BaseInput
@@ -1047,7 +1237,7 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="event_filter_target"
-      title="Filter Target"
+      title="Filter target"
       options={targets.map((t) => ({
         value: t,
         label: eventFilterTargetLabels[t] || t,
@@ -1057,10 +1247,8 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
         // Some targets only take some modes, and yes or no filters start as
         // "yes". Yes or no filters have no value, emojis and actions are
         // picked, so no other value carries over to or from them.
-        const isPicked = (t: string) =>
-          booleanEventFilterTargets.includes(t) ||
-          t === "emoji" ||
-          t === "audit_log_action";
+        const picked =
+          isPickedEventFilterTarget(v) || isPickedEventFilterTarget(target);
 
         const modes = getEventFilterModes(v);
         const mode =
@@ -1071,10 +1259,8 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
         updateData({
           event_filter_target: v || undefined,
           event_filter_mode: mode,
-          event_filter_value:
-            isPicked(v) || isPicked(target)
-              ? undefined
-              : data.event_filter_value,
+          event_filter_value: picked ? undefined : data.event_filter_value,
+          event_filter_values: picked ? undefined : data.event_filter_values,
           event_filter_ignore_case:
             v === "message_content" ? data.event_filter_ignore_case : undefined,
         });
@@ -1085,8 +1271,8 @@ function EventFilterTargetInput({ id, data, updateData, errors }: InputProps) {
 }
 
 const oneOfModes = [
-  { value: "one_of", label: "Is One Of" },
-  { value: "not_one_of", label: "Is Not One Of" },
+  { value: "one_of", label: "Is one of" },
+  { value: "not_one_of", label: "Is not one of" },
 ];
 
 function EventFilterModeInput({ data, updateData, errors }: InputProps) {
@@ -1100,22 +1286,22 @@ function EventFilterModeInput({ data, updateData, errors }: InputProps) {
       ]
     : target === "role_id"
     ? [
-        { value: "equal", label: "Has Role" },
-        { value: "not_equal", label: "Doesn't Have Role" },
+        { value: "equal", label: "Has role" },
+        { value: "not_equal", label: "Doesn't have role" },
       ]
     : target === "emoji"
     ? [
         { value: "equal", label: "Is" },
-        { value: "not_equal", label: "Is Not" },
+        { value: "not_equal", label: "Is not" },
       ]
-    : target === "audit_log_action"
+    : target === "audit_log_action" || target === "voice_state_action"
     ? oneOfModes
     : [
         { value: "equal", label: "Equal" },
-        { value: "not_equal", label: "Not Equal" },
+        { value: "not_equal", label: "Not equal" },
         { value: "contains", label: "Contains" },
-        { value: "starts_with", label: "Starts With" },
-        { value: "ends_with", label: "Ends With" },
+        { value: "starts_with", label: "Starts with" },
+        { value: "ends_with", label: "Ends with" },
         ...oneOfModes,
       ];
 
@@ -1123,7 +1309,7 @@ function EventFilterModeInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="event_filter_mode"
-      title={isBoolean ? eventFilterTargetLabels[target] : "Filter Mode"}
+      title={isBoolean ? eventFilterTargetLabels[target] : "Filter mode"}
       description={
         target === "user_is_bot"
           ? "Choose No to ignore bots."
@@ -1166,6 +1352,26 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
     );
   }
 
+  if (target === "voice_state_action") {
+    return (
+      <BaseMultiSelect
+        field="event_filter_value"
+        title="Actions"
+        values={
+          data.event_filter_value
+            ?.split(",")
+            .map((v) => v.trim())
+            .filter(Boolean) ?? []
+        }
+        options={voiceStateActions}
+        updateValues={(v) =>
+          updateData({ event_filter_value: v.join(",") || undefined })
+        }
+        errors={errors}
+      />
+    );
+  }
+
   if (target === "emoji") {
     return (
       <BaseEmojiPicker
@@ -1182,12 +1388,15 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
     );
   }
 
+  const isRole = target === "role_id";
+  const several = !!data.event_filter_values?.length;
+
   return (
     <BaseInput
       field="event_filter_value"
-      title={target === "role_id" ? "Role ID" : "Filter Value"}
+      title={(isRole ? "Role ID" : "Filter value") + (several ? "s" : "")}
       description={
-        target === "role_id"
+        isRole
           ? "The ID of the role, or the role mention."
           : data.event_filter_mode === "one_of" ||
             data.event_filter_mode === "not_one_of"
@@ -1201,7 +1410,87 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
         })
       }
       errors={errors}
+      placeholders="parameters"
     />
+  );
+}
+
+// More values of an event filter, under its first value. The event passes if
+// it matches any of them, so one filter can look for several words or links.
+function EventFilterValuesInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
+  const target = data.event_filter_target || "";
+  const values = data.event_filter_values || [];
+
+  if (!target || isPickedEventFilterTarget(target)) return null;
+
+  const setValues = (v: string[]) =>
+    updateData({ event_filter_values: v.length ? v : undefined });
+
+  const mode = data.event_filter_mode;
+  const negated = mode === "not_equal" || mode === "not_one_of";
+  // One of already takes several values separated by commas.
+  const oneOf = mode === "one_of" || mode === "not_one_of";
+  const hint =
+    target === "role_id"
+      ? negated
+        ? "The member can't have any of these roles."
+        : "The member needs at least one of these roles."
+      : negated
+      ? "The flow runs when the event matches none of these values."
+      : "The flow runs when the event matches any of these values.";
+
+  return (
+    <div>
+      {values.length > 0 && (
+        <div className="flex flex-col gap-3 mb-3">
+          {values.map((value, i) => (
+            <BaseInput
+              key={i}
+              field={`event_filter_values.${i}`}
+              value={value}
+              updateValue={(v) =>
+                setValues(values.map((old, j) => (j === i ? v : old)))
+              }
+              errors={errors}
+              placeholders="parameters"
+              beside={
+                <EditOnly>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="flex-none"
+                    aria-label="Remove value"
+                    onClick={() => setValues(values.filter((_, j) => j !== i))}
+                  >
+                    <MinusIcon className="h-5 w-5" />
+                  </Button>
+                </EditOnly>
+              }
+            />
+          ))}
+        </div>
+      )}
+      {!readOnly && !oneOf && values.length < MaxEventFilterValues - 1 && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setValues([...values, ""])}
+        >
+          <PlusIcon className="h-4 w-4 mr-1" />
+          Add value
+        </Button>
+      )}
+      <FieldDescription>
+        {values.length > 0 ? hint : undefined}
+      </FieldDescription>
+      {errors["event_filter_values"] && (
+        <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
+          <CircleAlertIcon className="h-5 w-5 flex-none" />
+          <div>{errors["event_filter_values"]}</div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1221,7 +1510,7 @@ function EventFilterIgnoreCaseInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="event_filter_ignore_case"
-      title="Ignore Case"
+      title="Ignore case"
       description="If enabled, upper and lower case don't matter, so !help also matches !Help."
       value={!!data.event_filter_ignore_case}
       updateValue={(v) =>
@@ -1236,7 +1525,7 @@ function LogLevelInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="log_level"
-      title="Log Level"
+      title="Log level"
       type="select"
       options={[
         { value: "debug", label: "Debug" },
@@ -1256,7 +1545,7 @@ function LogMessageInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="textarea"
       field="log_message"
-      title="Log Message"
+      title="Log message"
       value={data.log_message || ""}
       updateValue={(v) => updateData({ log_message: v || undefined })}
       errors={errors}
@@ -1313,7 +1602,7 @@ function WebhookVerifyInput({ data, updateData, errors }: InputProps) {
           <BaseInput
             type="textarea"
             field="webhook_verify_message"
-            title="Signed Message"
+            title="Signed message"
             description="What the service signs, usually the body, sometimes with a timestamp header before it. Spaces count."
             value={data.webhook_verify_message || ""}
             updateValue={(v) =>
@@ -1336,7 +1625,7 @@ function WebhookVerifyInput({ data, updateData, errors }: InputProps) {
           <BaseInput
             type="select"
             field="webhook_verify_signature_encoding"
-            title="Signature Encoding"
+            title="Signature encoding"
             options={[...webhookVerifyEncodings]}
             value={data.webhook_verify_signature_encoding || "hex"}
             updateValue={(v) =>
@@ -1354,7 +1643,7 @@ function WebhookResponseStatusInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="webhook_response_status"
-      title="Status Code"
+      title="Status code"
       description="The HTTP status code, like 200 for success or 401 when a signature is invalid. Must be between 200 and 299 or between 400 and 599."
       value={data.webhook_response_status || ""}
       updateValue={(v) =>
@@ -1374,7 +1663,7 @@ function WebhookResponseContentTypeInput({
   return (
     <BaseInput
       field="webhook_response_content_type"
-      title="Content Type"
+      title="Content type"
       type="select"
       options={[
         { value: "text/plain", label: "Text" },
@@ -1409,17 +1698,19 @@ function AuditLogReasonInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="audit_log_reason"
-      title="Audit Log Reason"
+      title="Audit log reason"
       description="This will appear in the Discord audit log."
       value={data.audit_log_reason || ""}
       updateValue={(v) => updateData({ audit_log_reason: v || undefined })}
       errors={errors}
       placeholders
+      emojis="native"
     />
   );
 }
 
 function HttpRequestDataInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
   // TODO: top level errors aren't displayed ...
 
   const updateField = useCallback(
@@ -1482,7 +1773,7 @@ function HttpRequestDataInput({ data, updateData, errors }: InputProps) {
     <Dialog>
       <DialogTrigger asChild>
         <Button className="w-full" variant="secondary">
-          Configure Request
+          Configure request
         </Button>
       </DialogTrigger>
       <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
@@ -1529,8 +1820,7 @@ function HttpRequestDataInput({ data, updateData, errors }: InputProps) {
           )}
           {credentialIntegration && (
             <div className="text-sm text-muted-foreground bg-muted rounded p-3">
-              Use the {credentialIntegration.name} blocks to call the{" "}
-              {credentialIntegration.name} API. Enable{" "}
+              Use the {credentialIntegration.name} blocks instead. Enable{" "}
               {credentialIntegration.name} under Integrations and they send your{" "}
               {credentialIntegration.auth.label} for you, so you don&apos;t have
               to paste it into a header.
@@ -1550,6 +1840,7 @@ function HttpRequestDataInput({ data, updateData, errors }: InputProps) {
                       placeholder="Key"
                       value={h.key || ""}
                       onChange={(e) => updateHeader(i, e.target.value, h.value)}
+                      readOnly={readOnly}
                     />
                     <BaseInput
                       type="text"
@@ -1561,44 +1852,56 @@ function HttpRequestDataInput({ data, updateData, errors }: InputProps) {
                       placeholders
                     />
                   </div>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="flex-none"
-                    onClick={() => removeHeader(i)}
-                  >
-                    <MinusIcon className="h-5 w-5" />
-                  </Button>
+                  <EditOnly>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="flex-none"
+                      onClick={() => removeHeader(i)}
+                    >
+                      <MinusIcon className="h-5 w-5" />
+                    </Button>
+                  </EditOnly>
                 </div>
               ))}
 
-              <div className="flex">
-                <Button variant="outline" size="icon" onClick={addHeader}>
-                  <PlusIcon className="h-5 w-5" />
-                </Button>
-              </div>
+              <EditOnly>
+                <div className="flex">
+                  <Button variant="outline" size="icon" onClick={addHeader}>
+                    <PlusIcon className="h-5 w-5" />
+                  </Button>
+                </div>
+              </EditOnly>
             </div>
           </div>
           <div>
             <div className="flex items-center justify-between mb-2">
-              <div className="font-medium text-foreground">JSON Body</div>
-              <Switch
-                checked={!!data.http_request_data?.body_json}
-                onCheckedChange={(checked) =>
-                  updateField({
-                    body_json: checked ? {} : undefined,
-                  })
-                }
-              />
+              <div className="font-medium text-foreground">JSON body</div>
+              <PreviewInert>
+                <Switch
+                  checked={!!data.http_request_data?.body_json}
+                  onCheckedChange={(checked) =>
+                    updateField({
+                      body_json: checked ? {} : undefined,
+                    })
+                  }
+                />
+              </PreviewInert>
             </div>
             {!!data.http_request_data?.body_json && (
               <JsonEditor
                 src={data.http_request_data?.body_json || {}}
                 onChange={(v) => updateField({ body_json: v })}
+                readOnly={readOnly}
               />
             )}
           </div>
         </div>
+        <EditOnly>
+          <DialogFooter>
+            <HttpRequestTestDialog data={data.http_request_data || {}} />
+          </DialogFooter>
+        </EditOnly>
       </DialogContent>
     </Dialog>
   );
@@ -1609,6 +1912,25 @@ const discordApiOperationItems = discordApiOperations.map((o) => ({
   name: discordApiOperationLabel(o.id),
   description: `${o.method} ${o.path}`,
 }));
+
+// Links in a field's description, like to a card builder, can be opened.
+function linkify(text: string) {
+  return text.split(/(https?:\/\/\S*[^\s.,)])/).map((part, i) =>
+    i % 2 ? (
+      <a
+        key={i}
+        href={part}
+        target="_blank"
+        rel="noreferrer"
+        className="text-primary hover:underline break-all"
+      >
+        {part}
+      </a>
+    ) : (
+      part
+    )
+  );
+}
 
 function BlockFieldInput({
   id,
@@ -1644,6 +1966,21 @@ function BlockFieldInput({
       />
     );
   }
+  if (field.options) {
+    return (
+      <BaseInput
+        type="select"
+        field={key}
+        title={title}
+        description={linkify(description)}
+        options={field.options}
+        value={value}
+        updateValue={setValue}
+        errors={errors}
+        clearable
+      />
+    );
+  }
   if (field.type === "color") {
     return (
       <BaseColorInput
@@ -1661,23 +1998,15 @@ function BlockFieldInput({
   // Edits keep what's left out, so they need "No" besides leaving it empty.
   if (
     field.type === "boolean" &&
-    definition?.run.kind === "request" &&
-    definition.run.method === "PATCH"
+    blockOperation(definition)?.method === "PATCH"
   ) {
     return (
-      <BaseInput
-        type="select"
+      <BaseKeepSelect
         field={key}
         title={title}
         description={description}
-        // Select items can't have an empty value, so "keep" stands for it.
-        options={[
-          { value: "keep", label: "Keep current" },
-          { value: "true", label: "Yes" },
-          { value: "false", label: "No" },
-        ]}
-        value={value || "keep"}
-        updateValue={(v) => setValue(v === "keep" ? "" : v)}
+        value={value}
+        updateValue={setValue}
         errors={errors}
       />
     );
@@ -1698,10 +2027,10 @@ function BlockFieldInput({
   }
   return (
     <BaseInput
-      type="text"
+      type={field.type === "json_object" ? "textarea" : "text"}
       field={key}
       title={title}
-      description={description}
+      description={linkify(description)}
       value={value}
       updateValue={setValue}
       errors={errors}
@@ -1719,24 +2048,42 @@ function isDiscordApiUrl(url: string) {
   );
 }
 
-// The integration with a credential an HTTP block's URL goes to, if any.
+// The integration with a credential whose blocks replace the endpoint an
+// HTTP block's URL goes to, if any. The longest matching path wins.
 function urlCredentialIntegration(url: string) {
-  let host: string;
+  let parsed: URL;
   try {
     const trimmed = url.trim();
-    host = new URL(
+    parsed = new URL(
       /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
-    ).host;
+    );
   } catch {
     return;
   }
-  return integrations
-    .filter(needsCredential)
-    .find(
-      (i) =>
-        (i.base_url && new URL(i.base_url).host === host) ||
-        i.other_hosts?.includes(host)
-    );
+
+  let match: { integration: CredentialIntegration; path: string } | undefined;
+  for (const integration of integrations.filter(needsCredential)) {
+    const base = integration.base_url?.replace(/^https?:\/\//, "");
+    const urls = [
+      ...(base
+        ? (integration.hint_paths ?? [""]).map((path) => base + path)
+        : []),
+      ...(integration.other_urls ?? []),
+    ];
+    for (const u of urls) {
+      const slash = u.indexOf("/");
+      const host = slash === -1 ? u : u.slice(0, slash);
+      const path = slash === -1 ? "/" : u.slice(slash);
+      if (
+        host === parsed.host &&
+        parsed.pathname.startsWith(path) &&
+        path.length > (match?.path.length ?? -1)
+      ) {
+        match = { integration, path };
+      }
+    }
+  }
+  return match?.integration;
 }
 
 function DiscordApiRequestDataInput({ data, updateData, errors }: InputProps) {
@@ -1793,7 +2140,7 @@ function DiscordApiRequestDataInput({ data, updateData, errors }: InputProps) {
     <Dialog>
       <DialogTrigger asChild>
         <Button className="w-full" variant="secondary">
-          Configure Request
+          Configure request
         </Button>
       </DialogTrigger>
       <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
@@ -1867,62 +2214,69 @@ function DiscordApiRequestDataInput({ data, updateData, errors }: InputProps) {
             />
           ))}
           {request?.query?.map((q) => (
-            <div className="flex gap-2 items-end" key={q.key}>
-              <BaseInput
-                type="text"
-                field={`discord_api_request_data.query.${q.key}`}
-                title={q.key}
-                description="Query parameter"
-                value={q.value}
-                updateValue={(v) => setParam("query", q.key, v)}
-                errors={errors}
-                placeholders
-              />
-              <Button
-                variant="outline"
-                size="icon"
-                className="flex-none"
-                onClick={() =>
+            <BaseInput
+              key={q.key}
+              type="text"
+              field={`discord_api_request_data.query.${q.key}`}
+              title={q.key}
+              description="Query parameter"
+              value={q.value}
+              updateValue={(v) => setParam("query", q.key, v)}
+              errors={errors}
+              placeholders
+              beside={
+                <EditOnly>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="flex-none"
+                    onClick={() =>
+                      updateRequest({
+                        query: request.query?.filter((v) => v.key !== q.key),
+                      })
+                    }
+                  >
+                    <MinusIcon className="h-5 w-5" />
+                  </Button>
+                </EditOnly>
+              }
+            />
+          ))}
+          {unusedQueryParams.length > 0 && (
+            <EditOnly>
+              <Select
+                value=""
+                onValueChange={(key) =>
                   updateRequest({
-                    query: request.query?.filter((v) => v.key !== q.key),
+                    query: [...(request?.query ?? []), { key, value: "" }],
                   })
                 }
               >
-                <MinusIcon className="h-5 w-5" />
-              </Button>
-            </div>
-          ))}
-          {unusedQueryParams.length > 0 && (
-            <Select
-              value=""
-              onValueChange={(key) =>
-                updateRequest({
-                  query: [...(request?.query ?? []), { key, value: "" }],
-                })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Add query parameter" />
-              </SelectTrigger>
-              <SelectContent>
-                {unusedQueryParams.map((p) => (
-                  <SelectItem key={p.name} value={p.name}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <SelectTrigger>
+                  <SelectValue placeholder="Add query parameter" />
+                </SelectTrigger>
+                <SelectContent>
+                  {unusedQueryParams.map((p) => (
+                    <SelectItem key={p.name} value={p.name}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </EditOnly>
           )}
           {op?.has_body && (
             <div>
               <div className="flex items-center justify-between mb-2">
-                <div className="font-medium text-foreground">JSON Body</div>
-                <Switch
-                  checked={!!request?.body_json}
-                  onCheckedChange={(checked) =>
-                    updateRequest({ body_json: checked ? {} : undefined })
-                  }
-                />
+                <div className="font-medium text-foreground">JSON body</div>
+                <PreviewInert>
+                  <Switch
+                    checked={!!request?.body_json}
+                    onCheckedChange={(checked) =>
+                      updateRequest({ body_json: checked ? {} : undefined })
+                    }
+                  />
+                </PreviewInert>
               </div>
               {!!request?.body_json && (
                 <FlowJsonInput
@@ -1988,7 +2342,7 @@ function AiChatCompletionDataInput({ data, updateData, errors }: InputProps) {
       <BaseInput
         type="textarea"
         field="ai_chat_completion_data.system_prompt"
-        title="System Prompt"
+        title="System prompt"
         description="Tell the AI how to behave. (optional)"
         value={data.ai_chat_completion_data?.system_prompt || ""}
         updateValue={(v) =>
@@ -2006,7 +2360,7 @@ function AiChatCompletionDataInput({ data, updateData, errors }: InputProps) {
         type="textarea"
         field="ai_chat_completion_data.prompt"
         title="Prompt"
-        description="The message to send to the AI which it will respond to."
+        description={`The message to send to the AI which it will respond to. ${aiPromptLimits}`}
         value={data.ai_chat_completion_data?.prompt || ""}
         updateValue={(v) =>
           updateData({
@@ -2019,7 +2373,38 @@ function AiChatCompletionDataInput({ data, updateData, errors }: InputProps) {
         errors={errors}
         placeholders
       />
+      <AiMaxCompletionTokensInput
+        data={data}
+        updateData={updateData}
+        errors={errors}
+      />
     </>
+  );
+}
+
+function AiMaxCompletionTokensInput({
+  data,
+  updateData,
+  errors,
+}: Pick<InputProps, "data" | "updateData" | "errors">) {
+  return (
+    <BaseInput
+      field="ai_chat_completion_data.max_completion_tokens"
+      title="Max answer length"
+      description={`The most tokens the answer can have. A token is about 4 characters of English. ${aiAnswerLimits}`}
+      placeholder={aiOutputStepTokens.toString()}
+      value={data.ai_chat_completion_data?.max_completion_tokens || ""}
+      updateValue={(v) =>
+        updateData({
+          ai_chat_completion_data: {
+            ...data.ai_chat_completion_data,
+            max_completion_tokens: v || undefined,
+          },
+        })
+      }
+      errors={errors}
+      placeholders
+    />
   );
 }
 
@@ -2033,7 +2418,7 @@ function AiWebSearchDataInput({ data, updateData, errors }: InputProps) {
         type="textarea"
         field="ai_chat_completion_data.prompt"
         title="Query"
-        description="The search query to send to the AI."
+        description={`The search query to send to the AI. ${aiPromptLimits}`}
         value={data.ai_chat_completion_data?.prompt || ""}
         updateValue={(v) =>
           updateData({
@@ -2045,6 +2430,11 @@ function AiWebSearchDataInput({ data, updateData, errors }: InputProps) {
         }
         errors={errors}
         placeholders
+      />
+      <AiMaxCompletionTokensInput
+        data={data}
+        updateData={updateData}
+        errors={errors}
       />
     </>
   );
@@ -2121,7 +2511,7 @@ function AiChoiceDataInput(props: InputProps) {
       <AiDecisionInput
         {...props}
         field="min_confidence"
-        title="Min Confidence"
+        title="Min confidence"
         description="How confident the AI has to be, from 0 to 1. Below it, the else branch runs instead. (optional)"
       />
     </>
@@ -2135,13 +2525,13 @@ function AiCheckDataInput(props: InputProps) {
       <AiDecisionInput
         {...props}
         field="yes_threshold"
-        title="Yes Threshold"
+        title="Yes threshold"
         description="How likely yes has to be, from 0 to 1, for the yes branch to run. Defaults to the no threshold, or 0.5."
       />
       <AiDecisionInput
         {...props}
         field="no_threshold"
-        title="No Threshold"
+        title="No threshold"
         description="Below this likelihood of yes, the no branch runs. In between the two thresholds, the unsure branch runs. Defaults to the yes threshold, or 0.5."
       />
     </>
@@ -2179,27 +2569,31 @@ function AiScoreDataInput(props: InputProps) {
                 }
                 errors={errors}
               />
-              <Button
-                variant="outline"
-                size="icon"
-                className="flex-none"
-                aria-label="Remove level"
-                onClick={() => updateLevels(levels.filter((_, j) => j !== i))}
-              >
-                <MinusIcon className="h-5 w-5" />
-              </Button>
+              <EditOnly>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="flex-none"
+                  aria-label="Remove level"
+                  onClick={() => updateLevels(levels.filter((_, j) => j !== i))}
+                >
+                  <MinusIcon className="h-5 w-5" />
+                </Button>
+              </EditOnly>
             </div>
           ))}
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Add level"
-          disabled={levels.length >= aiScoreMaxLevels}
-          onClick={() => updateLevels([...levels, ""])}
-        >
-          <PlusIcon className="h-5 w-5" />
-        </Button>
+        <EditOnly>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Add level"
+            disabled={levels.length >= aiScoreMaxLevels}
+            onClick={() => updateLevels([...levels, ""])}
+          >
+            <PlusIcon className="h-5 w-5" />
+          </Button>
+        </EditOnly>
         {errors["ai_decision_data.levels"] && (
           <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
             <CircleAlertIcon className="h-5 w-5 flex-none" />
@@ -2207,6 +2601,72 @@ function AiScoreDataInput(props: InputProps) {
           </div>
         )}
       </div>
+    </>
+  );
+}
+
+function AiTranslateDataInput({ data, updateData, errors }: InputProps) {
+  const language = data.ai_translate_data?.language || "";
+  const isLanguage = translateLanguages.some((l) => l.value === language);
+  // A placeholder is picked before it's typed in, so it can't be told apart
+  // from an unset language by the value alone.
+  const [placeholderPicked, setPlaceholderPicked] = useState(false);
+  const fromPlaceholder = placeholderPicked || (language !== "" && !isLanguage);
+
+  function updateLanguage(language: string) {
+    updateData({
+      ai_translate_data: {
+        ...data.ai_translate_data,
+        language: language || undefined,
+      },
+    });
+  }
+
+  return (
+    <>
+      <BaseInput
+        type="textarea"
+        field="ai_translate_data.text"
+        title="Text"
+        description={`What to translate, like {{message.content}}. ${aiTranslateLimits}`}
+        value={data.ai_translate_data?.text || ""}
+        updateValue={(v) =>
+          updateData({
+            ai_translate_data: {
+              ...data.ai_translate_data,
+              text: v || undefined,
+            },
+          })
+        }
+        errors={errors}
+        placeholders
+      />
+      <BaseInput
+        type="select"
+        field="ai_translate_data.language"
+        title="Language"
+        description="The language to translate to."
+        options={[
+          ...translateLanguages,
+          { value: "placeholder", label: "From a placeholder" },
+        ]}
+        value={fromPlaceholder ? "placeholder" : isLanguage ? language : ""}
+        updateValue={(v) => {
+          setPlaceholderPicked(v === "placeholder");
+          updateLanguage(v === "placeholder" ? "" : v);
+        }}
+        errors={fromPlaceholder ? {} : errors}
+      />
+      {fromPlaceholder && (
+        <BaseInput
+          field="ai_translate_data.language"
+          description="A single placeholder that becomes the code of a language, like es or pt-BR."
+          value={language}
+          updateValue={updateLanguage}
+          errors={errors}
+          placeholders
+        />
+      )}
     </>
   );
 }
@@ -2258,6 +2718,198 @@ function ExpressionInput({ data, updateData, errors }: InputProps) {
   );
 }
 
+function JavaScriptDataInput({ data, updateData, errors }: InputProps) {
+  const inputs = data.javascript_data?.inputs || [];
+  const inputNames = inputs.flatMap((input) =>
+    input.name ? [input.name] : []
+  );
+  const codeVariables = data.javascript_data?.variables || [];
+  const appVariables = useFlowVariables();
+
+  function update(patch: Partial<NonNullable<typeof data.javascript_data>>) {
+    updateData({ javascript_data: { ...data.javascript_data, ...patch } });
+  }
+
+  function updateInput(i: number, name: string, value: string) {
+    update({
+      inputs: inputs.map((input, j) =>
+        i === j ? { name, value: value || undefined } : input
+      ),
+    });
+  }
+
+  function updateVariable(i: number, name: string, variableId: string) {
+    // Named after the variable until the user names it.
+    const variable = appVariables?.find((v) => v?.id === variableId);
+    if (!name && variable) {
+      name = variable.name.replace(/[^A-Za-z0-9_]/g, "_").replace(/^\d/, "_$&");
+    }
+    update({
+      variables: codeVariables.map((v, j) =>
+        i === j ? { name, variable_id: variableId || undefined } : v
+      ),
+    });
+  }
+
+  return (
+    <>
+      <FlowCodeInput
+        title="Code"
+        description="Use return to pass the result to later blocks. Read inputs as input.name, like input.amount. The code can run for 25 ms."
+        value={data.javascript_data?.code || ""}
+        onChange={(v) => update({ code: v || undefined })}
+        placeholder="return input.amount * 2"
+        error={errors["javascript_data.code"]}
+        hint={
+          inputNames.length > 0
+            ? `The inputs are ${inputNames
+                .map((name) => `input.${name}`)
+                .join(", ")}.`
+            : undefined
+        }
+        names={{
+          inputs: inputNames,
+          variables: codeVariables.flatMap((v) => (v.name ? [v.name] : [])),
+        }}
+      />
+      <div>
+        <div className="font-medium text-foreground mb-1">Inputs</div>
+        <div className="text-muted-foreground text-sm mb-2">
+          Values the code gets from the flow, like {"{{arg('amount')}}"}.
+          Placeholders don&apos;t work in the code itself.
+        </div>
+        <div className="flex flex-col gap-3">
+          {inputs.map((input, i) => (
+            <div className="flex gap-2" key={i}>
+              <div className="grid grid-cols-2 gap-2 flex-auto">
+                <BaseInput
+                  field={`javascript_data.inputs.${i}.name`}
+                  placeholder="Name"
+                  value={input.name || ""}
+                  updateValue={(v) => updateInput(i, v, input.value || "")}
+                  errors={errors}
+                />
+                <BaseInput
+                  field={`javascript_data.inputs.${i}.value`}
+                  placeholder="Value"
+                  value={input.value || ""}
+                  updateValue={(v) => updateInput(i, input.name, v)}
+                  errors={errors}
+                  placeholders
+                />
+              </div>
+              <EditOnly>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="flex-none"
+                  onClick={() =>
+                    update({ inputs: inputs.filter((_, j) => i !== j) })
+                  }
+                >
+                  <MinusIcon className="h-5 w-5" />
+                </Button>
+              </EditOnly>
+            </div>
+          ))}
+          {inputs.length < javascriptMaxInputs && (
+            <EditOnly>
+              <div className="flex">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    update({ inputs: [...inputs, { name: "", value: "" }] })
+                  }
+                >
+                  <PlusIcon className="h-5 w-5" />
+                </Button>
+              </div>
+            </EditOnly>
+          )}
+        </div>
+      </div>
+      <div>
+        <div className="font-medium text-foreground mb-1">Stored variables</div>
+        <div className="text-muted-foreground text-sm mb-2">
+          Variables the code can read and change by name, like{" "}
+          {'variables.get({ name: "xp", scope: input.user.id })'}.
+        </div>
+        <div className="flex flex-col gap-3">
+          {codeVariables.map((v, i) => (
+            <div className="flex gap-2" key={i}>
+              <div className="grid grid-cols-2 gap-2 flex-auto">
+                <BaseInput
+                  field={`javascript_data.variables.${i}.name`}
+                  placeholder="Name"
+                  value={v.name || ""}
+                  updateValue={(name) =>
+                    updateVariable(i, name, v.variable_id || "")
+                  }
+                  errors={errors}
+                />
+                <BaseInput
+                  type="select"
+                  field={`javascript_data.variables.${i}.variable_id`}
+                  placeholder="Variable"
+                  options={appVariables?.map((av) => ({
+                    value: av!.id,
+                    label: av!.name,
+                  }))}
+                  value={v.variable_id || ""}
+                  updateValue={(id) => updateVariable(i, v.name, id)}
+                  errors={errors}
+                />
+              </div>
+              <EditOnly>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="flex-none"
+                  onClick={() =>
+                    update({
+                      variables: codeVariables.filter((_, j) => i !== j),
+                    })
+                  }
+                >
+                  <MinusIcon className="h-5 w-5" />
+                </Button>
+              </EditOnly>
+            </div>
+          ))}
+          {codeVariables.length < javascriptMaxVariables && (
+            <EditOnly>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() =>
+                    update({ variables: [...codeVariables, { name: "" }] })
+                  }
+                >
+                  <PlusIcon className="h-5 w-5" />
+                </Button>
+                <VariableCreateDialog
+                  onVariableCreated={(id) =>
+                    update({
+                      variables: [
+                        ...codeVariables,
+                        { name: "", variable_id: id },
+                      ],
+                    })
+                  }
+                >
+                  <Button variant="outline">New variable</Button>
+                </VariableCreateDialog>
+              </div>
+            </EditOnly>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function RandomInput({ data, updateData, errors }: InputProps) {
   const mode = data.random_mode || "number";
 
@@ -2272,15 +2924,27 @@ function RandomInput({ data, updateData, errors }: InputProps) {
         updateValue={(v) => updateData({ random_mode: v || undefined })}
         errors={errors}
       />
-      {mode === "item" ? (
-        <ListInput
-          field="random_items"
-          title="Items"
-          noun="item"
-          value={data.random_items || ""}
-          updateValue={(v) => updateData({ random_items: v || undefined })}
-          errors={errors}
-        />
+      {mode === "item" || mode === "items" ? (
+        <>
+          <ListInput
+            field="random_items"
+            title="Items"
+            noun="item"
+            value={data.random_items || ""}
+            updateValue={(v) => updateData({ random_items: v || undefined })}
+            errors={errors}
+          />
+          {mode === "items" && (
+            <BaseInput
+              field="random_count"
+              title="Count"
+              description="How many different items to pick, from 1 to 100."
+              value={data.random_count || ""}
+              updateValue={(v) => updateData({ random_count: v || undefined })}
+              errors={errors}
+            />
+          )}
+        </>
       ) : (
         <>
           <BaseInput
@@ -2322,7 +2986,7 @@ function LookupModeInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="lookup_mode"
-      title="Match Mode"
+      title="Match mode"
       description="How the key of a row has to match the value."
       options={[...lookupModes]}
       value={data.lookup_mode || "equal"}
@@ -2336,7 +3000,7 @@ function LookupIgnoreCaseInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="lookup_ignore_case"
-      title="Ignore Case"
+      title="Ignore case"
       description="If enabled, upper and lower case don't matter, so hello also matches Hello."
       value={!!data.lookup_ignore_case}
       updateValue={(v) => updateData({ lookup_ignore_case: v || undefined })}
@@ -2406,7 +3070,7 @@ function LookupRowsInput({ data, updateData, errors }: InputProps) {
         </DialogTrigger>
         <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Edit Table</DialogTitle>
+            <DialogTitle>Edit table</DialogTitle>
             <DialogDescription>
               Up to {lookupMaxRows} rows. Keys and values can use placeholders,
               like {"{{user.id}}"}.
@@ -2421,7 +3085,9 @@ function LookupRowsInput({ data, updateData, errors }: InputProps) {
                     <div>Value</div>
                   </div>
                   {/* Room for the remove buttons. */}
-                  <div className="w-10 flex-none" />
+                  <EditOnly>
+                    <div className="w-10 flex-none" />
+                  </EditOnly>
                 </div>
               )}
               <div className="flex flex-col gap-2">
@@ -2435,56 +3101,62 @@ function LookupRowsInput({ data, updateData, errors }: InputProps) {
                     onRemove={removeRow}
                   />
                 ))}
-                <div className="flex">
+                <EditOnly>
+                  <div className="flex">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Add row"
+                      onClick={() => setRows([...rows, { key: "", value: "" }])}
+                      disabled={rows.length >= lookupMaxRows}
+                    >
+                      <PlusIcon className="h-5 w-5" />
+                    </Button>
+                  </div>
+                </EditOnly>
+              </div>
+            </div>
+            <EditOnly>
+              <div>
+                <div className="font-medium text-foreground mb-1">
+                  Paste rows
+                </div>
+                <div className="text-muted-foreground text-sm mb-2">
+                  One row per line, as key = value, or copy two columns from a
+                  spreadsheet.
+                </div>
+                <Textarea
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  placeholder={"hello = Hi there!\nbye = See you later!"}
+                  className="min-h-24"
+                />
+                <div className="flex gap-2 mt-2">
                   <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Add row"
-                    onClick={() => setRows([...rows, { key: "", value: "" }])}
-                    disabled={rows.length >= lookupMaxRows}
+                    variant="secondary"
+                    onClick={() => addPasted(false)}
+                    disabled={!pasted.trim()}
                   >
-                    <PlusIcon className="h-5 w-5" />
+                    Add rows
                   </Button>
+                  <ConfirmDialog
+                    title="Replace all rows?"
+                    description="This removes the rows of the table and adds the pasted ones instead."
+                    onConfirm={() => addPasted(true)}
+                  >
+                    <Button variant="outline" disabled={!pasted.trim()}>
+                      Replace all rows
+                    </Button>
+                  </ConfirmDialog>
                 </div>
+                {pasteError && (
+                  <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
+                    <CircleAlertIcon className="h-5 w-5 flex-none" />
+                    <div>{pasteError}</div>
+                  </div>
+                )}
               </div>
-            </div>
-            <div>
-              <div className="font-medium text-foreground mb-1">Paste Rows</div>
-              <div className="text-muted-foreground text-sm mb-2">
-                One row per line, as key = value, or copy two columns from a
-                spreadsheet.
-              </div>
-              <Textarea
-                value={pasted}
-                onChange={(e) => setPasted(e.target.value)}
-                placeholder={"hello = Hi there!\nbye = See you later!"}
-                className="min-h-24"
-              />
-              <div className="flex gap-2 mt-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => addPasted(false)}
-                  disabled={!pasted.trim()}
-                >
-                  Add Rows
-                </Button>
-                <ConfirmDialog
-                  title="Replace all rows?"
-                  description="This removes the rows of the table and adds the pasted ones instead."
-                  onConfirm={() => addPasted(true)}
-                >
-                  <Button variant="outline" disabled={!pasted.trim()}>
-                    Replace All Rows
-                  </Button>
-                </ConfirmDialog>
-              </div>
-              {pasteError && (
-                <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
-                  <CircleAlertIcon className="h-5 w-5 flex-none" />
-                  <div>{pasteError}</div>
-                </div>
-              )}
-            </div>
+            </EditOnly>
           </div>
         </DialogContent>
       </Dialog>
@@ -2511,6 +3183,8 @@ const LookupRowInput = memo(function LookupRowInput({
   onChange: (index: number, newData: Partial<LookupRow>) => void;
   onRemove: (index: number) => void;
 }) {
+  const readOnly = useContext(FlowReadOnlyContext);
+
   return (
     <div>
       <div className="flex gap-2">
@@ -2520,23 +3194,27 @@ const LookupRowInput = memo(function LookupRowInput({
             placeholder="Key"
             value={row.key}
             onChange={(e) => onChange(index, { key: e.target.value })}
+            readOnly={readOnly}
           />
           <Input
             type="text"
             placeholder="Value"
             value={row.value}
             onChange={(e) => onChange(index, { value: e.target.value })}
+            readOnly={readOnly}
           />
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          className="flex-none"
-          aria-label="Remove row"
-          onClick={() => onRemove(index)}
-        >
-          <MinusIcon className="h-5 w-5" />
-        </Button>
+        <EditOnly>
+          <Button
+            variant="outline"
+            size="icon"
+            className="flex-none"
+            aria-label="Remove row"
+            onClick={() => onRemove(index)}
+          >
+            <MinusIcon className="h-5 w-5" />
+          </Button>
+        </EditOnly>
       </div>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
@@ -2553,7 +3231,7 @@ function LookupDefaultInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="textarea"
       field="lookup_default"
-      title="Default Value"
+      title="Default value"
       description="The result when no row matches. Leave empty to return nothing, which a Comparison Condition can check for."
       value={data.lookup_default || ""}
       updateValue={(v) => updateData({ lookup_default: v || undefined })}
@@ -2568,7 +3246,7 @@ function UserTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="user_target"
-      title="Target User"
+      title="Target user"
       value={data.user_target || ""}
       updateValue={(v) => updateData({ user_target: v || undefined })}
       errors={errors}
@@ -2582,7 +3260,7 @@ function GuildTargetInput({ type, data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="guild_target"
-      title="Target Guild"
+      title="Target server"
       description={
         type === "action_guild_get"
           ? undefined
@@ -2605,7 +3283,7 @@ function MemberBanDeleteMessageDurationInput({
     <BaseInput
       type="text"
       field="member_ban_delete_message_duration_seconds"
-      title="Delete Message Duration"
+      title="Delete message duration"
       description="Number of seconds to delete messages for."
       value={data.member_ban_delete_message_duration_seconds || ""}
       updateValue={(v) =>
@@ -2624,7 +3302,7 @@ function MemberTimeoutDurationInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="member_timeout_duration_seconds"
-      title="Timeout Duration"
+      title="Timeout duration"
       description="Number of seconds to timeout the user for."
       value={data.member_timeout_duration_seconds || ""}
       updateValue={(v) =>
@@ -2641,13 +3319,14 @@ function MemberNickInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="member_data"
-      title="Member Nickname"
+      title="Member nickname"
       value={data.member_data?.nick || ""}
       updateValue={(v) =>
         updateData({ member_data: v ? { nick: v } : undefined })
       }
       errors={errors}
       placeholders
+      emojis="native"
     />
   );
 }
@@ -2657,7 +3336,8 @@ function RobloxUserTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="roblox_user_target"
-      title="Roblox User Target"
+      title="Roblox user target"
+      description="The Roblox ID or username of the user. Discord users and IDs don't work here."
       value={data.roblox_user_target || ""}
       updateValue={(v) => updateData({ roblox_user_target: v || undefined })}
       errors={errors}
@@ -2671,8 +3351,8 @@ function RobloxLookupModeInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="roblox_lookup_mode"
-      title="Roblox Lookup Mode"
-      value={data.roblox_lookup_mode || ""}
+      title="Roblox lookup mode"
+      value={data.roblox_lookup_mode || "id"}
       options={[
         { label: "ID", value: "id" },
         { label: "Username", value: "username" },
@@ -2683,58 +3363,149 @@ function RobloxLookupModeInput({ data, updateData, errors }: InputProps) {
   );
 }
 
+function RobloxGroupIdInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="text"
+      field="roblox_group_id"
+      title="Roblox group ID"
+      description="The number in your group's link, like 123456 in roblox.com/communities/123456/name. The API key's owner needs permission to manage it."
+      value={data.roblox_group_id || ""}
+      updateValue={(v) => updateData({ roblox_group_id: v || undefined })}
+      errors={errors}
+      placeholders
+    />
+  );
+}
+
+function RobloxGroupRoleInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="text"
+      field="roblox_group_role"
+      title="Role"
+      description="The name, rank (1 to 255) or ID of the role."
+      value={data.roblox_group_role || ""}
+      updateValue={(v) => updateData({ roblox_group_role: v || undefined })}
+      errors={errors}
+      placeholders
+    />
+  );
+}
+
+function RobloxGroupRoleModeInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="select"
+      field="roblox_group_role_mode"
+      title="Mode"
+      value={data.roblox_group_role_mode || "set"}
+      options={[...robloxGroupRoleModes]}
+      updateValue={(v) =>
+        updateData({ roblox_group_role_mode: v || undefined })
+      }
+      errors={errors}
+    />
+  );
+}
+
+function RobloxJoinRequestActionInput({
+  data,
+  updateData,
+  errors,
+}: InputProps) {
+  return (
+    <BaseInput
+      type="select"
+      field="roblox_join_request_action"
+      title="Answer"
+      value={data.roblox_join_request_action || "accept"}
+      options={[...robloxJoinRequestActions]}
+      updateValue={(v) =>
+        updateData({ roblox_join_request_action: v || undefined })
+      }
+      errors={errors}
+    />
+  );
+}
+
 function MessageTemplateInput({ data, updateData, errors }: InputProps) {
-  const messages = useMessages();
+  const messages = useFlowMessages();
+  const installs = useBundleInstalls();
+  const readOnly = useContext(FlowReadOnlyContext);
+  const template = data.message_template_id
+    ? messages?.find((m) => m.id === data.message_template_id)
+    : undefined;
 
   const appId = useAppId();
 
+  // Grouped like the list of message templates: by folder, or else by the
+  // template they were added with.
+  const options = sortByGroup(
+    messages?.map((m) => ({
+      value: m.id,
+      label: m.name,
+      group: itemGroup(m as GroupableItem, installs)?.name,
+    })) ?? [],
+    (o) => o.group
+  );
+
   return (
-    <div className="flex space-x-2 items-end">
+    <>
       <BaseInput
-        type="select"
+        type="combobox"
         field="message_template_id"
-        title="Message Template"
+        title="Message template"
         description="Select a message template to use for the response."
-        options={messages?.map((m) => ({
-          value: m!.id,
-          label: m!.name,
-        }))}
+        placeholder="Select a message template"
+        options={options}
         value={data.message_template_id || ""}
         updateValue={(v) => updateData({ message_template_id: v || undefined })}
         errors={errors}
         clearable
+        beside={
+          !readOnly &&
+          (data.message_template_id ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="outline" size="icon" asChild>
+                  <Link
+                    href={{
+                      pathname: "/apps/[appId]/messages/[messageId]",
+                      query: {
+                        appId: appId,
+                        messageId: data.message_template_id,
+                      },
+                    }}
+                    target="_blank"
+                  >
+                    <PencilIcon className="h-5 w-5" />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Edit message template</TooltipContent>
+            </Tooltip>
+          ) : (
+            <MessageCreateDialog
+              onMessageCreated={(v) => updateData({ message_template_id: v })}
+            >
+              <Button variant="outline" size="icon">
+                <PlusIcon className="h-5 w-5" />
+              </Button>
+            </MessageCreateDialog>
+          ))
+        }
       />
-      {data.message_template_id ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="outline" size="icon" asChild>
-              <Link
-                href={{
-                  pathname: "/apps/[appId]/messages/[messageId]",
-                  query: { appId: appId, messageId: data.message_template_id },
-                }}
-                target="_blank"
-              >
-                <PencilIcon className="h-5 w-5" />
-              </Link>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Edit message template</TooltipContent>
-        </Tooltip>
-      ) : (
-        <MessageCreateDialog
-          onMessageCreated={(v) => updateData({ message_template_id: v })}
-        >
-          <Button variant="outline" size="icon">
-            <PlusIcon className="h-5 w-5" />
-          </Button>
-        </MessageCreateDialog>
+      {readOnly && template && (
+        <FlowMessageViewDialog name={template.name} message={template.data} />
       )}
-    </div>
+    </>
   );
 }
 
 function MessageDataInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
+
   if (data.message_template_id) {
     return null;
   }
@@ -2761,15 +3532,25 @@ function MessageDataInput({ data, updateData, errors }: InputProps) {
           }
           errors={errors}
           placeholders
+          emojis
         />
       )}
 
-      <MessageEditorDialog
-        onClose={(v) => updateData({ message_data: v })}
-        message={data.message_data || {}}
-      >
-        <Button className="w-full">Edit Message</Button>
-      </MessageEditorDialog>
+      {readOnly ? (
+        <FlowMessageViewDialog message={data.message_data} />
+      ) : (
+        <MessageEditorDialog
+          onClose={(v, changed) => {
+            // Opening the editor and backing out must not count as an edit of
+            // the flow, otherwise the command shows unsaved changes.
+            if (!changed) return;
+            updateData({ message_data: v });
+          }}
+          message={data.message_data || {}}
+        >
+          <Button className="w-full">Edit message</Button>
+        </MessageEditorDialog>
+      )}
 
       <AllowedMentionsDialog
         data={data}
@@ -2831,7 +3612,7 @@ function AllowedMentionsDialog({
       <div>
         <DialogTrigger asChild>
           <Button className="w-full" variant="secondary">
-            Configure Pings
+            Configure pings
           </Button>
         </DialogTrigger>
         {error && (
@@ -2843,7 +3624,7 @@ function AllowedMentionsDialog({
       </div>
       <DialogContent className="overflow-y-auto max-h-[90dvh]">
         <DialogHeader>
-          <DialogTitle>Configure Pings</DialogTitle>
+          <DialogTitle>Configure pings</DialogTitle>
           <DialogDescription>
             Choose which mentions in the message notify people. Mentions without
             a ping are still shown.
@@ -2869,7 +3650,7 @@ function AllowedMentionsDialog({
           {data.reply_target && (
             <BaseCheckbox
               field="message_data.allowed_mentions.replied_user"
-              title="Reply Author"
+              title="Reply author"
               description="The author of the message this replies to gets a notification."
               value={repliedUser}
               updateValue={(v) => update(parse, v)}
@@ -2887,7 +3668,7 @@ function MessageTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="message_target"
-      title="Target Message"
+      title="Target message"
       value={data.message_target || ""}
       updateValue={(v) => updateData({ message_target: v || undefined })}
       errors={errors}
@@ -2901,7 +3682,7 @@ function ReplyTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="reply_target"
-      title="Reply To"
+      title="Reply to"
       description="The message to reply to, in the same channel. Leave blank to not reply."
       value={data.reply_target || ""}
       updateValue={(v) => updateData({ reply_target: v || undefined })}
@@ -2924,11 +3705,11 @@ function ResponseTargetInput({ data, updateData, errors }: InputProps) {
       <BaseInput
         type="select"
         field="message_target"
-        title="Target Response"
+        title="Target response"
         value={other ? "other" : data.message_target || ""}
         options={[
-          { label: "Original Response", value: "@original" },
-          { label: "Other Response", value: "other" },
+          { label: "Original response", value: "@original" },
+          { label: "Other response", value: "other" },
         ]}
         updateValue={(v) => {
           setPickedOther(v === "other");
@@ -2956,7 +3737,7 @@ function MessageEphemeralInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="message_ephemeral"
-      title="Public Response"
+      title="Public response"
       description="If enabled, the response will be visible to everyone. If disabled, the response will only be visible to the user who triggered the flow."
       value={!data.message_ephemeral}
       updateValue={(v) => updateData({ message_ephemeral: !v || undefined })}
@@ -2984,6 +3765,7 @@ function EmojiDataInput({ data, updateData, errors }: InputProps) {
 const pollMaxAnswers = 10;
 
 function PollDataInput({ data, updateData, errors }: InputProps) {
+  const readOnly = useContext(FlowReadOnlyContext);
   const updateField = useCallback(
     (newData: Partial<PollData>) => {
       updateData({ poll_data: { ...data.poll_data, ...newData } });
@@ -3032,6 +3814,7 @@ function PollDataInput({ data, updateData, errors }: InputProps) {
         updateValue={(v) => updateField({ question: v || undefined })}
         errors={errors}
         placeholders
+        emojis="native"
       />
       <div>
         <div className="font-medium text-foreground mb-1">Answers</div>
@@ -3046,54 +3829,65 @@ function PollDataInput({ data, updateData, errors }: InputProps) {
             return (
               <div key={i}>
                 <div className="flex gap-2">
-                  <EmojiPicker
-                    onEmojiSelect={(emoji) =>
-                      updateAnswer(i, {
-                        emoji: emoji.native
-                          ? { name: emoji.name }
-                          : { id: emoji.id, name: emoji.name },
-                      })
-                    }
-                  >
-                    <Button size="icon" variant="outline" className="flex-none">
-                      {answer.emoji?.id ? (
-                        <img
-                          src={discordEmojiUrl(answer.emoji.id)}
-                          alt=""
-                          className="h-6 w-6"
-                        />
-                      ) : answer.emoji ? (
-                        <Twemoji options={{ className: "h-6 w-6" }}>
-                          {answer.emoji.name}
-                        </Twemoji>
-                      ) : (
-                        <SmileIcon className="h-6 w-6 text-foreground/80" />
-                      )}
-                    </Button>
-                  </EmojiPicker>
-                  {answer.emoji && (
-                    <div
-                      className="flex items-center cursor-pointer text-muted-foreground hover:text-foreground"
-                      onClick={() => updateAnswer(i, { emoji: undefined })}
+                  <PreviewInert className="flex-none">
+                    <EmojiPicker
+                      onEmojiSelect={(emoji) =>
+                        updateAnswer(i, {
+                          emoji: emoji.native
+                            ? { name: emoji.name }
+                            : { id: emoji.id, name: emoji.name },
+                        })
+                      }
                     >
-                      <XIcon className="h-5 w-5" />
-                    </div>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="flex-none"
+                      >
+                        {answer.emoji?.id ? (
+                          <img
+                            src={discordEmojiUrl(answer.emoji.id)}
+                            alt=""
+                            className="h-6 w-6"
+                          />
+                        ) : answer.emoji ? (
+                          <Twemoji options={{ className: "h-6 w-6" }}>
+                            {answer.emoji.name}
+                          </Twemoji>
+                        ) : (
+                          <SmileIcon className="h-6 w-6 text-foreground/80" />
+                        )}
+                      </Button>
+                    </EmojiPicker>
+                  </PreviewInert>
+                  {answer.emoji && (
+                    <EditOnly>
+                      <div
+                        className="flex items-center cursor-pointer text-muted-foreground hover:text-foreground"
+                        onClick={() => updateAnswer(i, { emoji: undefined })}
+                      >
+                        <XIcon className="h-5 w-5" />
+                      </div>
+                    </EditOnly>
                   )}
                   <div className="flex-auto">
                     <PlaceholderInput
                       value={answer.text || ""}
                       onChange={(v) => updateAnswer(i, { text: v })}
                       placeholder={`Answer ${i + 1}`}
+                      readOnly={readOnly}
                     />
                   </div>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="flex-none"
-                    onClick={() => removeAnswer(i)}
-                  >
-                    <MinusIcon className="h-5 w-5" />
-                  </Button>
+                  <EditOnly>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      className="flex-none"
+                      onClick={() => removeAnswer(i)}
+                    >
+                      <MinusIcon className="h-5 w-5" />
+                    </Button>
+                  </EditOnly>
                 </div>
                 {error && (
                   <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
@@ -3105,16 +3899,18 @@ function PollDataInput({ data, updateData, errors }: InputProps) {
             );
           })}
 
-          <div className="flex">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={addAnswer}
-              disabled={answers.length >= pollMaxAnswers}
-            >
-              <PlusIcon className="h-5 w-5" />
-            </Button>
-          </div>
+          <EditOnly>
+            <div className="flex">
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={addAnswer}
+                disabled={answers.length >= pollMaxAnswers}
+              >
+                <PlusIcon className="h-5 w-5" />
+              </Button>
+            </div>
+          </EditOnly>
         </div>
         {answersError && (
           <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
@@ -3135,7 +3931,7 @@ function PollDataInput({ data, updateData, errors }: InputProps) {
       />
       <BaseCheckbox
         field="poll_data.allow_multiselect"
-        title="Allow Multiple Answers"
+        title="Allow multiple answers"
         description="If enabled, people can vote for more than one answer."
         value={!!data.poll_data?.allow_multiselect}
         updateValue={(v) => updateField({ allow_multiselect: v || undefined })}
@@ -3179,364 +3975,509 @@ function channelTypeSupportsRateLimitPerUser(type = 0) {
   return type === 0 || type === 2 || type === 13 || type === 15 || type === 16;
 }
 
-function ChannelDataInput({ data, updateData, errors }: InputProps) {
-  const addOverwrite = useCallback(() => {
-    updateData({
-      channel_data: {
-        ...data.channel_data,
-        permission_overwrites: [
-          ...(data.channel_data?.permission_overwrites || []),
-          { type: 0, allow: "0", deny: "0" },
-        ],
-      },
-    });
-  }, [updateData, data]);
+// Public first, it's the default.
+const threadTypes = ["11", "12", "10"];
+const channelOnlyTypeOptions = channelTypeOptions.filter(
+  (o) => !threadTypes.includes(o.value)
+);
+const threadTypeOptions = threadTypes.map(
+  (value) => channelTypeOptions.find((o) => o.value === value)!
+);
 
-  const clearOverwrites = useCallback(() => {
-    updateData({
-      channel_data: { ...data.channel_data, permission_overwrites: [] },
-    });
-  }, [updateData, data]);
+function channelTypeLabel(type: number) {
+  return channelTypeOptions.find((o) => o.value === type.toString())?.label;
+}
 
-  const removeOverwrite = useCallback(
-    (i: number) => {
-      updateData({
-        channel_data: {
-          ...data.channel_data,
-          permission_overwrites:
-            data.channel_data?.permission_overwrites?.filter((_, j) => j !== i),
-        },
-      });
-    },
-    [updateData, data]
+// How many errors the settings with one of the prefixes have.
+function countErrors(errors: Record<string, string>, ...prefixes: string[]) {
+  return Object.keys(errors).filter((k) =>
+    prefixes.some((p) => k.startsWith(p))
+  ).length;
+}
+
+// The indexes of the permission overwrites that have an error.
+function overwriteErrorIndexes(errors: Record<string, string>) {
+  const res = new Set<number>();
+  for (const key of Object.keys(errors)) {
+    const m = key.match(/^channel_data\.permission_overwrites\.(\d+)/);
+    if (m) res.add(parseInt(m[1]));
+  }
+  return res;
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+// The dialog of the channel and thread blocks.
+function ChannelDialog({
+  title,
+  description,
+  summary,
+  errorCount,
+  children,
+}: {
+  title: string;
+  description: string;
+  // The parts that are set, joined with dots.
+  summary: (string | false | undefined)[];
+  errorCount: number;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog>
+      <FlowDialogTrigger
+        label={title}
+        summary={summary.filter(Boolean).join(" · ")}
+        errorCount={errorCount}
+      />
+      <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {/* min-w-0 lets long IDs truncate instead of widening the dialog. */}
+        <div className="space-y-6 min-w-0">{children}</div>
+      </DialogContent>
+    </Dialog>
   );
+}
 
-  const updateOverwrite = useCallback(
-    (i: number, newData: Partial<PermissionOverwriteData>) => {
-      updateData({
-        channel_data: {
-          ...data.channel_data,
-          permission_overwrites: data.channel_data?.permission_overwrites?.map(
-            (o, j) => (j === i ? { ...o, ...newData } : o)
-          ),
-        },
-      });
-    },
-    [updateData, data]
+// Placeholders aren't counted, they're only known when the block runs.
+function permissionCount(bitset?: string) {
+  const value = bitset || "0";
+  if (!/^[0-9]+$/.test(value)) return "?";
+  return decodePermissionsBitset(value).length;
+}
+
+// The @everyone role has the ID of the server. Saving "Everyone" as a role
+// with the placeholder keeps the data as it was, so older flows that use the
+// placeholder show up as Everyone too.
+const everyoneOverwriteId = "{{guild.id}}";
+
+function isEveryoneOverwrite(overwrite: PermissionOverwriteData) {
+  return (
+    overwrite.type !== 1 && /^\{\{\s*guild\.id\s*\}\}$/.test(overwrite.id ?? "")
   );
+}
+
+const overwriteKindOptions = [
+  { label: "Role", value: "role" },
+  { label: "User", value: "user" },
+  { label: "Everyone", value: "everyone" },
+];
+
+// One permission overwrite. Closed it shows who it's for and how many
+// permissions it allows and denies, like the cards of the modal editor.
+function OverwriteCard({
+  index,
+  overwrite,
+  open,
+  hasError,
+  onToggle,
+  onRemove,
+  onChange,
+  errors,
+}: {
+  index: number;
+  overwrite: PermissionOverwriteData;
+  open: boolean;
+  hasError: boolean;
+  onToggle: () => void;
+  onRemove: () => void;
+  onChange: (data: Partial<PermissionOverwriteData>) => void;
+  errors: Record<string, string>;
+}) {
+  const field = `channel_data.permission_overwrites.${index}`;
+  const kind = isEveryoneOverwrite(overwrite)
+    ? "everyone"
+    : overwrite.type === 1
+    ? "user"
+    : "role";
+  const label = overwriteKindOptions.find((o) => o.value === kind)!.label;
+
+  return (
+    <Card className="px-4 py-3">
+      <div className="flex items-center">
+        <button
+          type="button"
+          className="flex items-center space-x-1 flex-auto min-w-0 text-lg text-foreground/90 text-left"
+          onClick={onToggle}
+          aria-expanded={open}
+        >
+          <ChevronRightIcon
+            className={cn(
+              "h-6 w-6 flex-none transition-transform text-muted-foreground",
+              open && "rotate-90"
+            )}
+          />
+          <div className="flex-none">{label}</div>
+          {kind !== "everyone" && (
+            <div className="pl-1 text-sm italic font-light text-muted-foreground truncate">
+              {overwrite.id || "No ID yet"}
+            </div>
+          )}
+          {!open && (
+            <div className="pl-2 flex-none text-sm space-x-2">
+              <span className="text-green-600 dark:text-green-400">
+                +{permissionCount(overwrite.allow)}
+              </span>
+              <span className="text-red-600 dark:text-red-400">
+                −{permissionCount(overwrite.deny)}
+              </span>
+            </div>
+          )}
+          {hasError && (
+            <div className="pl-1 flex-none">
+              <CircleAlertIcon className="h-5 w-5 text-red-600 dark:text-red-400" />
+            </div>
+          )}
+        </button>
+        <EditOnly>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 flex-none"
+            onClick={onRemove}
+            aria-label="Remove overwrite"
+          >
+            <TrashIcon className="h-5 w-5" />
+          </Button>
+        </EditOnly>
+      </div>
+
+      {open && (
+        <div className="mt-3 space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex-none sm:w-40">
+              <BaseInput
+                type="select"
+                field={`${field}.type`}
+                title="Type"
+                value={kind}
+                options={overwriteKindOptions}
+                updateValue={(v) => {
+                  if (v === "everyone") {
+                    onChange({ type: 0, id: everyoneOverwriteId });
+                  } else {
+                    // The server ID is neither a role nor a user to keep.
+                    onChange({
+                      type: v === "user" ? 1 : 0,
+                      id: kind === "everyone" ? undefined : overwrite.id,
+                    });
+                  }
+                }}
+                errors={errors}
+              />
+            </div>
+            {kind === "everyone" ? (
+              <div className="flex-auto text-sm text-muted-foreground sm:pt-9">
+                Applies to every member of the server.
+              </div>
+            ) : (
+              <BaseInput
+                type="text"
+                field={`${field}.id`}
+                title={label}
+                value={overwrite.id || ""}
+                updateValue={(v) => onChange({ id: v || undefined })}
+                errors={errors}
+                placeholders
+              />
+            )}
+          </div>
+          <BasePermissionInput
+            field={`${field}.allow`}
+            title="Allow"
+            value={overwrite.allow || ""}
+            updateValue={(v) => onChange({ allow: v || undefined })}
+            errors={errors}
+            searchable
+          />
+          <BasePermissionInput
+            field={`${field}.deny`}
+            title="Deny"
+            value={overwrite.deny || ""}
+            updateValue={(v) => onChange({ deny: v || undefined })}
+            errors={errors}
+            searchable
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ChannelDataInput({
+  data,
+  updateData,
+  errors,
+  children,
+  edit,
+}: InputProps & { children?: ReactNode; edit?: boolean }) {
+  const channel = data.channel_data;
+  const overwrites = channel?.permission_overwrites ?? [];
+  const type = channel?.type ?? 0;
+
+  // The overwrite that is open. They start closed, the list can get long.
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const errorIndexes = overwriteErrorIndexes(errors);
+
+  const updateChannel = (newData: Partial<NonNullable<typeof channel>>) =>
+    updateData({ channel_data: { ...channel, ...newData } });
+
+  const setOverwrites = (permission_overwrites: PermissionOverwriteData[]) =>
+    updateChannel({ permission_overwrites });
+
+  const addOverwrite = () => {
+    setOverwrites([...overwrites, { type: 0, allow: "0", deny: "0" }]);
+    setOpenIndex(overwrites.length);
+  };
+
+  const clearOverwrites = () => {
+    setOverwrites([]);
+    setOpenIndex(null);
+  };
+
+  const removeOverwrite = (i: number) => {
+    setOverwrites(overwrites.filter((_, j) => j !== i));
+    setOpenIndex((open) =>
+      open === null || open === i ? null : open > i ? open - 1 : open
+    );
+  };
+
+  const updateOverwrite = (
+    i: number,
+    newData: Partial<PermissionOverwriteData>
+  ) =>
+    setOverwrites(
+      overwrites.map((o, j) => (j === i ? { ...o, ...newData } : o))
+    );
 
   // Changing the type only hides the inputs that don't apply to it. Without
   // also dropping their values, a topic entered while the type was "Text"
   // would still be sent for a voice channel, which Discord rejects.
-  const updateType = useCallback(
-    (type: number) => {
-      const channelData = { ...data.channel_data, type };
+  const updateType = (newType: number) => {
+    const channelData = { ...channel, type: newType };
 
-      if (!channelTypeSupportsNSFW(type)) channelData.nsfw = undefined;
-      if (!channelTypeSupportsTopic(type)) channelData.topic = undefined;
-      if (!channelTypeSupportsRateLimitPerUser(type))
-        channelData.rate_limit_per_user = undefined;
-      if (!channelTypeSupportsVoice(type)) {
-        channelData.bitrate = undefined;
-        channelData.user_limit = undefined;
-      }
+    if (!channelTypeSupportsNSFW(newType)) channelData.nsfw = undefined;
+    if (!channelTypeSupportsTopic(newType)) channelData.topic = undefined;
+    if (!channelTypeSupportsRateLimitPerUser(newType))
+      channelData.rate_limit_per_user = undefined;
+    if (!channelTypeSupportsVoice(newType)) {
+      channelData.bitrate = undefined;
+      channelData.user_limit = undefined;
+    }
+    // Categories can't be in a category.
+    if (newType === 4) channelData.parent = undefined;
 
-      updateData({ channel_data: channelData });
-    },
-    [updateData, data]
-  );
+    updateData({ channel_data: channelData });
+  };
+
+  const summary = [
+    // Edits don't change the type, it only picks the settings to show.
+    (!edit || channel?.type !== undefined) &&
+      (channelTypeLabel(type) ?? "Channel"),
+    channel?.name,
+    overwrites.length > 0 && plural(overwrites.length, "overwrite"),
+  ];
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button className="w-full">Configure Channel</Button>
-      </DialogTrigger>
-      <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Configure Channel</DialogTitle>
-          <DialogDescription>
-            Configure your channel here! A channel must have one of the
-            available types and a name. All other fields are optional.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <div className="flex space-x-3">
+    <ChannelDialog
+      title="Configure channel"
+      description={
+        edit
+          ? "All settings are optional."
+          : "A channel needs a type and a name. Everything else is optional."
+      }
+      summary={summary}
+      errorCount={countErrors(errors, "channel_data")}
+    >
+      <MessageCollapsibleSection
+        title="General"
+        className="space-y-4"
+        animate={false}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex-none sm:w-56">
             <BaseInput
               type="select"
-              field={`channel_data.type`}
+              field="channel_data.type"
               title="Type"
-              value={data.channel_data?.type?.toString() || "0"}
-              options={[
-                {
-                  label: "Text",
-                  value: "0",
-                },
-                {
-                  label: "Voice",
-                  value: "2",
-                },
-                {
-                  label: "Category",
-                  value: "4",
-                },
-                {
-                  label: "Announcement",
-                  value: "5",
-                },
-                {
-                  label: "Stage",
-                  value: "13",
-                },
-                {
-                  label: "Forum",
-                  value: "15",
-                },
-                {
-                  label: "Media",
-                  value: "16",
-                },
-              ]}
+              value={type.toString()}
+              options={channelOnlyTypeOptions}
               updateValue={(v) => updateType(parseInt(v) || 0)}
               errors={errors}
             />
-
-            {channelTypeSupportsNSFW(data.channel_data?.type) && (
-              <BaseCheckbox
-                field="channel_data.nsfw"
-                title="NSFW"
-                value={data.channel_data?.nsfw || false}
-                updateValue={(v) =>
-                  updateData({
-                    channel_data: {
-                      ...data.channel_data,
-                      nsfw: v,
-                    },
-                  })
-                }
-                errors={errors}
-              />
-            )}
           </div>
-
           <BaseInput
             type="text"
             field="channel_data.name"
             title="Name"
-            description="The name for the channel."
-            value={data.channel_data?.name || ""}
-            updateValue={(v) =>
-              updateData({
-                channel_data: { ...data.channel_data, name: v || undefined },
-              })
-            }
+            value={channel?.name || ""}
+            updateValue={(v) => updateChannel({ name: v || undefined })}
             errors={errors}
             placeholders
+            emojis="native"
           />
+        </div>
 
-          {channelTypeSupportsTopic(data.channel_data?.type) && (
+        {channelTypeSupportsTopic(type) && (
+          <div className="flex flex-col gap-3 sm:flex-row">
             <BaseInput
               type="text"
               field="channel_data.topic"
               title="Topic"
               description="The topic for the channel."
-              value={data.channel_data?.topic || ""}
-              updateValue={(v) =>
-                updateData({
-                  channel_data: {
-                    ...data.channel_data,
-                    topic: v || undefined,
-                  },
-                })
-              }
+              value={channel?.topic || ""}
+              updateValue={(v) => updateChannel({ topic: v || undefined })}
               errors={errors}
               placeholders
+              emojis="native"
             />
-          )}
-
-          {channelTypeSupportsRateLimitPerUser(data.channel_data?.type) && (
-            <BaseInput
-              type="text"
-              field="channel_data.rate_limit_per_user"
-              title="Slowmode"
-              description="How many seconds users must wait between messages (0-21600, max 6 hours). 0 turns slowmode off. Leave empty to skip it."
-              value={data.channel_data?.rate_limit_per_user || ""}
-              updateValue={(v) =>
-                updateData({
-                  channel_data: {
-                    ...data.channel_data,
-                    rate_limit_per_user: v || undefined,
-                  },
-                })
-              }
-              errors={errors}
-              placeholders
-            />
-          )}
-
-          {channelTypeSupportsVoice(data.channel_data?.type) && (
-            <>
-              <BaseInput
-                type="text"
-                field="channel_data.bitrate"
-                title="Bitrate"
-                description="The bitrate for the channel."
-                value={data.channel_data?.bitrate || ""}
-                updateValue={(v) =>
-                  updateData({
-                    channel_data: {
-                      ...data.channel_data,
-                      bitrate: v || undefined,
-                    },
-                  })
-                }
+            {channelTypeSupportsNSFW(type) && (
+              <BaseCheckbox
+                field="channel_data.nsfw"
+                title="NSFW"
+                description="Age-restricted."
+                value={channel?.nsfw || false}
+                updateValue={(v) => updateChannel({ nsfw: v })}
                 errors={errors}
-                placeholders
               />
-              <BaseInput
-                type="text"
-                field="channel_data.user_limit"
-                title="User Limit"
-                description="The user limit for the channel."
-                value={data.channel_data?.user_limit?.toString() || ""}
-                updateValue={(v) =>
-                  updateData({
-                    channel_data: {
-                      ...data.channel_data,
-                      user_limit: v || undefined,
-                    },
-                  })
-                }
-                errors={errors}
-                placeholders
-              />
-            </>
-          )}
+            )}
+          </div>
+        )}
+      </MessageCollapsibleSection>
 
-          {data.channel_data?.type !== 4 && (
-            <BaseInput
-              type="text"
-              field="channel_data.parent"
-              title="Category"
-              description="The category that the channel will be created in."
-              value={data.channel_data?.parent || ""}
-              updateValue={(v) =>
-                updateData({
-                  channel_data: {
-                    ...data.channel_data,
-                    parent: v || undefined,
-                  },
-                })
-              }
-              errors={errors}
-              placeholders
-            />
-          )}
-
+      <MessageCollapsibleSection
+        title="Placement and limits"
+        className="space-y-4"
+        animate={false}
+      >
+        {type !== 4 && (
           <BaseInput
             type="text"
-            field="channel_data.position"
-            title="Position"
-            description="The position for the channel."
-            value={data.channel_data?.position?.toString() || ""}
+            field="channel_data.parent"
+            title="Category"
+            description={
+              edit
+                ? "The category to move the channel to. Leave empty to keep its current category."
+                : "The category to create the channel in. Leave empty for no category."
+            }
+            value={channel?.parent || ""}
+            updateValue={(v) => updateChannel({ parent: v || undefined })}
+            errors={errors}
+            placeholders
+          />
+        )}
+
+        <BaseInput
+          type="text"
+          field="channel_data.position"
+          title="Position"
+          description="Where the channel sits in its category, from 0 at the top. Text and voice channels are counted separately."
+          placeholder="e.g. 0"
+          value={channel?.position?.toString() || ""}
+          updateValue={(v) => updateChannel({ position: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+
+        {channelTypeSupportsRateLimitPerUser(type) && (
+          <BaseInput
+            type="text"
+            field="channel_data.rate_limit_per_user"
+            title="Slowmode"
+            description="How many seconds users must wait between messages (0-21600, max 6 hours). 0 turns slowmode off. Leave empty to skip it."
+            value={channel?.rate_limit_per_user || ""}
             updateValue={(v) =>
-              updateData({
-                channel_data: {
-                  ...data.channel_data,
-                  position: v || undefined,
-                },
-              })
+              updateChannel({ rate_limit_per_user: v || undefined })
             }
             errors={errors}
             placeholders
           />
+        )}
 
-          <div className="space-y-3">
-            <div className="font-medium text-foreground">
-              Permission Overwrites
-            </div>
-
-            {data.channel_data?.permission_overwrites?.map((overwrite, i) => (
-              <Card className="space-y-3 p-3 -mx-1" key={i}>
-                <BaseInput
-                  type="select"
-                  field={`channel_data.permission_overwrites.${i}.type`}
-                  title="Type"
-                  value={overwrite.type?.toString() || "0"}
-                  options={[
-                    {
-                      label: "Role",
-                      value: "0",
-                    },
-                    {
-                      label: "User",
-                      value: "1",
-                    },
-                  ]}
-                  updateValue={(v) =>
-                    updateOverwrite(i, {
-                      type: parseInt(v) || 0,
-                    })
-                  }
-                  errors={errors}
-                />
-                <BaseInput
-                  type="text"
-                  field={`channel_data.permission_overwrites.${i}.id`}
-                  title={overwrite.type === 0 ? "Role" : "User"}
-                  description="Used to identify the input in your flow."
-                  value={overwrite.id || ""}
-                  updateValue={(v) =>
-                    updateOverwrite(i, {
-                      id: v || undefined,
-                    })
-                  }
-                  errors={errors}
-                  placeholders
-                />
-                <BasePermissionInput
-                  field={`channel_data.permission_overwrites.${i}.allow`}
-                  title="Allow"
-                  value={overwrite.allow || ""}
-                  updateValue={(v) =>
-                    updateOverwrite(i, {
-                      allow: v || undefined,
-                    })
-                  }
-                  errors={errors}
-                />
-                <BasePermissionInput
-                  field={`channel_data.permission_overwrites.${i}.deny`}
-                  title="Deny"
-                  value={overwrite.deny || ""}
-                  updateValue={(v) =>
-                    updateOverwrite(i, {
-                      deny: v || undefined,
-                    })
-                  }
-                  errors={errors}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="flex gap-2"
-                  onClick={() => removeOverwrite(i)}
-                >
-                  <TrashIcon className="h-4 w-4" />
-                  <div>Remove Overwrite</div>
-                </Button>
-              </Card>
-            ))}
+        {channelTypeSupportsVoice(type) && (
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <BaseInput
+              type="text"
+              field="channel_data.bitrate"
+              title="Bitrate"
+              description="The bitrate for the channel."
+              value={channel?.bitrate || ""}
+              updateValue={(v) => updateChannel({ bitrate: v || undefined })}
+              errors={errors}
+              placeholders
+            />
+            <BaseInput
+              type="text"
+              field="channel_data.user_limit"
+              title="User limit"
+              description="The user limit for the channel."
+              value={channel?.user_limit?.toString() || ""}
+              updateValue={(v) => updateChannel({ user_limit: v || undefined })}
+              errors={errors}
+              placeholders
+            />
           </div>
+        )}
+      </MessageCollapsibleSection>
 
-          <div className="flex space-x-3">
-            <Button onClick={addOverwrite}>Add Overwrite</Button>
-            <Button variant="outline" onClick={clearOverwrites}>
-              Clear Overwrites
-            </Button>
+      {children}
+
+      <MessageCollapsibleSection
+        title="Permission overwrites"
+        defaultOpen={false}
+        className="space-y-4"
+        animate={false}
+        count={
+          <span className="inline-flex items-center gap-1">
+            {overwrites.length}
+            {errorIndexes.size > 0 && (
+              <CircleAlertIcon className="h-4 w-4 text-red-600 dark:text-red-400" />
+            )}
+          </span>
+        }
+      >
+        {edit && (
+          <div className="text-sm text-muted-foreground">
+            Leave empty to keep the channel&apos;s overwrites. The ones you add
+            replace all of them.
           </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+        )}
+
+        {overwrites.map((overwrite, i) => (
+          <OverwriteCard
+            key={i}
+            index={i}
+            overwrite={overwrite}
+            open={openIndex === i}
+            hasError={errorIndexes.has(i)}
+            onToggle={() => setOpenIndex(openIndex === i ? null : i)}
+            onRemove={() => removeOverwrite(i)}
+            onChange={(d) => updateOverwrite(i, d)}
+            errors={errors}
+          />
+        ))}
+
+        <EditOnly>
+          <div className="space-x-3">
+            <Button onClick={addOverwrite}>Add overwrite</Button>
+            {overwrites.length > 0 && (
+              <ConfirmDialog
+                title="Are you sure that you want to clear the overwrites?"
+                description="This removes all permission overwrites of the channel."
+                onConfirm={clearOverwrites}
+              >
+                <Button variant="outline">Clear overwrites</Button>
+              </ConfirmDialog>
+            )}
+          </div>
+        </EditOnly>
+      </MessageCollapsibleSection>
+    </ChannelDialog>
   );
 }
 
@@ -3546,7 +4487,7 @@ function ForumPostDataInput({ data, updateData, errors }: InputProps) {
       <BaseInput
         type="text"
         field="channel_data.name"
-        title="Post Title"
+        title="Post title"
         value={data.channel_data?.name || ""}
         updateValue={(v) =>
           updateData({
@@ -3577,121 +4518,184 @@ function ForumPostDataInput({ data, updateData, errors }: InputProps) {
   );
 }
 
-function ThreadDataInput({ data, updateData, errors }: InputProps) {
+const threadEditSettings = [
+  {
+    field: "archived",
+    title: "Archive thread",
+    description:
+      "Only for threads. A new message unarchives it unless it's locked.",
+  },
+  {
+    field: "locked",
+    title: "Lock thread",
+    description:
+      "Only for threads. Only moderators can unarchive a locked thread.",
+  },
+] as const;
+
+// Edit channel can also archive and lock threads.
+function ChannelEditDataInput(props: InputProps) {
+  const { data, updateData, errors } = props;
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button className="w-full">Configure Thread</Button>
-      </DialogTrigger>
-      <DialogContent className="overflow-y-auto max-h-[90dvh] max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Configure Thread</DialogTitle>
-          <DialogDescription>
-            Configure your thread here! A thread must have a name and can be
-            associated with a message or be independent.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <BaseInput
-            type="text"
-            field="channel_data.parent"
-            title="Parent Channel"
-            description="The parent channel that the thread will be created in."
-            value={data.channel_data?.parent || ""}
-            updateValue={(v) =>
-              updateData({
-                channel_data: {
-                  ...data.channel_data,
-                  parent: v || undefined,
-                },
-              })
-            }
-            errors={errors}
-            placeholders
-          />
-
-          <BaseInput
-            type="text"
-            field="message_target"
-            title="Message Target"
-            description="The message to start the thread from. Leave blank to create an independent thread."
-            value={data.message_target || ""}
-            updateValue={(v) =>
-              updateData({
-                message_target: v || undefined,
-              })
-            }
-            errors={errors}
-            placeholders
-          />
-
-          {!data.message_target && (
-            <BaseInput
-              type="select"
-              field={`channel_data.type`}
-              title="Type"
-              value={data.channel_data?.type?.toString() || "11"}
-              options={[
-                {
-                  label: "Public Thread",
-                  value: "11",
-                },
-                {
-                  label: "Private Thread",
-                  value: "12",
-                },
-                {
-                  label: "Announcement Thread",
-                  value: "10 ",
-                },
-              ]}
+    <ChannelDataInput {...props} edit>
+      <MessageCollapsibleSection
+        title="Threads and posts"
+        defaultOpen={false}
+        className="space-y-4"
+        animate={false}
+        count={
+          countErrors(
+            errors,
+            "channel_data.archived",
+            "channel_data.locked",
+            "channel_data.applied_tags"
+          ) > 0 ? (
+            <CircleAlertIcon className="h-4 w-4 text-red-600 dark:text-red-400" />
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {threadEditSettings.map(({ field, title, description }) => (
+            <BaseKeepSelect
+              key={field}
+              field={`channel_data.${field}`}
+              title={title}
+              description={description}
+              value={data.channel_data?.[field]?.toString() ?? ""}
               updateValue={(v) =>
                 updateData({
                   channel_data: {
                     ...data.channel_data,
-                    type: parseInt(v) || undefined,
+                    [field]: v ? v === "true" : undefined,
                   },
                 })
               }
               errors={errors}
             />
-          )}
+          ))}
+        </div>
+        <BaseInput
+          type="text"
+          field="channel_data.applied_tags"
+          title="Post tags"
+          description="Only for forum and media posts. Names or IDs of up to 5 of the forum's tags, separated by commas. Leave empty to keep the post's current tags."
+          value={data.channel_data?.applied_tags || ""}
+          updateValue={(v) =>
+            updateData({
+              channel_data: {
+                ...data.channel_data,
+                applied_tags: v || undefined,
+              },
+            })
+          }
+          errors={errors}
+          placeholders
+        />
+      </MessageCollapsibleSection>
+    </ChannelDataInput>
+  );
+}
 
+function ThreadDataInput({ data, updateData, errors }: InputProps) {
+  const channel = data.channel_data;
+  // The service creates a public thread without a type.
+  const type = channel?.type || 11;
+  const updateChannel = (newData: Partial<NonNullable<typeof channel>>) =>
+    updateData({ channel_data: { ...channel, ...newData } });
+
+  // A thread started from a message takes its type from the message's channel.
+  const summary = [
+    data.message_target
+      ? "Thread from a message"
+      : channelTypeLabel(type) ?? "Thread",
+    channel?.name,
+  ];
+
+  return (
+    <ChannelDialog
+      title="Configure thread"
+      description="A thread needs a name. It can start from a message or on its own."
+      summary={summary}
+      errorCount={countErrors(errors, "channel_data", "message_target")}
+    >
+      <MessageCollapsibleSection
+        title="General"
+        className="space-y-4"
+        animate={false}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row">
+          {!data.message_target && (
+            <div className="flex-none sm:w-56">
+              <BaseInput
+                type="select"
+                field="channel_data.type"
+                title="Type"
+                value={type.toString()}
+                options={threadTypeOptions}
+                updateValue={(v) => {
+                  const newType = parseInt(v) || undefined;
+                  updateChannel({
+                    type: newType,
+                    // Only private threads can be invitable.
+                    invitable: newType === 12 ? channel?.invitable : undefined,
+                  });
+                }}
+                errors={errors}
+              />
+            </div>
+          )}
           <BaseInput
             type="text"
             field="channel_data.name"
             title="Name"
-            description="The name for the channel."
-            value={data.channel_data?.name || ""}
-            updateValue={(v) =>
-              updateData({
-                channel_data: { ...data.channel_data, name: v || undefined },
-              })
-            }
+            value={channel?.name || ""}
+            updateValue={(v) => updateChannel({ name: v || undefined })}
             errors={errors}
             placeholders
+            emojis="native"
           />
-
-          {(!data.channel_data?.type || data.channel_data.type === 0) && (
-            <BaseCheckbox
-              field="channel_data.invitable"
-              title="Invitable"
-              description="Whether non-moderators can add new members to the thread."
-              value={data.channel_data?.invitable || false}
-              updateValue={(v) =>
-                updateData({
-                  channel_data: {
-                    ...data.channel_data,
-                    invitable: v,
-                  },
-                })
-              }
-              errors={errors}
-            />
-          )}
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <BaseInput
+          type="text"
+          field="channel_data.parent"
+          title="Parent channel"
+          description="The channel to create the thread in."
+          value={channel?.parent || ""}
+          updateValue={(v) => updateChannel({ parent: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+
+        {type === 12 && !data.message_target && (
+          <BaseCheckbox
+            field="channel_data.invitable"
+            title="Invitable"
+            description="Members who aren't moderators can add others to the thread."
+            value={channel?.invitable ?? true}
+            updateValue={(v) => updateChannel({ invitable: v })}
+            errors={errors}
+          />
+        )}
+      </MessageCollapsibleSection>
+
+      <MessageCollapsibleSection
+        title="Starter message"
+        className="space-y-4"
+        animate={false}
+      >
+        <BaseInput
+          type="text"
+          field="message_target"
+          title="Message target"
+          description="The message to start the thread from. Leave empty to create a thread on its own."
+          value={data.message_target || ""}
+          updateValue={(v) => updateData({ message_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      </MessageCollapsibleSection>
+    </ChannelDialog>
   );
 }
 
@@ -3700,11 +4704,42 @@ function ChannelTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="channel_target"
-      title="Target Channel"
+      title="Target channel"
       value={data.channel_target || ""}
       updateValue={(v) => updateData({ channel_target: v || undefined })}
       errors={errors}
       placeholders
+    />
+  );
+}
+
+function PersonaNameInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="text"
+      field="persona_name"
+      title="Name"
+      description="The name the message is sent with instead of the bot's."
+      value={data.persona_name || ""}
+      updateValue={(v) => updateData({ persona_name: v || undefined })}
+      errors={errors}
+      placeholders
+    />
+  );
+}
+
+function PersonaAvatarUrlInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="text"
+      field="persona_avatar_url"
+      title="Avatar URL"
+      description="URL of the avatar the message is sent with. Leave empty for Discord's default avatar."
+      value={data.persona_avatar_url || ""}
+      updateValue={(v) => updateData({ persona_avatar_url: v || undefined })}
+      errors={errors}
+      placeholders
+      imageUpload
     />
   );
 }
@@ -3718,7 +4753,7 @@ function ForwardSourceChannelTargetInput({
     <BaseInput
       type="text"
       field="channel_target"
-      title="Message Channel"
+      title="Message channel"
       description="The channel the message to forward is in. Leave blank to use the channel the flow runs in."
       value={data.channel_target || ""}
       updateValue={(v) => updateData({ channel_target: v || undefined })}
@@ -3733,7 +4768,7 @@ function ForwardChannelTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="forward_channel_target"
-      title="Forward To"
+      title="Forward to"
       description="The channel to forward the message to."
       value={data.forward_channel_target || ""}
       updateValue={(v) =>
@@ -3749,7 +4784,7 @@ function VoiceSelfMuteInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="voice_self_mute"
-      title="Mute Self"
+      title="Mute self"
       description="If enabled, the bot joins the voice channel muted."
       value={!!data.voice_self_mute}
       updateValue={(v) => updateData({ voice_self_mute: v || undefined })}
@@ -3762,10 +4797,155 @@ function VoiceSelfDeafInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="voice_self_deaf"
-      title="Deafen Self"
+      title="Deafen self"
       description="If enabled, the bot joins the voice channel deafened."
       value={!!data.voice_self_deaf}
       updateValue={(v) => updateData({ voice_self_deaf: v || undefined })}
+      errors={errors}
+    />
+  );
+}
+
+const voiceStateChangeOptions = [
+  { label: "Unchanged", value: "unchanged" },
+  { label: "On", value: "true" },
+  { label: "Off", value: "false" },
+];
+
+function MemberVoiceMuteInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="select"
+      field="member_voice_mute"
+      title="Server Mute"
+      value={String(data.member_voice_mute ?? "") || "unchanged"}
+      options={voiceStateChangeOptions}
+      updateValue={(v) =>
+        updateData({
+          member_voice_mute: v && v !== "unchanged" ? v : undefined,
+        })
+      }
+      errors={errors}
+    />
+  );
+}
+
+function MemberVoiceDeafInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="select"
+      field="member_voice_deaf"
+      title="Server Deafen"
+      value={String(data.member_voice_deaf ?? "") || "unchanged"}
+      options={voiceStateChangeOptions}
+      updateValue={(v) =>
+        updateData({
+          member_voice_deaf: v && v !== "unchanged" ? v : undefined,
+        })
+      }
+      errors={errors}
+    />
+  );
+}
+
+function AudioChannelTargetInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseInput
+      type="text"
+      field="channel_target"
+      title="Voice channel"
+      description="The voice channel to play the audio in. The bot joins it, or moves there from another channel of the server."
+      value={data.channel_target || ""}
+      updateValue={(v) => updateData({ channel_target: v || undefined })}
+      errors={errors}
+      placeholders
+    />
+  );
+}
+
+function AudioAssetInput({ data, updateData, errors }: InputProps) {
+  const appId = useAppId();
+  const assetId = data.audio_asset_id || "";
+  const { data: asset } = useAssetQuery(appId, assetId);
+  const sound = asset?.success ? asset.data : undefined;
+
+  const createMutation = useAssetCreateMutation(appId, "sounds");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const error = errors.audio_asset_id;
+
+  const onFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const toastId = toast.loading("Uploading sound...");
+    createMutation.mutate(file, {
+      onSuccess: (res) => {
+        if (res.success) {
+          updateData({ audio_asset_id: res.data.id });
+        } else {
+          toast.error(
+            `Failed to upload sound: ${res.error.message} (${res.error.code})`
+          );
+        }
+      },
+      onError: (err) => {
+        toast.error(`Failed to upload sound: ${err.message}`);
+      },
+      onSettled: () => {
+        toast.dismiss(toastId);
+        e.target.value = "";
+      },
+    });
+  };
+
+  return (
+    <div>
+      <div className="font-medium text-foreground mb-2">Sound</div>
+      <div className="text-muted-foreground text-sm mb-2">
+        The sound to play. Upload an audio file like an MP3, M4A, WAV or OGG
+        file, up to 2 minutes long and 8 MB. Its volume is evened out on upload.
+      </div>
+      {sound && (
+        <div className="mb-2 space-y-2">
+          <div className="text-sm truncate">{sound.name}</div>
+          <audio controls src={sound.url} className="w-full" />
+        </div>
+      )}
+      <EditOnly>
+        <Button
+          variant="outline"
+          className="w-full"
+          disabled={createMutation.isPending}
+          onClick={() => inputRef.current?.click()}
+        >
+          {assetId ? "Replace sound" : "Upload sound"}
+        </Button>
+        <input
+          type="file"
+          accept="audio/*"
+          className="hidden"
+          ref={inputRef}
+          onChange={onFileUpload}
+        />
+      </EditOnly>
+      {error && (
+        <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
+          <CircleAlertIcon className="h-5 w-5 flex-none" />
+          <div>{error}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AudioLeaveAfterInput({ data, updateData, errors }: InputProps) {
+  return (
+    <BaseCheckbox
+      field="audio_leave_after"
+      title="Leave when done"
+      description="If enabled, the bot leaves the voice channel once the sound ended. Otherwise it stays until a Leave voice channel block runs."
+      value={!!data.audio_leave_after}
+      updateValue={(v) => updateData({ audio_leave_after: v || undefined })}
       errors={errors}
     />
   );
@@ -3789,7 +4969,7 @@ function StatusDataInput({ data, updateData, errors }: InputProps) {
       <BaseInput
         type="select"
         field="status_data.activity_type"
-        title="Activity Type"
+        title="Activity type"
         options={activityTypeOptions}
         value={(data.status_data?.activity_type || 0).toString()}
         updateValue={(v) =>
@@ -3807,16 +4987,17 @@ function StatusDataInput({ data, updateData, errors }: InputProps) {
       />
       <BaseInput
         field="status_data.activity_name"
-        title="Activity Name"
+        title="Activity name"
         value={data.status_data?.activity_name || ""}
         updateValue={(v) => updateField({ activity_name: v || undefined })}
         errors={errors}
         placeholders
+        emojis="native"
       />
       {data.status_data?.activity_type !== 4 && (
         <BaseInput
           field="status_data.activity_state"
-          title="Second Line"
+          title="Second line"
           description="Optional text shown under the activity name."
           value={data.status_data?.activity_state || ""}
           updateValue={(v) => updateField({ activity_state: v || undefined })}
@@ -3839,18 +5020,181 @@ function StatusDataInput({ data, updateData, errors }: InputProps) {
   );
 }
 
+// A server setting picked from a list, of the Edit server block. A function
+// declaration, as settingInputs calls it before this point of the file.
+function guildChoiceInput(setting: GuildChoiceSetting) {
+  const { title, description, options } = guildChoiceSettings[setting];
+
+  return function GuildChoiceInput({ data, updateData, errors }: InputProps) {
+    return (
+      <BaseInput
+        type="select"
+        field={setting}
+        title={title}
+        description={description}
+        options={options}
+        value={String(data[setting] ?? "")}
+        updateValue={(v) => updateData({ [setting]: v || undefined })}
+        errors={errors}
+        clearable
+      />
+    );
+  };
+}
+
+function ServerProfileDataInput({ data, updateData, errors }: InputProps) {
+  const updateField = (newData: Partial<ServerProfileData>) =>
+    updateData({
+      server_profile_data: { ...data.server_profile_data, ...newData },
+    });
+
+  const reset = !!data.server_profile_data?.reset;
+  const nameStyle = data.server_profile_data?.name_style;
+
+  return (
+    <>
+      <BaseCheckbox
+        field="server_profile_data.reset"
+        title="Reset profile"
+        description="Reset the nickname, avatar, banner, about me and name style to the bot's own."
+        value={reset}
+        updateValue={(v) =>
+          updateData({ server_profile_data: v ? { reset: true } : {} })
+        }
+        errors={errors}
+      />
+      {!reset && (
+        <>
+          <BaseInput
+            field="server_profile_data.nick"
+            title="Nickname"
+            description="Leave empty to keep the current one."
+            value={data.server_profile_data?.nick || ""}
+            updateValue={(v) => updateField({ nick: v || undefined })}
+            errors={errors}
+            placeholders
+          />
+          <BaseInput
+            field="server_profile_data.avatar_url"
+            title="Avatar URL"
+            description="PNG, JPEG, GIF or WebP up to 10 MB. Leave empty to keep the current one."
+            value={data.server_profile_data?.avatar_url || ""}
+            updateValue={(v) => updateField({ avatar_url: v || undefined })}
+            errors={errors}
+            placeholders
+            imageUpload
+          />
+          <BaseInput
+            field="server_profile_data.banner_url"
+            title="Banner URL"
+            description="PNG, JPEG, GIF or WebP up to 10 MB. Leave empty to keep the current one."
+            value={data.server_profile_data?.banner_url || ""}
+            updateValue={(v) => updateField({ banner_url: v || undefined })}
+            errors={errors}
+            placeholders
+            imageUpload
+          />
+          <BaseInput
+            type="textarea"
+            field="server_profile_data.bio"
+            title="About Me"
+            description="Leave empty to keep the current one."
+            value={data.server_profile_data?.bio || ""}
+            updateValue={(v) => updateField({ bio: v || undefined })}
+            errors={errors}
+            placeholders
+          />
+          <BaseInput
+            type="select"
+            field="server_profile_data.name_style.font"
+            title="Name font"
+            description="Shows in servers and in the bot's profile."
+            options={[
+              { value: "keep", label: "Keep current" },
+              ...nameStyleFonts,
+            ]}
+            value={nameStyle?.font || "keep"}
+            updateValue={(font) =>
+              updateField({
+                name_style:
+                  font === "keep"
+                    ? undefined
+                    : {
+                        effect: "solid",
+                        colors: [defaultNameStyleColors[0].toString()],
+                        ...nameStyle,
+                        font,
+                      },
+              })
+            }
+            errors={errors}
+          />
+          {nameStyle && (
+            <>
+              <BaseInput
+                type="select"
+                field="server_profile_data.name_style.effect"
+                title="Name effect"
+                description="Shows in the bot's profile with the colors below. Servers show the role color instead."
+                options={[...nameStyleEffects]}
+                value={nameStyle.effect || ""}
+                updateValue={(effect) =>
+                  updateField({
+                    name_style: {
+                      ...nameStyle,
+                      effect,
+                      colors: colorsForEffect(effect, nameStyle.colors, (i) =>
+                        defaultNameStyleColors[i].toString()
+                      ),
+                    },
+                  })
+                }
+                errors={errors}
+              />
+              {nameStyle.colors.map((color, i) => (
+                <BaseColorInput
+                  key={i}
+                  field={`server_profile_data.name_style.colors.${i}`}
+                  title={
+                    nameStyle.colors.length > 1
+                      ? `Name color ${i + 1}`
+                      : "Name color"
+                  }
+                  value={color}
+                  updateValue={(v) =>
+                    updateField({
+                      name_style: {
+                        ...nameStyle,
+                        colors: nameStyle.colors.map((c, j) =>
+                          j === i ? v : c
+                        ),
+                      },
+                    })
+                  }
+                  errors={errors}
+                />
+              ))}
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 function RoleDataInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       type="text"
       field="role_data"
-      title="Role Name"
+      title="Role name"
       value={data.role_data?.name || ""}
       updateValue={(v) =>
         updateData({ role_data: v ? { name: v } : undefined })
       }
       errors={errors}
       placeholders
+      emojis="native"
     />
   );
 }
@@ -3860,7 +5204,7 @@ function RoleTargetInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="text"
       field="role_target"
-      title="Target Role"
+      title="Target role"
       value={data.role_target || ""}
       updateValue={(v) => updateData({ role_target: v || undefined })}
       errors={errors}
@@ -3870,7 +5214,8 @@ function RoleTargetInput({ data, updateData, errors }: InputProps) {
 }
 
 function VariableIdInput({ data, updateData, errors }: InputProps) {
-  const variables = useVariables();
+  const variables = useFlowVariables();
+  const readOnly = useContext(FlowReadOnlyContext);
 
   const appId = useAppId();
 
@@ -3889,51 +5234,58 @@ function VariableIdInput({ data, updateData, errors }: InputProps) {
         errors={errors}
         clearable
       />
-      {data.variable_id ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="outline" size="icon" asChild>
-              <Link
-                href={{
-                  pathname: "/apps/[appId]/variables/[variableId]",
-                  query: { appId: appId, variableId: data.variable_id },
-                }}
-                target="_blank"
-              >
-                <PencilIcon className="h-5 w-5" />
-              </Link>
+      {!readOnly &&
+        (data.variable_id ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" size="icon" asChild>
+                <Link
+                  href={{
+                    pathname: "/apps/[appId]/variables/[variableId]",
+                    query: { appId: appId, variableId: data.variable_id },
+                  }}
+                  target="_blank"
+                >
+                  <PencilIcon className="h-5 w-5" />
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Manage variable</TooltipContent>
+          </Tooltip>
+        ) : (
+          <VariableCreateDialog
+            onVariableCreated={(v) => updateData({ variable_id: v })}
+          >
+            <Button variant="outline" size="icon">
+              <PlusIcon className="h-5 w-5" />
             </Button>
-          </TooltipTrigger>
-          <TooltipContent>Manage variable</TooltipContent>
-        </Tooltip>
-      ) : (
-        <VariableCreateDialog
-          onVariableCreated={(v) => updateData({ variable_id: v })}
-        >
-          <Button variant="outline" size="icon">
-            <PlusIcon className="h-5 w-5" />
-          </Button>
-        </VariableCreateDialog>
-      )}
+          </VariableCreateDialog>
+        ))}
     </div>
   );
 }
 
 function VariableScopeInput({ data, updateData, errors }: InputProps) {
-  const variables = useVariables();
+  const variables = useFlowVariables();
+  const readOnly = useContext(FlowReadOnlyContext);
 
   const scoped = useMemo(() => {
     const variable = variables?.find((v) => v?.id === data.variable_id);
     return variable?.scoped;
   }, [variables, data]);
 
-  useEffect(() => {
-    if (scoped === false) {
-      updateData({ variable_scope: undefined });
-    }
-  }, [scoped, updateData]);
+  const hasScope = !!data.variable_scope?.trim();
+  // Shown for unscoped variables too while a scope is left, so it can be
+  // cleared.
+  if (!scoped && !hasScope) return null;
 
-  if (!scoped) return null;
+  // Previews don't show validation.
+  let error: string | undefined;
+  if (!readOnly && scoped === false) {
+    error = "The variable isn't scoped, so the scope is ignored.";
+  } else if (!readOnly && scoped && !hasScope) {
+    error = "Scoped variables need a scope.";
+  }
 
   return (
     <BaseInput
@@ -3942,7 +5294,7 @@ function VariableScopeInput({ data, updateData, errors }: InputProps) {
       title="Scope"
       value={data.variable_scope || ""}
       updateValue={(v) => updateData({ variable_scope: v || undefined })}
-      errors={errors}
+      errors={error ? { ...errors, variable_scope: error } : errors}
       placeholders
     />
   );
@@ -3968,6 +5320,58 @@ function VariableOperationInput({ data, updateData, errors }: InputProps) {
   );
 }
 
+function VariableListInput({ data, updateData, errors }: InputProps) {
+  const variables = useFlowVariables();
+  const scoped = variables?.find((v) => v?.id === data.variable_id)?.scoped;
+
+  return (
+    <>
+      <BaseInput
+        type="select"
+        field="variable_sort"
+        title="Order"
+        options={[...variableListSorts]}
+        value={data.variable_sort || "value_desc"}
+        updateValue={(v) => updateData({ variable_sort: v || undefined })}
+        errors={errors}
+      />
+      {/* Unscoped variables have one value, so there's nothing to filter.
+          Shown while a prefix is left, so it can be cleared. */}
+      {(scoped || data.variable_scope_prefix) && (
+        <BaseInput
+          field="variable_scope_prefix"
+          title="Scope starts with"
+          description="Only values whose scope starts with this, like {{guild.id}}: for one server. All values if empty."
+          value={data.variable_scope_prefix || ""}
+          updateValue={(v) =>
+            updateData({ variable_scope_prefix: v || undefined })
+          }
+          errors={errors}
+          placeholders
+        />
+      )}
+      <BaseInput
+        field="variable_limit"
+        title="Number of values"
+        description="From 1 to 100. Defaults to 10."
+        value={data.variable_limit || ""}
+        updateValue={(v) => updateData({ variable_limit: v || undefined })}
+        errors={errors}
+        placeholders
+      />
+      <BaseInput
+        field="variable_skip"
+        title="Skip"
+        description="How many values to skip first, like 10 for the second page of 10."
+        value={data.variable_skip || ""}
+        updateValue={(v) => updateData({ variable_skip: v || undefined })}
+        errors={errors}
+        placeholders
+      />
+    </>
+  );
+}
+
 function VariableValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
@@ -3983,6 +5387,7 @@ function VariableValueInput({ data, updateData, errors }: InputProps) {
 }
 
 function ConditionCompareBaseValueInput({
+  type,
   data,
   updateData,
   errors,
@@ -3990,7 +5395,12 @@ function ConditionCompareBaseValueInput({
   return (
     <BaseInput
       field="condition_base_value"
-      title="Base Value"
+      title={type === "control_if" ? "Condition" : "Base value"}
+      description={
+        type === "control_if"
+          ? "A placeholder that is true or false, like {{result('count') > 5}}. Yes runs if it's true, yes or 1, No otherwise."
+          : undefined
+      }
       value={data.condition_base_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4019,19 +5429,19 @@ function ConditionItemCompareModeInput({
     <BaseInput
       type="select"
       field="condition_item_mode"
-      title="Comparison Mode"
+      title="Comparison mode"
       options={[
         { value: "equal", label: "Equal" },
-        { value: "not_equal", label: "Not Equal" },
-        { value: "greater_than", label: "Greater Than" },
-        { value: "less_than", label: "Less Than" },
-        { value: "greater_than_or_equal", label: "Greater Than or Equal" },
-        { value: "less_than_or_equal", label: "Less Than or Equal" },
+        { value: "not_equal", label: "Not equal" },
+        { value: "greater_than", label: "Greater than" },
+        { value: "less_than", label: "Less than" },
+        { value: "greater_than_or_equal", label: "Greater than or equal" },
+        { value: "less_than_or_equal", label: "Less than or equal" },
         { value: "contains", label: "Contains" },
-        { value: "starts_with", label: "Starts With" },
-        { value: "ends_with", label: "Ends With" },
+        { value: "starts_with", label: "Starts with" },
+        { value: "ends_with", label: "Ends with" },
         ...oneOfModes,
-        { value: "contains_any", label: "Contains Any Of" },
+        { value: "contains_any", label: "Contains any of" },
       ]}
       value={data.condition_item_mode || ""}
       updateValue={(v) =>
@@ -4063,7 +5473,7 @@ function ConditionItemCompareValueInput({
     return (
       <ListInput
         field="condition_item_value"
-        title="Comparison Values"
+        title="Comparison values"
         noun="value"
         value={value}
         updateValue={updateValue}
@@ -4078,7 +5488,7 @@ function ConditionItemCompareValueInput({
       // aren't hidden in a single-line input.
       type={value.includes("\n") ? "textarea" : "text"}
       field="condition_item_value"
-      title="Comparison Value"
+      title="Comparison value"
       value={value}
       updateValue={updateValue}
       errors={errors}
@@ -4133,7 +5543,7 @@ function ConditionItemIgnoreCaseInput({
   return (
     <BaseCheckbox
       field="condition_item_ignore_case"
-      title="Ignore Case"
+      title="Ignore case"
       description="If enabled, upper and lower case don't matter, so gtg also matches GTG."
       value={!!data.condition_item_ignore_case}
       updateValue={(v) =>
@@ -4148,7 +5558,7 @@ function ConditionUserBaseValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="condition_base_value"
-      title="Base User"
+      title="Base user"
       value={data.condition_base_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4166,14 +5576,14 @@ function ConditionItemUserModeInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="condition_item_mode"
-      title="Comparison Mode"
+      title="Comparison mode"
       options={[
         { value: "equal", label: "Equal" },
-        { value: "not_equal", label: "Not Equal" },
-        { value: "has_role", label: "Has Role" },
-        { value: "not_has_role", label: "Does Not Have Role" },
-        { value: "has_permission", label: "Has Permission" },
-        { value: "not_has_permission", label: "Does Not Have Permission" },
+        { value: "not_equal", label: "Not equal" },
+        { value: "has_role", label: "Has role" },
+        { value: "not_has_role", label: "Does not have role" },
+        { value: "has_permission", label: "Has permission" },
+        { value: "not_has_permission", label: "Does not have permission" },
       ]}
       value={data.condition_item_mode || ""}
       updateValue={(v) => updateData({ condition_item_mode: v || undefined })}
@@ -4190,7 +5600,7 @@ function ConditionItemUserValueInput({ data, updateData, errors }: InputProps) {
     return (
       <BaseInput
         field="condition_item_value"
-        title="Comparison Role"
+        title="Comparison role"
         value={data.condition_item_value || ""}
         updateValue={(v) =>
           updateData({
@@ -4208,7 +5618,7 @@ function ConditionItemUserValueInput({ data, updateData, errors }: InputProps) {
     return (
       <BasePermissionInput
         field="condition_item_value"
-        title="Comparison Permission"
+        title="Comparison permission"
         value={data.condition_item_value || "0"}
         updateValue={(v) =>
           updateData({
@@ -4223,7 +5633,7 @@ function ConditionItemUserValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="condition_item_value"
-      title="Comparison User"
+      title="Comparison user"
       value={data.condition_item_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4244,7 +5654,7 @@ function ConditionChannelBaseValueInput({
   return (
     <BaseInput
       field="condition_base_value"
-      title="Base Channel"
+      title="Base channel"
       value={data.condition_base_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4266,10 +5676,10 @@ function ConditionItemChannelModeInput({
     <BaseInput
       type="select"
       field="condition_item_mode"
-      title="Comparison Mode"
+      title="Comparison mode"
       options={[
         { value: "equal", label: "Equal" },
-        { value: "not_equal", label: "Not Equal" },
+        { value: "not_equal", label: "Not equal" },
       ]}
       value={data.condition_item_mode || ""}
       updateValue={(v) => updateData({ condition_item_mode: v || undefined })}
@@ -4286,7 +5696,7 @@ function ConditionItemChannelValueInput({
   return (
     <BaseInput
       field="condition_item_value"
-      title="Comparison Channel"
+      title="Comparison channel"
       value={data.condition_item_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4303,7 +5713,7 @@ function ConditionRoleBaseValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="condition_base_value"
-      title="Base Role"
+      title="Base role"
       value={data.condition_base_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4321,10 +5731,10 @@ function ConditionItemRoleModeInput({ data, updateData, errors }: InputProps) {
     <BaseInput
       type="select"
       field="condition_item_mode"
-      title="Comparison Mode"
+      title="Comparison mode"
       options={[
         { value: "equal", label: "Equal" },
-        { value: "not_equal", label: "Not Equal" },
+        { value: "not_equal", label: "Not equal" },
       ]}
       value={data.condition_item_mode || ""}
       updateValue={(v) => updateData({ condition_item_mode: v || undefined })}
@@ -4337,7 +5747,7 @@ function ConditionItemRoleValueInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="condition_item_value"
-      title="Comparison Role"
+      title="Comparison role"
       value={data.condition_item_value || ""}
       updateValue={(v) =>
         updateData({
@@ -4354,8 +5764,8 @@ function ConditionAllowMultipleInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseCheckbox
       field="condition_allow_multiple"
-      title="Allow Multiple"
-      description="Allow multiple conditions to be met. If disabled, only the first condition that is met will be executed."
+      title="Allow multiple"
+      description="Allow multiple conditions to be met. If off, only the first condition that is met runs."
       value={data.condition_allow_multiple || false}
       updateValue={(v) =>
         updateData({ condition_allow_multiple: v || undefined })
@@ -4369,7 +5779,7 @@ function ControlLoopCountInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="loop_count"
-      title="Loop Count"
+      title="Loop count"
       description="The number of times to run the loop."
       value={data.loop_count || ""}
       updateValue={(v) =>
@@ -4387,7 +5797,7 @@ function ControlSleepDurationInput({ data, updateData, errors }: InputProps) {
   return (
     <BaseInput
       field="sleep_duration_seconds"
-      title="Wait Duration"
+      title="Wait duration"
       description="The number of seconds to wait before continuing, up to 30 days. Waits over 5 seconds end the current run and continue later, so responses only work if the flow continues within 15 minutes."
       value={data.sleep_duration_seconds || ""}
       updateValue={(v) =>
@@ -4397,6 +5807,118 @@ function ControlSleepDurationInput({ data, updateData, errors }: InputProps) {
       }
       errors={errors}
       placeholders
+    />
+  );
+}
+
+function WaitReplyInput({ type, data, updateData, errors }: InputProps) {
+  const anyone = data.wait_from === "anyone";
+  const dm = data.wait_location === "dm";
+
+  return (
+    <>
+      <BaseInput
+        type="select"
+        field="wait_from"
+        title="Wait for"
+        description="Who has to reply: one user, or anyone but bots."
+        options={[...waitFromOptions]}
+        value={data.wait_from || "user"}
+        updateValue={(v) =>
+          updateData({ wait_from: v === "user" ? undefined : v })
+        }
+        errors={errors}
+      />
+      {!anyone && (
+        <BaseInput
+          field="user_target"
+          title="User"
+          description="Leave empty for the user the flow runs for, like the one who used the command."
+          value={data.user_target || ""}
+          updateValue={(v) => updateData({ user_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      <BaseInput
+        type="select"
+        field="wait_location"
+        title="Wait in"
+        description={
+          dm
+            ? "The bot's DMs with the user, like after a Send direct message block."
+            : undefined
+        }
+        options={[...waitLocationOptions]}
+        value={data.wait_location || "channel"}
+        updateValue={(v) =>
+          updateData({ wait_location: v === "channel" ? undefined : v })
+        }
+        errors={errors}
+      />
+      {!dm && (
+        <BaseInput
+          field="channel_target"
+          title="Channel"
+          description="Leave empty for the channel the flow runs in."
+          value={data.channel_target || ""}
+          updateValue={(v) => updateData({ channel_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      {type === "suspend_wait_reaction" && (
+        <BaseInput
+          field="message_target"
+          title="Message"
+          description="The message to react to, like the result of a Create channel message block. Leave empty for any message in the channel."
+          value={data.message_target || ""}
+          updateValue={(v) => updateData({ message_target: v || undefined })}
+          errors={errors}
+          placeholders
+        />
+      )}
+      <BaseInput
+        field="wait_timeout_seconds"
+        title="Timeout"
+        description="Seconds to wait before Timed out runs, up to 7 days. Leave empty for 5 minutes. Responses to the command only work for 15 minutes, so use a Create channel message block after that."
+        value={data.wait_timeout_seconds || ""}
+        placeholder="300"
+        updateValue={(v) =>
+          updateData({ wait_timeout_seconds: v || undefined })
+        }
+        errors={errors}
+        placeholders
+      />
+    </>
+  );
+}
+
+// A yes or no setting of a block that edits something, where "" keeps what it
+// is. Select items can't have an empty value, so "keep" stands for it.
+function BaseKeepSelect({
+  value,
+  updateValue,
+  ...props
+}: {
+  field: string;
+  title: string;
+  description?: ReactNode;
+  value: string;
+  updateValue: (value: string) => void;
+  errors: Record<string, string>;
+}) {
+  return (
+    <BaseInput
+      {...props}
+      type="select"
+      options={[
+        { value: "keep", label: "Keep current" },
+        { value: "true", label: "Yes" },
+        { value: "false", label: "No" },
+      ]}
+      value={value || "keep"}
+      updateValue={(v) => updateValue(v === "keep" ? "" : v)}
     />
   );
 }
@@ -4413,11 +5935,16 @@ function BaseInput({
   updateValue,
   placeholders,
   disablePlaceholderBrackets,
+  emojis,
   clearable,
+  imageUpload,
+  beside,
 }: {
-  type?: "text" | "textarea" | "select";
+  // "combobox" is a select with a search, for long lists.
+  type?: "text" | "textarea" | "select" | "combobox";
   field: string;
-  options?: { value: string; label: string }[];
+  // A group is only shown by a combobox.
+  options?: { value: string; label: string; group?: string }[];
   // Left out for an input beside others, like the value of a header.
   title?: string;
   description?: ReactNode;
@@ -4425,107 +5952,166 @@ function BaseInput({
   value: string;
   placeholder?: string;
   updateValue: (value: string) => void;
-  placeholders?: boolean;
+  // "parameters" offers only the flow's parameters.
+  placeholders?: boolean | "parameters";
   disablePlaceholderBrackets?: boolean;
+  // Adds an emoji picker, "native" without custom emojis for fields that
+  // Discord shows as plain text.
+  emojis?: boolean | "native";
   clearable?: boolean;
+  // Shows a button that uploads an image as an asset and puts in its URL.
+  imageUpload?: boolean;
+  // Buttons next to the input, like one that creates what it selects.
+  beside?: ReactNode;
 }) {
   const error = errors[field];
+  // Previews can still open selects and scroll through text to read them.
+  const readOnly = useContext(FlowReadOnlyContext);
+  const update = readOnly ? () => {} : updateValue;
+  const showPlaceholders = !!placeholders && !readOnly;
 
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const onPlaceholderSelect = useCallback(
-    (placeholder: string) => {
-      const value = disablePlaceholderBrackets
-        ? placeholder
-        : `{{${placeholder}}}`;
-
+  const insertText = useCallback(
+    (text: string) => {
       const element =
         type === "textarea" ? textareaRef.current : inputRef.current;
 
-      if (!element) return;
-
-      const start = element.selectionStart ?? 0;
-      const end = element.selectionEnd ?? 0;
-
-      const newValue =
-        element.value.substring(0, start) +
-        value +
-        element.value.substring(end);
-
-      updateValue(newValue);
+      insertAtCursor(element, text, updateValue);
     },
-    [inputRef, textareaRef, type, updateValue, disablePlaceholderBrackets]
+    [inputRef, textareaRef, type, updateValue]
+  );
+
+  const onPlaceholderSelect = useCallback(
+    (placeholder: string) =>
+      insertText(
+        disablePlaceholderBrackets ? placeholder : `{{${placeholder}}}`
+      ),
+    [insertText, disablePlaceholderBrackets]
+  );
+
+  const showEmojis = !!emojis && type !== "select" && !readOnly;
+  const actions = (showPlaceholders || showEmojis) && (
+    <div className="flex flex-none items-center gap-1">
+      {showEmojis && (
+        <EmojiInsertButton
+          onSelect={insertText}
+          nativeOnly={emojis === "native"}
+        />
+      )}
+      {showPlaceholders && (
+        <FlowPlaceholderExplorer
+          onSelect={onPlaceholderSelect}
+          hideBrackets={disablePlaceholderBrackets}
+          field={field}
+          onlyParameters={placeholders === "parameters"}
+        />
+      )}
+    </div>
+  );
+
+  const withUpload = imageUpload && !readOnly;
+  const sideBySide = withUpload || !!beside;
+  const control = (
+    <div
+      className={cn(
+        // Without a title the buttons sit beside the input.
+        !title && actions && "flex items-center gap-1",
+        sideBySide ? "flex-auto" : title && "mt-2"
+      )}
+    >
+      {type === "textarea" ? (
+        <Textarea
+          value={value}
+          onChange={(e) => update(e.target.value)}
+          ref={textareaRef}
+          placeholder={placeholder}
+          readOnly={readOnly}
+        />
+      ) : type === "combobox" ? (
+        <EntitySelect
+          items={options?.map((o) => ({
+            id: o.value,
+            name: o.label,
+            group: o.group,
+          }))}
+          value={value || null}
+          onChange={(v) => update(v ?? "")}
+          placeholder={placeholder ?? "Select"}
+          searchPlaceholder="Search..."
+          emptyText="Nothing found."
+          clearable={clearable && !readOnly}
+          wide
+        />
+      ) : type === "select" ? (
+        <Select value={value} onValueChange={(v) => update(v)}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options?.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+            {clearable && (
+              <EditOnly>
+                <SelectSeparator />
+                <Button
+                  className="w-full px-2"
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    updateValue("");
+                  }}
+                >
+                  Clear selection
+                </Button>
+              </EditOnly>
+            )}
+          </SelectContent>
+        </Select>
+      ) : placeholders ? (
+        <PlaceholderInput
+          value={value}
+          onChange={(v) => update(v)}
+          ref={inputRef}
+          placeholder={placeholder}
+          readOnly={readOnly}
+        />
+      ) : (
+        <Input
+          type="text"
+          value={value}
+          onChange={(e) => update(e.target.value)}
+          ref={inputRef}
+          placeholder={placeholder}
+          readOnly={readOnly}
+        />
+      )}
+      {!title && actions}
+    </div>
   );
 
   return (
     <div className="flex-auto">
-      {title && <div className="font-medium text-foreground">{title}</div>}
-      {description ? (
-        <div className="text-muted-foreground text-sm mt-1">{description}</div>
-      ) : null}
-      <div className={cn("relative", title && "mt-2")}>
-        {type === "textarea" ? (
-          <Textarea
-            value={value}
-            onChange={(e) => updateValue(e.target.value)}
-            ref={textareaRef}
-            placeholder={placeholder}
-            // Room for the placeholder explorer in the corner.
-            className={cn(placeholders && "pr-10")}
-          />
-        ) : type === "select" ? (
-          <Select value={value} onValueChange={(v) => updateValue(v)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {options?.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-              {clearable && (
-                <>
-                  <SelectSeparator />
-                  <Button
-                    className="w-full px-2"
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      updateValue("");
-                    }}
-                  >
-                    Clear Selection
-                  </Button>
-                </>
-              )}
-            </SelectContent>
-          </Select>
-        ) : placeholders ? (
-          <PlaceholderInput
-            value={value}
-            onChange={(v) => updateValue(v)}
-            ref={inputRef}
-            placeholder={placeholder}
-          />
-        ) : (
-          <Input
-            type="text"
-            value={value}
-            onChange={(e) => updateValue(e.target.value)}
-            ref={inputRef}
-            placeholder={placeholder}
-          />
-        )}
-        {placeholders && (
-          <FlowPlaceholderExplorer
-            onSelect={onPlaceholderSelect}
-            hideBrackets={disablePlaceholderBrackets}
-            field={field}
-          />
-        )}
-      </div>
+      {title && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-medium text-foreground">{title}</div>
+          {actions}
+        </div>
+      )}
+      {sideBySide ? (
+        <div className={cn("flex gap-2", title && "mt-2")}>
+          {control}
+          {withUpload && <ImageUploadButton onImageUploaded={updateValue} />}
+          {beside}
+        </div>
+      ) : (
+        control
+      )}
+      <FieldDescription>{description}</FieldDescription>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
           <CircleAlertIcon className="h-5 w-5 flex-none" />
@@ -4534,6 +6120,12 @@ function BaseInput({
       )}
     </div>
   );
+}
+
+// Help text of a field, under its input.
+function FieldDescription({ children }: { children?: ReactNode }) {
+  if (!children) return null;
+  return <div className="text-muted-foreground text-sm mt-2">{children}</div>;
 }
 
 function BaseCheckbox({
@@ -4556,10 +6148,10 @@ function BaseCheckbox({
   return (
     <div>
       <div className="font-medium text-foreground mb-2">{title}</div>
-      {description ? (
-        <div className="text-muted-foreground text-sm mb-2">{description}</div>
-      ) : null}
-      <Switch checked={value} onCheckedChange={updateValue} />
+      <PreviewInert>
+        <Switch checked={value} onCheckedChange={updateValue} />
+      </PreviewInert>
+      <FieldDescription>{description}</FieldDescription>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
           <CircleAlertIcon className="h-5 w-5 flex-none" />
@@ -4610,9 +6202,6 @@ function BaseMultiSelect({
   return (
     <div>
       <div className="font-medium text-foreground mb-2">{title}</div>
-      {description ? (
-        <div className="text-muted-foreground text-sm mb-2">{description}</div>
-      ) : null}
       {searchable ? (
         <Popover modal>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
@@ -4661,6 +6250,7 @@ function BaseMultiSelect({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      <FieldDescription>{description}</FieldDescription>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
           <CircleAlertIcon className="h-5 w-5 flex-none" />
@@ -4711,17 +6301,19 @@ function BaseColorInput({
           placeholder="#ff0000 or {{ placeholder }}"
           placeholders
         />
-        <Button
-          variant="link"
-          size="sm"
-          className="px-0 h-auto mt-1"
-          onClick={() => {
-            setTextMode(false);
-            if (color === undefined) updateValue("");
-          }}
-        >
-          Use the color picker
-        </Button>
+        <EditOnly>
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0 h-auto mt-1"
+            onClick={() => {
+              setTextMode(false);
+              if (color === undefined) updateValue("");
+            }}
+          >
+            Use the color picker
+          </Button>
+        </EditOnly>
       </div>
     );
   }
@@ -4731,23 +6323,23 @@ function BaseColorInput({
   return (
     <div className="flex-auto">
       <div className="font-medium text-foreground">{title}</div>
-      {description ? (
-        <div className="text-muted-foreground text-sm mt-1">{description}</div>
-      ) : null}
-      <div className="mt-2">
+      <PreviewInert className="mt-2">
         <ColorPicker
           value={color}
           onChange={(v) => updateValue(v === undefined ? "" : v.toString())}
         />
-      </div>
-      <Button
-        variant="link"
-        size="sm"
-        className="px-0 h-auto mt-1"
-        onClick={() => setTextMode(true)}
-      >
-        Use a placeholder instead
-      </Button>
+      </PreviewInert>
+      <FieldDescription>{description}</FieldDescription>
+      <EditOnly>
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0 h-auto mt-1"
+          onClick={() => setTextMode(true)}
+        >
+          Use a placeholder instead
+        </Button>
+      </EditOnly>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
           <CircleAlertIcon className="h-5 w-5 flex-none" />
@@ -4832,36 +6424,42 @@ function BaseEmojiPicker({
   return (
     <div className="flex-none">
       <div className="font-medium text-foreground mb-2">{title}</div>
-      {description ? (
-        <div className="text-muted-foreground text-sm mb-2">{description}</div>
-      ) : null}
       <div className="flex">
-        <EmojiPicker onEmojiSelect={onChange}>
-          <Button size="icon" variant="outline">
-            {emoji?.id ? (
-              <img src={discordEmojiUrl(emoji.id)} alt="" className="h-6 w-6" />
-            ) : emoji ? (
-              <Twemoji
-                options={{
-                  className: "h-6 w-6",
-                }}
-              >
-                {emoji.name}
-              </Twemoji>
-            ) : (
-              <SmileIcon className="h-6 w-6 text-foreground/80" />
-            )}
-          </Button>
-        </EmojiPicker>
+        <PreviewInert>
+          <EmojiPicker onEmojiSelect={onChange}>
+            <Button size="icon" variant="outline">
+              {emoji?.id ? (
+                <img
+                  src={discordEmojiUrl(emoji.id)}
+                  alt=""
+                  className="h-6 w-6"
+                />
+              ) : emoji ? (
+                <Twemoji
+                  options={{
+                    className: "h-6 w-6",
+                  }}
+                >
+                  {emoji.name}
+                </Twemoji>
+              ) : (
+                <SmileIcon className="h-6 w-6 text-foreground/80" />
+              )}
+            </Button>
+          </EmojiPicker>
+        </PreviewInert>
         {emoji && (
-          <div
-            className="flex items-center cursor-pointer pr-1 text-muted-foreground hover:text-foreground"
-            onClick={() => onChange(undefined)}
-          >
-            <XIcon className="h-5 w-5" />
-          </div>
+          <EditOnly>
+            <div
+              className="flex items-center cursor-pointer pr-1 text-muted-foreground hover:text-foreground"
+              onClick={() => onChange(undefined)}
+            >
+              <XIcon className="h-5 w-5" />
+            </div>
+          </EditOnly>
         )}
       </div>
+      <FieldDescription>{description}</FieldDescription>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
           <CircleAlertIcon className="h-5 w-5 flex-none" />

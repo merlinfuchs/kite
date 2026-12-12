@@ -1,13 +1,9 @@
-import {
-  keepPreviousData,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "./client";
 import { APIResponse } from "./response";
 import {
   AppCollaboratorInviteListResponse,
+  OAuthAuthorizeGetResponse,
   AppCollaboratorListResponse,
   AppEmojiListResponse,
   AppEntityListResponse,
@@ -16,8 +12,18 @@ import {
   AppSetupGetResponse,
   AssetGetResponse,
   BillingPlanListResponse,
+  BillingSaleGetResponse,
+  BillingCreditAddonGetResponse,
   CommandGetResponse,
   CommandListResponse,
+  OpenBundleReportListResponse,
+  StarredBundleListResponse,
+  PendingBundleReviewGetResponse,
+  PendingBundleReviewListResponse,
+  AutoRejectedBundleReviewListResponse,
+  PendingBundleReview,
+  UserBadgeGrantListResponse,
+  UserBanListResponse,
   EventListenerGetResponse,
   EventListenerListResponse,
   FeaturesGetResponse,
@@ -41,6 +47,7 @@ import {
   StateGuildListResponse,
   StateStatusGetResponse,
   StateUserGetResponse,
+  StateGuildProfileGetResponse,
   SubscriptionListResponse,
   UsageByDayListResponse,
   UsageByTypeListResponse,
@@ -51,7 +58,10 @@ import {
   VariableValueListResponse,
   AppSecretListResponse,
   AppIntegrationListResponse,
+  ItemVersionGetResponse,
+  ItemVersionListResponse,
   StatsGetResponse,
+  APITokenListResponse,
 } from "../types/wire.gen";
 
 export function useUserQuery(userId = "@me") {
@@ -62,10 +72,11 @@ export function useUserQuery(userId = "@me") {
   });
 }
 
-export function useStatsQuery() {
+export function useStatsQuery(enabled = true) {
   return useQuery({
     queryKey: ["stats"],
     queryFn: () => apiRequest<StatsGetResponse>(`/v1/stats`),
+    enabled,
     // The API only updates them once an hour.
     staleTime: 60 * 60 * 1000,
   });
@@ -207,12 +218,111 @@ export function useCommandQuery(appId: string, cmdId: string) {
   });
 }
 
-// Bundles only change when Kite is deployed.
+// The marketplace, with only what the cards show.
 export function useBundlesQuery() {
   return useQuery({
     queryKey: ["bundles"],
     queryFn: () => apiRequest<BundleListResponse>(`/v1/bundles`),
-    staleTime: Infinity,
+    staleTime: 60_000,
+  });
+}
+
+// useStarredBundlesQuery are the IDs of the bundles the user starred, which
+// needs the user to be logged in.
+export function useStarredBundlesQuery(enabled = true) {
+  return useQuery({
+    queryKey: ["users", "@me", "starred-bundles"],
+    queryFn: () =>
+      apiRequest<StarredBundleListResponse>(`/v1/users/@me/starred-bundles`),
+    enabled,
+  });
+}
+
+// usePendingBundleReviewsQuery are the bundles waiting for a review, without
+// their content, which only admins can see.
+export function usePendingBundleReviewsQuery() {
+  return useQuery({
+    queryKey: ["admin", "bundle-reviews"],
+    queryFn: () =>
+      apiRequest<PendingBundleReviewListResponse>(`/v1/admin/bundle-reviews`),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.success
+        ? prescreenPoll(data.data.flatMap((r) => (r ? [r] : [])))
+        : false;
+    },
+  });
+}
+
+// prescreenPoll is how often to check for the AI pre-screen of reviews that
+// don't have one yet, or false if all have. It runs within a minute of
+// submitting, so recent ones are checked more often. It also doesn't run when
+// it's turned off, so older ones are checked less often, but still, since
+// running it again keeps their age.
+function prescreenPoll(reviews: PendingBundleReview[]) {
+  const waiting = reviews.filter((r) => !r.prescreen.screened_at);
+  if (!waiting.length) return false;
+  const recent = waiting.some(
+    (r) => Date.now() - new Date(r.created_at).getTime() < 5 * 60_000
+  );
+  return recent ? 15_000 : 60_000;
+}
+
+// useAutoRejectedBundleReviewsQuery are the reviews the AI pre-screen
+// rejected, newest first.
+export function useAutoRejectedBundleReviewsQuery() {
+  return useQuery({
+    queryKey: ["admin", "bundle-reviews-auto-rejected"],
+    queryFn: () =>
+      apiRequest<AutoRejectedBundleReviewListResponse>(
+        `/v1/admin/bundle-reviews/auto-rejected`
+      ),
+  });
+}
+
+// usePendingBundleReviewQuery is a review waiting for a decision with the
+// content of the version it reviews.
+export function usePendingBundleReviewQuery(reviewId: string) {
+  return useQuery({
+    queryKey: ["admin", "bundle-reviews", reviewId],
+    queryFn: () =>
+      apiRequest<PendingBundleReviewGetResponse>(
+        `/v1/admin/bundle-reviews/${reviewId}`
+      ),
+    enabled: !!reviewId,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.success ? prescreenPoll([data.data]) : false;
+    },
+  });
+}
+
+// useOpenBundleReportsQuery are the reports of bundles waiting for a decision,
+// which only admins can see.
+export function useOpenBundleReportsQuery() {
+  return useQuery({
+    queryKey: ["admin", "bundle-reports"],
+    queryFn: () =>
+      apiRequest<OpenBundleReportListResponse>(`/v1/admin/bundle-reports`),
+  });
+}
+
+// useUserBansQuery are the users banned from features, which only admins
+// can see.
+export function useUserBansQuery() {
+  return useQuery({
+    queryKey: ["admin", "user-bans"],
+    queryFn: () => apiRequest<UserBanListResponse>(`/v1/admin/user-bans`),
+  });
+}
+
+// useUserBadgeGrantsQuery are the badges admins gave by hand, which only
+// admins can see.
+export function useUserBadgeGrantsQuery() {
+  return useQuery({
+    queryKey: ["admin", "user-badges"],
+    queryFn: () =>
+      apiRequest<UserBadgeGrantListResponse>(`/v1/admin/user-badges`),
   });
 }
 
@@ -224,28 +334,73 @@ export function useUserBundlesQuery() {
   });
 }
 
-export function useBundleQuery(bundleId: string) {
-  const client = useQueryClient();
-
+// useAPITokensQuery are the user's API tokens, without the tokens themselves.
+export function useAPITokensQuery(enabled: boolean) {
   return useQuery({
+    queryKey: ["users", "@me", "api-tokens"],
+    queryFn: () => apiRequest<APITokenListResponse>(`/v1/users/@me/api-tokens`),
+    enabled,
+  });
+}
+
+// useOAuthAuthorizeQuery checks the authorization request of an OAuth client,
+// with the query string of the consent page. It fetches the client, so it
+// isn't retried or refetched.
+export function useOAuthAuthorizeQuery(query: string | null) {
+  return useQuery({
+    queryKey: ["oauth", "authorize", query],
+    queryFn: () =>
+      apiRequest<OAuthAuthorizeGetResponse>(`/v1/oauth/authorize?${query}`),
+    enabled: query !== null,
+    retry: false,
+    staleTime: Infinity,
+  });
+}
+
+// The placeholder is shown until the bundle loads, like the one the page was
+// rendered with on the server.
+export function useBundleQuery(
+  bundleId: string,
+  placeholder?: BundleGetResponse | null
+) {
+  // The list only has what the cards show, so the bundle is always loaded.
+  return useQuery({
+    ...bundleQuery(bundleId),
+    placeholderData: placeholder
+      ? { success: true as const, data: placeholder }
+      : undefined,
+  });
+}
+
+// useLatestBundleQuery loads the user's bundle with the content of its newest
+// version, which apps don't get before Kite approves it.
+export function useLatestBundleQuery(bundleId: string) {
+  return useQuery({
+    queryKey: ["bundles", bundleId, "latest"],
+    queryFn: () =>
+      apiRequest<BundleGetResponse>(`/v1/bundles/${bundleId}?version=latest`),
+    enabled: !!bundleId,
+    staleTime: 60_000,
+  });
+}
+
+// useBundlesByIdQueries loads several bundles with everything in them. The
+// result of combine stays the same until one of them changes.
+export function useBundlesByIdQueries<T>(
+  bundleIds: string[],
+  combine: (results: { data?: APIResponse<BundleGetResponse> }[]) => T
+) {
+  return useQueries({ queries: bundleIds.map(bundleQuery), combine });
+}
+
+function bundleQuery(bundleId: string) {
+  return {
     queryKey: ["bundles", bundleId],
     queryFn: () => apiRequest<BundleGetResponse>(`/v1/bundles/${bundleId}`),
     enabled: !!bundleId,
     // Users' bundles get new versions or are deleted at any time.
     staleTime: 60_000,
-    // Coming from the list, the bundle is already there.
-    initialDataUpdatedAt: () =>
-      client.getQueryState(["bundles"])?.dataUpdatedAt,
-    initialData: () => {
-      const list = client.getQueryData<APIResponse<BundleListResponse>>([
-        "bundles",
-      ]);
-      const bundle = list?.success
-        ? list.data.find((b) => b?.id === bundleId)
-        : undefined;
-      return bundle ? { success: true as const, data: bundle } : undefined;
-    },
-  });
+  };
 }
 
 export function useBundleInstallsQuery(appId: string) {
@@ -279,6 +434,52 @@ export function useEventListenerQuery(appId: string, eventId: string) {
       ),
     enabled: !!appId && !!eventId,
   });
+}
+
+// The command, event listener or message whose version history is shown.
+export interface ItemVersionTarget {
+  appId: string;
+  type: "command" | "event_listener" | "message";
+  id: string;
+}
+
+export const itemVersionPathSegments = {
+  command: "commands",
+  event_listener: "event-listeners",
+  message: "messages",
+};
+
+function itemVersionsPath(target: ItemVersionTarget) {
+  return `/v1/apps/${target.appId}/${itemVersionPathSegments[target.type]}/${
+    target.id
+  }/versions`;
+}
+
+// Under the key of the item, so saving it refreshes the versions too.
+export function useItemVersionsQuery(
+  target: ItemVersionTarget,
+  enabled: boolean
+) {
+  return useQuery({
+    queryKey: [
+      "apps",
+      target.appId,
+      itemVersionPathSegments[target.type],
+      target.id,
+      "versions",
+    ],
+    queryFn: () =>
+      apiRequest<ItemVersionListResponse>(itemVersionsPath(target)),
+    enabled: enabled && !!target.appId,
+    // Every save adds a version, so the list is always refetched.
+    staleTime: 0,
+  });
+}
+
+export function getItemVersion(target: ItemVersionTarget, versionId: string) {
+  return apiRequest<ItemVersionGetResponse>(
+    `${itemVersionsPath(target)}/${versionId}`
+  );
 }
 
 export function useVariablesQuery(appId: string) {
@@ -421,6 +622,9 @@ export function useAppStateStatusQuery(appId?: string) {
   });
 }
 
+// The steps of the setup checklist, in order.
+export const setupSteps = ["invited", "has_flow", "ran_flow"] as const;
+
 // Polls until every step is done, so steps tick as the user does them.
 export function useAppSetupQuery(appId: string) {
   return useQuery({
@@ -429,8 +633,7 @@ export function useAppSetupQuery(appId: string) {
     enabled: !!appId,
     refetchInterval: (query) => {
       const setup = query.state.data?.success ? query.state.data.data : null;
-      const done = setup?.invited && setup.has_command && setup.ran_command;
-      return done ? false : 5000;
+      return setup && setupSteps.every((s) => setup[s]) ? false : 5000;
     },
   });
 }
@@ -441,6 +644,17 @@ export function useAppStateGuildsQuery(appId: string) {
     queryFn: () =>
       apiRequest<StateGuildListResponse>(`/v1/apps/${appId}/state/guilds`),
     enabled: !!appId,
+  });
+}
+
+export function useAppStateGuildProfileQuery(appId: string, guildId: string) {
+  return useQuery({
+    queryKey: ["apps", appId, "state", "guilds", guildId, "profile"],
+    queryFn: () =>
+      apiRequest<StateGuildProfileGetResponse>(
+        `/v1/apps/${appId}/state/guilds/${guildId}/profile`
+      ),
+    enabled: !!appId && !!guildId,
   });
 }
 
@@ -514,10 +728,26 @@ export function useAppSubscriptionsQuery(appId: string) {
   });
 }
 
-export function useBillingPlansQuery() {
+export function useBillingPlansQuery(enabled = true) {
   return useQuery({
     queryKey: ["billing", "plans"],
     queryFn: () => apiRequest<BillingPlanListResponse>(`/v1/billing/plans`),
+    enabled,
+  });
+}
+
+export function useBillingSaleQuery() {
+  return useQuery({
+    queryKey: ["billing", "sale"],
+    queryFn: () => apiRequest<BillingSaleGetResponse>(`/v1/billing/sale`),
+  });
+}
+
+export function useBillingCreditAddonQuery() {
+  return useQuery({
+    queryKey: ["billing", "credit-addon"],
+    queryFn: () =>
+      apiRequest<BillingCreditAddonGetResponse>(`/v1/billing/credit-addon`),
   });
 }
 

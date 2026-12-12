@@ -16,14 +16,68 @@
       "auth": {
         "type": "none"
       },
-      "availability": "default"
+      "availability": "always"
+    },
+    {
+      "id": "roblox_open_cloud",
+      "name": "Roblox Open Cloud",
+      "description": "Change the roles of your Roblox group's members and answer join requests.",
+      "base_url": "https://apis.roblox.com/cloud/v2",
+      "hint_paths": [
+        "/groups/"
+      ],
+      "other_urls": [
+        "api.cookie-api.com/api/roblox/group/"
+      ],
+      "auth": {
+        "type": "header",
+        "name": "x-api-key",
+        "label": "API key",
+        "help_url": "https://docs.kite.onl/guides/roblox-ranking#connecting-your-group"
+      },
+      "availability": "opt_in",
+      "data_shared": "Its blocks send Roblox your API key and the users and roles you change. The key can do what its owner can in the group, so give it only the group:read and group:write permissions.",
+      "privacy_url": "https://www.roblox.com/info/privacy",
+      "terms_url": "https://www.roblox.com/info/terms"
+    },
+    {
+      "id": "bloxlink",
+      "name": "Bloxlink",
+      "description": "Look up the Roblox accounts members verified with the Bloxlink bot, and update their roles and nicknames.",
+      "base_url": "https://api.blox.link",
+      "auth": {
+        "type": "header",
+        "name": "Authorization",
+        "label": "server API key",
+        "help_url": "https://blox.link/dashboard"
+      },
+      "availability": "opt_in",
+      "data_shared": "Its blocks send Bloxlink your server's API key, the Discord IDs of the members you look up or update, and the Roblox IDs you look up.",
+      "privacy_url": "https://blox.link/legal/privacy-policy"
+    },
+    {
+      "id": "cookie_api",
+      "name": "Cookie API",
+      "description": "Transcripts, cards, QR codes, captchas and Minecraft verification from cookie-api.com.",
+      "base_url": "https://api.cookie-api.com",
+      "auth": {
+        "type": "header",
+        "name": "Authorization",
+        "label": "API key",
+        "help_url": "https://docs.cookie-api.com/en/docs/getting-started/faq/api-key/"
+      },
+      "availability": "opt_in",
+      "test_path": "/api/time/current-time",
+      "data_shared": "Its blocks send Cookie API the settings you fill in. Create transcript also sends your bot's token, which Cookie API uses to read the channel's messages.",
+      "privacy_url": "https://www.cookie-api.com/privacy-policy",
+      "terms_url": "https://www.cookie-api.com/terms-of-service"
     },
     {
       "id": "erlc",
       "name": "ER:LC",
       "description": "Read the status of your Emergency Response: Liberty County private server and run commands in it.",
       "base_url": "https://api.erlc.gg",
-      "other_hosts": [
+      "other_urls": [
         "api.policeroleplay.community"
       ],
       "auth": {
@@ -43,6 +97,7 @@
   "blocks": [
     {
       "type": "option_command_argument",
+      "title": "Command Argument",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -56,6 +111,7 @@
     },
     {
       "type": "option_command_permissions",
+      "title": "Command Permissions",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -69,6 +125,7 @@
     },
     {
       "type": "option_command_contexts",
+      "title": "Command Contexts",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -82,6 +139,7 @@
     },
     {
       "type": "option_command_cooldown",
+      "title": "Command Cooldown",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -95,6 +153,7 @@
     },
     {
       "type": "option_event_filter",
+      "title": "Event Filter",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -108,6 +167,7 @@
     },
     {
       "type": "action_response_create",
+      "title": "Create response message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -124,6 +184,7 @@
     },
     {
       "type": "action_response_edit",
+      "title": "Edit response message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -140,6 +201,7 @@
     },
     {
       "type": "action_response_delete",
+      "title": "Delete response message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -153,6 +215,7 @@
     },
     {
       "type": "action_response_defer",
+      "title": "Defer response",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -166,6 +229,7 @@
     },
     {
       "type": "suspend_response_modal",
+      "title": "Show Modal",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -179,6 +243,7 @@
     },
     {
       "type": "action_webhook_response_create",
+      "title": "Respond to webhook",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -190,6 +255,24 @@
     },
     {
       "type": "action_message_create",
+      "title": "Create channel message",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "discord_message",
+        "list": false
+      }
+    },
+    {
+      "type": "action_persona_message_create",
+      "title": "Send message as",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -206,6 +289,7 @@
     },
     {
       "type": "action_message_edit",
+      "title": "Edit channel message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -222,6 +306,7 @@
     },
     {
       "type": "action_message_delete",
+      "title": "Delete channel message",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -230,9 +315,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_message",
-        "method": "DELETE",
-        "path": "/channels/{channel_id}/messages/{message_id}"
+        "operation": "delete_message"
       },
       "fields": [
         {
@@ -240,28 +323,31 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_get",
+      "title": "Get channel message",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -278,6 +364,7 @@
     },
     {
       "type": "action_message_forward",
+      "title": "Forward message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -294,6 +381,7 @@
     },
     {
       "type": "action_private_message_create",
+      "title": "Send direct message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -310,6 +398,7 @@
     },
     {
       "type": "action_private_message_edit",
+      "title": "Edit direct message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -326,6 +415,7 @@
     },
     {
       "type": "action_typing_trigger",
+      "title": "Show typing",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -334,9 +424,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "trigger_typing_indicator",
-        "method": "POST",
-        "path": "/channels/{channel_id}/typing"
+        "operation": "trigger_typing_indicator"
       },
       "fields": [
         {
@@ -348,13 +436,15 @@
           "fallback": "channel",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_reaction_create",
+      "title": "Create message reaction",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -363,9 +453,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "add_my_message_reaction",
-        "method": "PUT",
-        "path": "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me"
+        "operation": "add_my_message_reaction"
       },
       "fields": [
         {
@@ -373,39 +461,43 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "emoji_data",
           "in": "path",
           "target": "emoji_name",
           "type": "emoji",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_reaction_delete",
+      "title": "Delete message reaction",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -414,9 +506,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_my_message_reaction",
-        "method": "DELETE",
-        "path": "/channels/{channel_id}/messages/{message_id}/reactions/{emoji_name}/@me"
+        "operation": "delete_my_message_reaction"
       },
       "fields": [
         {
@@ -424,39 +514,43 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "emoji_data",
           "in": "path",
           "target": "emoji_name",
           "type": "emoji",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_pin",
+      "title": "Pin channel message",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -465,9 +559,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "deprecated_create_pin",
-        "method": "PUT",
-        "path": "/channels/{channel_id}/pins/{message_id}"
+        "operation": "deprecated_create_pin"
       },
       "fields": [
         {
@@ -475,28 +567,31 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_unpin",
+      "title": "Unpin channel message",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -505,9 +600,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "deprecated_delete_pin",
-        "method": "DELETE",
-        "path": "/channels/{channel_id}/pins/{message_id}"
+        "operation": "deprecated_delete_pin"
       },
       "fields": [
         {
@@ -515,28 +608,31 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_message_publish",
+      "title": "Publish message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -545,9 +641,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "crosspost_message",
-        "method": "POST",
-        "path": "/channels/{channel_id}/messages/{message_id}/crosspost"
+        "operation": "crosspost_message"
       },
       "fields": [
         {
@@ -555,22 +649,24 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_target",
           "in": "path",
           "target": "message_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -580,6 +676,7 @@
     },
     {
       "type": "action_poll_create",
+      "title": "Create poll",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -595,8 +692,9 @@
       }
     },
     {
-      "type": "action_message_list",
-      "credits": 0,
+      "type": "action_poll_end",
+      "title": "End poll",
+      "credits": 1,
       "audit_log_reason": false,
       "requires": [
         "discord"
@@ -604,9 +702,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "list_messages",
-        "method": "GET",
-        "path": "/channels/{channel_id}/messages"
+        "operation": "poll_expire"
       },
       "fields": [
         {
@@ -618,7 +714,52 @@
           "fallback": "channel",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "message_target",
+          "in": "path",
+          "target": "message_id",
+          "type": "snowflake",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "discord_message",
+        "list": false
+      }
+    },
+    {
+      "type": "action_message_list",
+      "title": "List channel messages",
+      "credits": 0,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "list_messages"
+      },
+      "fields": [
+        {
+          "name": "channel_target",
+          "in": "path",
+          "target": "channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "channel",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
         },
         {
           "name": "limit",
@@ -629,7 +770,8 @@
           "fallback": "",
           "min": 1,
           "max": 100,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "before",
@@ -640,7 +782,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "after",
@@ -651,7 +794,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -661,6 +805,7 @@
     },
     {
       "type": "action_message_bulk_delete",
+      "title": "Bulk delete messages",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -669,9 +814,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "bulk_delete_messages",
-        "method": "POST",
-        "path": "/channels/{channel_id}/messages/bulk-delete"
+        "operation": "bulk_delete_messages"
       },
       "fields": [
         {
@@ -683,7 +826,8 @@
           "fallback": "channel",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "message_ids",
@@ -694,13 +838,15 @@
           "fallback": "",
           "min": 2,
           "max": 100,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_ban",
+      "title": "Ban member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -709,9 +855,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "ban_user_from_guild",
-        "method": "PUT",
-        "path": "/guilds/{guild_id}/bans/{user_id}"
+        "operation": "ban_user_from_guild"
       },
       "fields": [
         {
@@ -723,18 +867,20 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "member_ban_delete_message_duration_seconds",
@@ -745,13 +891,15 @@
           "fallback": "",
           "min": 0,
           "max": 604800,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_unban",
+      "title": "Unban member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -760,9 +908,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "unban_user_from_guild",
-        "method": "DELETE",
-        "path": "/guilds/{guild_id}/bans/{user_id}"
+        "operation": "unban_user_from_guild"
       },
       "fields": [
         {
@@ -774,24 +920,27 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_kick",
+      "title": "Kick member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -800,9 +949,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_guild_member",
-        "method": "DELETE",
-        "path": "/guilds/{guild_id}/members/{user_id}"
+        "operation": "delete_guild_member"
       },
       "fields": [
         {
@@ -814,24 +961,27 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_timeout",
+      "title": "Timeout member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -841,8 +991,6 @@
         "kind": "request",
         "integration": "discord",
         "operation": "update_guild_member",
-        "method": "PATCH",
-        "path": "/guilds/{guild_id}/members/{user_id}",
         "partial": true
       },
       "fields": [
@@ -855,18 +1003,20 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "member_timeout_duration_seconds",
@@ -877,13 +1027,15 @@
           "fallback": "",
           "min": 0,
           "max": 2419200,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_edit",
+      "title": "Edit member nickname",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -897,6 +1049,7 @@
     },
     {
       "type": "action_member_get",
+      "title": "Get member",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -913,6 +1066,7 @@
     },
     {
       "type": "action_user_get",
+      "title": "Get user",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -929,6 +1083,7 @@
     },
     {
       "type": "action_member_role_add",
+      "title": "Add role to member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -937,9 +1092,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "add_guild_member_role",
-        "method": "PUT",
-        "path": "/guilds/{guild_id}/members/{user_id}/roles/{role_id}"
+        "operation": "add_guild_member_role"
       },
       "fields": [
         {
@@ -951,35 +1104,39 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "role_target",
           "in": "path",
           "target": "role_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_member_role_remove",
+      "title": "Remove role from member",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -988,9 +1145,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_guild_member_role",
-        "method": "DELETE",
-        "path": "/guilds/{guild_id}/members/{user_id}/roles/{role_id}"
+        "operation": "delete_guild_member_role"
       },
       "fields": [
         {
@@ -1002,35 +1157,39 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "role_target",
           "in": "path",
           "target": "role_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_role_get",
+      "title": "Get role",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -1047,6 +1206,7 @@
     },
     {
       "type": "action_role_create",
+      "title": "Create role",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1055,9 +1215,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "create_guild_role",
-        "method": "POST",
-        "path": "/guilds/{guild_id}/roles"
+        "operation": "create_guild_role"
       },
       "fields": [
         {
@@ -1069,7 +1227,8 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "name",
@@ -1080,7 +1239,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": 100
+          "max_length": 100,
+          "options": null
         },
         {
           "name": "permissions",
@@ -1091,7 +1251,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "color",
@@ -1102,7 +1263,8 @@
           "fallback": "",
           "min": 0,
           "max": 16777215,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "hoist",
@@ -1113,7 +1275,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "mentionable",
@@ -1124,7 +1287,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -1134,6 +1298,7 @@
     },
     {
       "type": "action_role_edit",
+      "title": "Edit role",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1142,9 +1307,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "update_guild_role",
-        "method": "PATCH",
-        "path": "/guilds/{guild_id}/roles/{role_id}"
+        "operation": "update_guild_role"
       },
       "fields": [
         {
@@ -1156,7 +1319,8 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "role_target",
@@ -1167,7 +1331,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "name",
@@ -1178,7 +1343,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": 100
+          "max_length": 100,
+          "options": null
         },
         {
           "name": "permissions",
@@ -1189,7 +1355,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "color",
@@ -1200,7 +1367,8 @@
           "fallback": "",
           "min": 0,
           "max": 16777215,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "hoist",
@@ -1211,7 +1379,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "mentionable",
@@ -1222,7 +1391,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -1232,6 +1402,7 @@
     },
     {
       "type": "action_role_delete",
+      "title": "Delete role",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1240,9 +1411,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_guild_role",
-        "method": "DELETE",
-        "path": "/guilds/{guild_id}/roles/{role_id}"
+        "operation": "delete_guild_role"
       },
       "fields": [
         {
@@ -1254,7 +1423,8 @@
           "fallback": "guild",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "role_target",
@@ -1265,13 +1435,15 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_guild_get",
+      "title": "Get server",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -1287,7 +1459,185 @@
       }
     },
     {
+      "type": "action_guild_edit",
+      "title": "Edit server",
+      "credits": 1,
+      "audit_log_reason": true,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "update_guild",
+        "partial": true
+      },
+      "fields": [
+        {
+          "name": "guild_target",
+          "in": "path",
+          "target": "guild_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "guild",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "target": "name",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": 100,
+          "options": null
+        },
+        {
+          "name": "description",
+          "in": "body",
+          "target": "description",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "verification_level",
+          "in": "body",
+          "target": "verification_level",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "default_message_notifications",
+          "in": "body",
+          "target": "default_message_notifications",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "explicit_content_filter",
+          "in": "body",
+          "target": "explicit_content_filter",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "afk_channel_id",
+          "in": "body",
+          "target": "afk_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "afk_timeout",
+          "in": "body",
+          "target": "afk_timeout",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "system_channel_id",
+          "in": "body",
+          "target": "system_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "rules_channel_id",
+          "in": "body",
+          "target": "rules_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "public_updates_channel_id",
+          "in": "body",
+          "target": "public_updates_channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "preferred_locale",
+          "in": "body",
+          "target": "preferred_locale",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "premium_progress_bar_enabled",
+          "in": "body",
+          "target": "premium_progress_bar_enabled",
+          "type": "boolean",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "discord_guild",
+        "list": false
+      }
+    },
+    {
       "type": "action_channel_create",
+      "title": "Create channel",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1304,6 +1654,7 @@
     },
     {
       "type": "action_channel_edit",
+      "title": "Edit channel",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1320,6 +1671,7 @@
     },
     {
       "type": "action_channel_delete",
+      "title": "Delete channel",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1328,9 +1680,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_channel",
-        "method": "DELETE",
-        "path": "/channels/{channel_id}"
+        "operation": "delete_channel"
       },
       "fields": [
         {
@@ -1338,17 +1688,19 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_channel_get",
+      "title": "Get channel",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [
@@ -1365,6 +1717,7 @@
     },
     {
       "type": "action_thread_create",
+      "title": "Create thread",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1381,6 +1734,7 @@
     },
     {
       "type": "action_forum_post_create",
+      "title": "Create forum post",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1397,6 +1751,7 @@
     },
     {
       "type": "action_thread_member_add",
+      "title": "Add member to thread",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1405,9 +1760,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "add_thread_member",
-        "method": "PUT",
-        "path": "/channels/{channel_id}/thread-members/{user_id}"
+        "operation": "add_thread_member"
       },
       "fields": [
         {
@@ -1415,28 +1768,31 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_thread_member_remove",
+      "title": "Remove member from thread",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1445,9 +1801,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "delete_thread_member",
-        "method": "DELETE",
-        "path": "/channels/{channel_id}/thread-members/{user_id}"
+        "operation": "delete_thread_member"
       },
       "fields": [
         {
@@ -1455,28 +1809,31 @@
           "in": "path",
           "target": "channel_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "user_target",
           "in": "path",
           "target": "user_id",
           "type": "snowflake",
-          "required": false,
+          "required": true,
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_invite_create",
+      "title": "Create invite",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1485,9 +1842,7 @@
       "run": {
         "kind": "request",
         "integration": "discord",
-        "operation": "create_channel_invite",
-        "method": "POST",
-        "path": "/channels/{channel_id}/invites"
+        "operation": "create_channel_invite"
       },
       "fields": [
         {
@@ -1499,7 +1854,8 @@
           "fallback": "channel",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "max_age",
@@ -1510,7 +1866,8 @@
           "fallback": "",
           "min": 0,
           "max": 5184000,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "max_uses",
@@ -1521,7 +1878,8 @@
           "fallback": "",
           "min": 0,
           "max": 100,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "temporary",
@@ -1532,7 +1890,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "unique",
@@ -1543,7 +1902,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -1552,7 +1912,37 @@
       }
     },
     {
+      "type": "action_invite_delete",
+      "title": "Delete invite",
+      "credits": 1,
+      "audit_log_reason": true,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "invite_revoke"
+      },
+      "fields": [
+        {
+          "name": "invite_code",
+          "in": "path",
+          "target": "code",
+          "type": "invite_code",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": null
+    },
+    {
       "type": "action_voice_channel_join",
+      "title": "Join voice channel",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1566,6 +1956,7 @@
     },
     {
       "type": "action_voice_channel_leave",
+      "title": "Leave voice channel",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1578,7 +1969,181 @@
       "result": null
     },
     {
+      "type": "action_member_voice_edit",
+      "title": "Edit voice state",
+      "credits": 1,
+      "audit_log_reason": true,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "update_guild_member",
+        "partial": true
+      },
+      "fields": [
+        {
+          "name": "guild_target",
+          "in": "path",
+          "target": "guild_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "guild",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "user_target",
+          "in": "path",
+          "target": "user_id",
+          "type": "snowflake",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "member_voice_mute",
+          "in": "body",
+          "target": "mute",
+          "type": "boolean",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "member_voice_deaf",
+          "in": "body",
+          "target": "deaf",
+          "type": "boolean",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "channel_target",
+          "in": "body",
+          "target": "channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": null
+    },
+    {
+      "type": "action_voice_audio_play",
+      "title": "Play audio",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": null
+    },
+    {
+      "type": "action_voice_audio_stop",
+      "title": "Stop audio",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": null
+    },
+    {
+      "type": "action_soundboard_sound_play",
+      "title": "Play soundboard sound",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "discord",
+        "operation": "send_soundboard_sound"
+      },
+      "fields": [
+        {
+          "name": "channel_target",
+          "in": "path",
+          "target": "channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "channel",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "sound_id",
+          "in": "body",
+          "target": "sound_id",
+          "type": "snowflake",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "source_guild_id",
+          "in": "body",
+          "target": "source_guild_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": null
+    },
+    {
       "type": "action_status_set",
+      "title": "Set status",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": null
+    },
+    {
+      "type": "action_server_profile_edit",
+      "title": "Edit server profile",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1592,6 +2157,7 @@
     },
     {
       "type": "action_server_leave",
+      "title": "Leave server",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1605,6 +2171,7 @@
     },
     {
       "type": "action_variable_set",
+      "title": "Set stored variable",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1619,6 +2186,7 @@
     },
     {
       "type": "action_variable_delete",
+      "title": "Delete stored variable",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1630,6 +2198,7 @@
     },
     {
       "type": "action_variable_get",
+      "title": "Get stored variable",
       "credits": 0,
       "audit_log_reason": false,
       "requires": [],
@@ -1643,7 +2212,23 @@
       }
     },
     {
+      "type": "action_variable_list",
+      "title": "List stored variable values",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
       "type": "action_roblox_user_get",
+      "title": "Get Roblox User",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1659,7 +2244,402 @@
       }
     },
     {
+      "type": "action_bloxlink_user_get",
+      "title": "Get Bloxlink user",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "bloxlink",
+        "roblox"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "roblox_user",
+        "list": false
+      }
+    },
+    {
+      "type": "action_bloxlink_member_list",
+      "title": "Get Bloxlink members",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "bloxlink",
+        "roblox"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_bloxlink_user_update",
+      "title": "Update Bloxlink user",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "bloxlink"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": null
+    },
+    {
+      "type": "action_roblox_group_member_get",
+      "title": "Get Roblox group member",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "roblox_open_cloud",
+        "roblox"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_roblox_group_member_role_edit",
+      "title": "Change Roblox group role",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "roblox_open_cloud",
+        "roblox"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_roblox_group_join_request_respond",
+      "title": "Answer Roblox join request",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "roblox_open_cloud",
+        "roblox"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_transcript_create",
+      "title": "Create transcript",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api",
+        "discord"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "create_transcript",
+        "inject": [
+          {
+            "in": "body",
+            "name": "bot_token",
+            "value": "discord_bot_token"
+          }
+        ]
+      },
+      "fields": [
+        {
+          "name": "channel_target",
+          "in": "query",
+          "target": "channel_id",
+          "type": "snowflake",
+          "required": false,
+          "fallback": "channel",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "transcript_title",
+          "in": "body",
+          "target": "title",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "transcript_description",
+          "in": "body",
+          "target": "description",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "transcript_password",
+          "in": "body",
+          "target": "password",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_card_create",
+      "title": "Generate card",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "create_card"
+      },
+      "fields": [
+        {
+          "name": "card_data",
+          "in": "body",
+          "target": "card_data",
+          "type": "json_object",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_qr_code_create",
+      "title": "Generate QR code",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "create_qr_code"
+      },
+      "fields": [
+        {
+          "name": "qr_code_data",
+          "in": "body",
+          "target": "data",
+          "type": "string",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "qr_code_style",
+          "in": "body",
+          "target": "style",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": [
+            "standart",
+            "dots"
+          ]
+        },
+        {
+          "name": "qr_code_border",
+          "in": "body",
+          "target": "border",
+          "type": "integer",
+          "required": false,
+          "fallback": "",
+          "min": 0,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "qr_code_center_image_url",
+          "in": "body",
+          "target": "center_image_url",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_captcha_create",
+      "title": "Create captcha",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "create_captcha"
+      },
+      "fields": [
+        {
+          "name": "captcha_provider",
+          "in": "query",
+          "target": "captcha_provider",
+          "type": "string",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": [
+            "Cloudflare",
+            "Google"
+          ]
+        },
+        {
+          "name": "captcha_color",
+          "in": "query",
+          "target": "color",
+          "type": "string",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_captcha_get",
+      "title": "Check captcha",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "get_captcha"
+      },
+      "fields": [
+        {
+          "name": "captcha_id",
+          "in": "query",
+          "target": "captcha_id",
+          "type": "string",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_cookie_api_minecraft_user_get",
+      "title": "Verify Minecraft player",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "cookie_api"
+      ],
+      "run": {
+        "kind": "request",
+        "integration": "cookie_api",
+        "operation": "get_minecraft_user"
+      },
+      "fields": [
+        {
+          "name": "minecraft_code",
+          "in": "query",
+          "target": "code",
+          "type": "string",
+          "required": true,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        }
+      ],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
       "type": "action_erlc_server_get",
+      "title": "Get ER:LC server",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1668,9 +2648,7 @@
       "run": {
         "kind": "request",
         "integration": "erlc",
-        "operation": "get_server",
-        "method": "GET",
-        "path": "/v2/server"
+        "operation": "get_server"
       },
       "fields": [
         {
@@ -1682,7 +2660,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_staff",
@@ -1693,7 +2672,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_queue",
@@ -1704,7 +2684,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_join_logs",
@@ -1715,7 +2696,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_kill_logs",
@@ -1726,7 +2708,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_command_logs",
@@ -1737,7 +2720,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_mod_calls",
@@ -1748,7 +2732,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_emergency_calls",
@@ -1759,7 +2744,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         },
         {
           "name": "include_vehicles",
@@ -1770,7 +2756,8 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": {
@@ -1780,6 +2767,7 @@
     },
     {
       "type": "action_erlc_command_run",
+      "title": "Run ER:LC command",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [
@@ -1788,9 +2776,7 @@
       "run": {
         "kind": "request",
         "integration": "erlc",
-        "operation": "run_command",
-        "method": "POST",
-        "path": "/v2/server/command"
+        "operation": "run_command"
       },
       "fields": [
         {
@@ -1802,13 +2788,15 @@
           "fallback": "",
           "min": null,
           "max": null,
-          "max_length": null
+          "max_length": null,
+          "options": null
         }
       ],
       "result": null
     },
     {
       "type": "action_ai_chat_completion",
+      "title": "Ask AI",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -1823,6 +2811,7 @@
     },
     {
       "type": "action_ai_web_search",
+      "title": "Search the Web",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -1837,6 +2826,7 @@
     },
     {
       "type": "control_condition_ai_choice",
+      "title": "AI Choice",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1851,6 +2841,7 @@
     },
     {
       "type": "control_ai_check",
+      "title": "AI Check",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1865,6 +2856,22 @@
     },
     {
       "type": "action_ai_score",
+      "title": "AI Score",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
+      "type": "action_ai_translate",
+      "title": "AI Translate",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1879,6 +2886,7 @@
     },
     {
       "type": "action_http_request",
+      "title": "Send API Request",
       "credits": 3,
       "audit_log_reason": false,
       "requires": [],
@@ -1893,6 +2901,7 @@
     },
     {
       "type": "action_discord_api_request",
+      "title": "Discord API Request",
       "credits": 1,
       "audit_log_reason": true,
       "requires": [
@@ -1909,6 +2918,7 @@
     },
     {
       "type": "action_expression_evaluate",
+      "title": "Calculate Value",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1922,7 +2932,23 @@
       }
     },
     {
+      "type": "action_javascript_run",
+      "title": "Run JavaScript",
+      "credits": 3,
+      "audit_log_reason": false,
+      "requires": [],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
       "type": "action_random_generate",
+      "title": "Generate Random Value",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1937,6 +2963,7 @@
     },
     {
       "type": "action_value_lookup",
+      "title": "Lookup Value",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1951,6 +2978,7 @@
     },
     {
       "type": "action_log",
+      "title": "Log Message",
       "credits": 1,
       "audit_log_reason": false,
       "requires": [],
@@ -1961,7 +2989,20 @@
       "result": null
     },
     {
+      "type": "control_if",
+      "title": "If",
+      "credits": null,
+      "audit_log_reason": false,
+      "requires": [],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": null
+    },
+    {
       "type": "control_condition_compare",
+      "title": "Comparison Condition",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -1973,6 +3014,7 @@
     },
     {
       "type": "control_condition_user",
+      "title": "User Condition",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -1984,6 +3026,7 @@
     },
     {
       "type": "control_condition_channel",
+      "title": "Channel Condition",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -1995,6 +3038,7 @@
     },
     {
       "type": "control_condition_role",
+      "title": "Role Condition",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2006,6 +3050,7 @@
     },
     {
       "type": "control_webhook_verify",
+      "title": "Verify webhook signature",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2017,6 +3062,7 @@
     },
     {
       "type": "control_loop",
+      "title": "Run a loop",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2028,6 +3074,7 @@
     },
     {
       "type": "control_loop_exit",
+      "title": "Exit loop",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2039,6 +3086,7 @@
     },
     {
       "type": "control_error_handler",
+      "title": "Handle Errors",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2053,6 +3101,7 @@
     },
     {
       "type": "control_sleep",
+      "title": "Wait",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2063,7 +3112,42 @@
       "result": null
     },
     {
+      "type": "suspend_wait_message",
+      "title": "Wait for message",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "discord_message",
+        "list": false
+      }
+    },
+    {
+      "type": "suspend_wait_reaction",
+      "title": "Wait for reaction",
+      "credits": 1,
+      "audit_log_reason": false,
+      "requires": [
+        "discord"
+      ],
+      "run": {
+        "kind": "custom"
+      },
+      "fields": [],
+      "result": {
+        "thing": "",
+        "list": false
+      }
+    },
+    {
       "type": "control_flow_end",
+      "title": "End flow",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2075,6 +3159,7 @@
     },
     {
       "type": "entry_command",
+      "title": "Command",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -2088,6 +3173,7 @@
     },
     {
       "type": "entry_event",
+      "title": "Listen for Event",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -2101,6 +3187,7 @@
     },
     {
       "type": "entry_component_button",
+      "title": "Button",
       "credits": null,
       "audit_log_reason": false,
       "requires": [
@@ -2114,6 +3201,7 @@
     },
     {
       "type": "control_condition_item_compare",
+      "title": "Match Condition",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2125,6 +3213,7 @@
     },
     {
       "type": "control_condition_item_user",
+      "title": "Match User",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2136,6 +3225,7 @@
     },
     {
       "type": "control_condition_item_channel",
+      "title": "Match Channel",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2147,6 +3237,7 @@
     },
     {
       "type": "control_condition_item_role",
+      "title": "Match Role",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2158,6 +3249,7 @@
     },
     {
       "type": "control_condition_item_ai_choice",
+      "title": "Option",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2169,6 +3261,7 @@
     },
     {
       "type": "control_condition_item_else",
+      "title": "Else",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2180,6 +3273,7 @@
     },
     {
       "type": "control_loop_each",
+      "title": "Each loop iteration",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],
@@ -2191,6 +3285,7 @@
     },
     {
       "type": "control_loop_end",
+      "title": "After loop",
       "credits": null,
       "audit_log_reason": false,
       "requires": [],

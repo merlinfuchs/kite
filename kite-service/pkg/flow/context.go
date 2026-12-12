@@ -20,10 +20,16 @@ type FlowContext struct {
 	EvalCtx eval.Context
 	Cancel  context.CancelFunc
 
+	// Test is only set for test runs, see TestRun.
+	Test *TestRun
+
 	// Set by an End Flow block, no blocks run after it. Execute stops before
 	// counting operations then, so loops have to check it too.
 	ended bool
 }
+
+// Timeout is how long a flow execution can run.
+const Timeout = 30 * time.Second
 
 func NewContext(
 	ctx context.Context,
@@ -143,8 +149,15 @@ func (c *FlowContext) increaseOperations() error {
 }
 
 func (c *FlowContext) increaseCredits(credits int) error {
+	err := c.ensureCredits(credits)
 	c.credits += credits
-	if c.credits > c.MaxCredits && c.MaxCredits != 0 {
+	return err
+}
+
+// ensureCredits fails if the credits don't fit the limit, without using them,
+// for credits that are only known after paying for something.
+func (c *FlowContext) ensureCredits(credits int) error {
+	if c.credits+credits > c.MaxCredits && c.MaxCredits != 0 {
 		return &FlowError{
 			Code:    FlowNodeErrorMaxCreditsReached,
 			Message: fmt.Sprintf("credits limit exceeded: %d", c.MaxCredits),
@@ -159,18 +172,25 @@ func (c *FlowContext) IsEntry() bool {
 
 // suspendTimer saves the flow so it continues after the node at resumeAt. The
 // interaction token is kept so the flow can still respond afterwards, as long
-// as Discord accepts the token.
-func (c *FlowContext) suspendTimer(nodeID string, resumeAt time.Time) error {
+// as Discord accepts the token. With a wait, the flow continues earlier with
+// the message or reaction it waits for, and at resumeAt with its timeout
+// branch.
+func (c *FlowContext) suspendTimer(nodeID string, resumeAt time.Time, wait *Wait) error {
 	var token string
 	if interaction := c.Data.Interaction(); interaction != nil {
 		token = interaction.Token
 	}
 
+	t := ResumePointTypeTimer
+	if wait != nil {
+		t = ResumePointTypeWait
+	}
 	_, err := c.saveResumePoint(ResumePoint{
-		Type:             ResumePointTypeTimer,
+		Type:             t,
 		NodeID:           nodeID,
 		ResumeAt:         resumeAt,
 		InteractionToken: token,
+		Wait:             wait,
 	})
 	return err
 }
@@ -186,11 +206,17 @@ func (c *FlowContext) suspend(t ResumePointType, resumePointID string, nodeID st
 // saveResumePoint stores rp with a snapshot of the current state.
 func (c *FlowContext) saveResumePoint(rp ResumePoint) (*ResumePoint, error) {
 	rp.State = c.FlowContextState.Copy()
-	if rp.Type == ResumePointTypeTimer {
+	switch rp.Type {
+	case ResumePointTypeTimer:
 		// The flow continues with the same trigger, so it isn't an earlier one.
 		rp.State.ResumeTrigger = newFlowTrigger(c.Data)
 		rp.State.DurableSleeps++
-	} else {
+	case ResumePointTypeWait:
+		// The message or reaction is the block's result, the flow continues
+		// with the same trigger.
+		rp.State.ResumeTrigger = newFlowTrigger(c.Data)
+		rp.State.ReplyWaits++
+	default:
 		rp.State.recordTrigger(c.Data)
 	}
 

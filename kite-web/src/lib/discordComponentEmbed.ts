@@ -21,16 +21,42 @@ function linkButton(label: string, url: string) {
   return { type: 2, style: 5, label, url };
 }
 
+export type EmbedButton = { label: string; url: string };
+
+// Discord doesn't render a masked link whose text has characters it thinks
+// could hide where it goes, or looks like a URL. Which ones isn't documented,
+// so only text of letters, numbers and plain punctuation is linked. The Hangul
+// fillers are letters that show as nothing.
+function linkableText(text: string) {
+  return (
+    /^[\p{L}\p{M}\p{N} .,:'!?&+\-]+$/u.test(text) &&
+    !/[\u115f\u1160\u3164\uffa0]/.test(text) &&
+    !/\.\S/.test(text)
+  );
+}
+
+function escapeMarkdown(text: string) {
+  return text.replace(/[\\*_~`|<>[\]()#]/g, "\\$&");
+}
+
 export function buildKiteComponentEmbed({
   title,
   description,
   url,
+  imageUrl,
+  buttons,
 }: {
   title: string;
   description: string;
   url: string;
+  imageUrl: string;
+  // The buttons of the page, like for adding a template, instead of the ones
+  // for getting started.
+  buttons?: EmbedButton[];
 }) {
   const site = env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const linked = linkableText(title);
+  const headline = linked ? `[${title}](${url})` : escapeMarkdown(title);
 
   return {
     component: {
@@ -38,12 +64,15 @@ export function buildKiteComponentEmbed({
       accent_color: KITE_ACCENT_COLOR,
       components: [
         { type: 10, content: `-# ${KITE_EMOJI}  Kite` },
-        { type: 10, content: `## [${title}](${url})\n${description}` },
+        {
+          type: 10,
+          content: `## ${headline}\n${escapeMarkdown(description)}`,
+        },
         {
           type: 12,
           items: [
             {
-              media: { url: `${site}/og.png` },
+              media: { url: imageUrl },
               description: "Make Discord bots with Kite",
             },
           ],
@@ -51,15 +80,19 @@ export function buildKiteComponentEmbed({
         { type: 14, divider: false, spacing: 1 },
         {
           type: 1,
-          // The headline already links to the page itself
-          components: [
-            linkButton("Get started", `${site}/apps`),
-            linkButton(
-              "How to make a bot",
-              `${site}/guides/how-to-make-a-discord-bot`
-            ),
-            linkButton("Docs", env.NEXT_PUBLIC_DOCS_LINK),
-          ].filter((b) => b.url !== url),
+          // A linked headline already links to the page itself
+          components: (
+            buttons ?? [
+              { label: "Get started", url: `${site}/apps` },
+              {
+                label: "How to make a bot",
+                url: `${site}/guides/how-to-make-a-discord-bot`,
+              },
+              { label: "Docs", url: env.NEXT_PUBLIC_DOCS_LINK },
+            ]
+          )
+            .filter((b) => !linked || b.url !== url)
+            .map((b) => linkButton(b.label, b.url)),
         },
       ],
     },

@@ -27,6 +27,11 @@ import (
 type fakeSubscriptionStore struct {
 	store.SubscriptionStore
 	upserted *model.Subscription
+	byApp    []*model.Subscription
+}
+
+func (s *fakeSubscriptionStore) SubscriptionsByAppID(ctx context.Context, appID string) ([]*model.Subscription, error) {
+	return s.byApp, nil
 }
 
 func (s *fakeSubscriptionStore) UpsertLemonSqueezySubscription(ctx context.Context, sub model.Subscription) (*model.Subscription, error) {
@@ -35,6 +40,21 @@ func (s *fakeSubscriptionStore) UpsertLemonSqueezySubscription(ctx context.Conte
 	}
 	s.upserted = &sub
 	return &sub, nil
+}
+
+func (s *fakeSubscriptionStore) UpsertPaddleSubscription(ctx context.Context, sub model.Subscription) (*model.Subscription, error) {
+	if s.upserted != nil && s.upserted.UpdatedAt.After(sub.UpdatedAt) {
+		return nil, store.ErrOutdated
+	}
+	s.upserted = &sub
+	return &sub, nil
+}
+
+func (s *fakeSubscriptionStore) SubscriptionByPaddleID(ctx context.Context, paddleID string) (*model.Subscription, error) {
+	if s.upserted != nil && s.upserted.PaddleSubscriptionID.String == paddleID {
+		return s.upserted, nil
+	}
+	return nil, store.ErrNotFound
 }
 
 func (s *fakeSubscriptionStore) SubscriptionByLemonSqueezyID(ctx context.Context, lemonSqueezyID string) (*model.Subscription, error) {
@@ -47,11 +67,17 @@ func (s *fakeSubscriptionStore) SubscriptionByLemonSqueezyID(ctx context.Context
 type fakeEntitlementStore struct {
 	store.EntitlementStore
 	upserted *model.Entitlement
+	updated  *model.Entitlement
 }
 
 func (s *fakeEntitlementStore) UpsertSubscriptionEntitlement(ctx context.Context, entitlement model.Entitlement) (*model.Entitlement, error) {
 	s.upserted = &entitlement
 	return &entitlement, nil
+}
+
+func (s *fakeEntitlementStore) UpdateSubscriptionEntitlement(ctx context.Context, entitlement model.Entitlement) error {
+	s.updated = &entitlement
+	return nil
 }
 
 func computeSignature(secret string, payload []byte) string {
@@ -63,18 +89,23 @@ func computeSignature(secret string, payload []byte) string {
 func newTestWebhookServer(h *BillingHandler) http.Handler {
 	mux := http.NewServeMux()
 	group := handler.Group(mux, "/v1")
-	group.Post("/billing/webhook", handler.TypedWithBody(h.HandleBillingWebhook))
+	group.Post("/billing/webhook", handler.Typed(h.HandleWebhook))
 	return mux
 }
 
 func postWebhookRequest(server http.Handler, eventName string, signature string, payload []byte) *httptest.ResponseRecorder {
+	return postWebhook(server, map[string]string{"X-Event-Name": eventName, "X-Signature": signature}, payload)
+}
+
+// postWebhook posts the payload to the billing webhook with the headers that
+// aren't empty.
+func postWebhook(server http.Handler, headers map[string]string, payload []byte) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, "/v1/billing/webhook", bytes.NewReader(payload))
 	req.Header.Set("Content-Type", "application/json")
-	if eventName != "" {
-		req.Header.Set("X-Event-Name", eventName)
-	}
-	if signature != "" {
-		req.Header.Set("X-Signature", signature)
+	for name, value := range headers {
+		if value != "" {
+			req.Header.Set(name, value)
+		}
 	}
 	rec := httptest.NewRecorder()
 	server.ServeHTTP(rec, req)
@@ -100,18 +131,18 @@ func newTestSubscriptionWebhookServer(t *testing.T, secret string) *testWebhookS
 	t.Cleanup(api.Close)
 
 	plans := []model.Plan{{ID: "pro", LemonSqueezyProductID: "1"}}
-	planManager := plan.NewPlanManager(s.entStore, s.subStore, nil, plans, plan.PlanManagerConfig{})
+	planManager := plan.NewPlanManager(s.entStore, s.subStore, nil, nil, plans, plan.PlanManagerConfig{})
 
 	lsClient := lemonsqueezy.New(
 		lemonsqueezy.WithBaseURL(api.URL),
 		lemonsqueezy.WithAPIKey("key"),
 		lemonsqueezy.WithSigningSecret(secret),
 	)
-	subManager := corebilling.NewSubscriptionManager(s.subStore, s.entStore, planManager, lsClient)
+	subManager := corebilling.NewSubscriptionManager(s.subStore, s.entStore, planManager, lsClient, nil)
 
 	s.Handler = newTestWebhookServer(NewBillingHandler(
 		BillingHandlerConfig{LemonSqueezySigningSecret: secret},
-		nil, s.subStore, planManager, subManager, lsClient,
+		nil, s.subStore, planManager, subManager, lsClient, nil,
 	))
 	return s
 }
@@ -205,6 +236,7 @@ func TestBillingWebhookKeepsNewerSubscription(t *testing.T) {
 	server.subStore.upserted = &model.Subscription{
 		ID:                         "sub-1",
 		UserID:                     "user-456",
+		Source:                     model.SubscriptionSourceLemonSqueezy,
 		UpdatedAt:                  newer,
 		RenewsAt:                   null.TimeFrom(renewsAt),
 		LemonsqueezySubscriptionID: null.StringFrom("ls-sub-789"),

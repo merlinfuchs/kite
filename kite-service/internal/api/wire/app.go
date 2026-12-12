@@ -12,22 +12,35 @@ import (
 )
 
 type App struct {
-	ID             string            `json:"id"`
-	Name           string            `json:"name"`
-	Description    null.String       `json:"description"`
-	Enabled        bool              `json:"enabled"`
-	DisabledReason null.String       `json:"disabled_reason"`
-	DiscordID      string            `json:"discord_id"`
-	DiscordStatus  *AppDiscordStatus `json:"discord_status,omitempty"`
-	OwnerUserID    string            `json:"owner_user_id"`
-	CreatorUserID  string            `json:"creator_user_id"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
+	ID             string      `json:"id"`
+	Name           string      `json:"name"`
+	Description    null.String `json:"description"`
+	Enabled        bool        `json:"enabled"`
+	DisabledReason null.String `json:"disabled_reason"`
+	// DiscordID is empty for apps on the Kite bot, which have no bot of
+	// their own.
+	DiscordID string `json:"discord_id"`
+	// AvatarURL is the avatar of the app's bot, Discord's default avatar if it
+	// has none. It's empty for apps on the Kite bot.
+	AvatarURL     string            `json:"avatar_url"`
+	DiscordStatus *AppDiscordStatus `json:"discord_status,omitempty"`
+	// BotType is "own" for apps with a custom bot and "shared" for apps on
+	// the Kite bot.
+	BotType string `json:"bot_type"`
+	// DiscordGuildID is the server of an app on the Kite bot.
+	DiscordGuildID null.String `json:"discord_guild_id"`
+	// Ref is where the app came from, like "xenon" for links from Xenon.
+	Ref           null.String `json:"ref"`
+	OwnerUserID   string      `json:"owner_user_id"`
+	CreatorUserID string      `json:"creator_user_id"`
+	CreatedAt     time.Time   `json:"created_at"`
+	UpdatedAt     time.Time   `json:"updated_at"`
 	// TokenInvalid is set when the app was disabled because Discord doesn't
 	// accept its token.
 	TokenInvalid bool `json:"token_invalid"`
-	// NoCredits is set when the app was disabled because it used all of its
-	// credits for the month.
+	// NoCredits is set when the app is paused because it used all of its
+	// credits for the month. It stays enabled and connected, but runs no
+	// flows.
 	NoCredits bool `json:"no_credits"`
 
 	CommandsDeployPending bool                 `json:"commands_deploy_pending"`
@@ -36,11 +49,16 @@ type App struct {
 	// Discord's approximate counts, null until first fetched.
 	DiscordGuildCount       null.Int `json:"discord_guild_count"`
 	DiscordUserInstallCount null.Int `json:"discord_user_install_count"`
+
+	// CreditNoticesEnabled is whether the owner gets a DM from the bot when
+	// the app used 80% or all of its credits for the month.
+	CreditNoticesEnabled bool `json:"credit_notices_enabled"`
 }
 
 type CommandsDeployError struct {
-	Message string `json:"message"`
-	Command string `json:"command,omitempty"`
+	Message     string `json:"message"`
+	Command     string `json:"command,omitempty"`
+	CommandType string `json:"command_type,omitempty"`
 }
 
 type AppDiscordStatus struct {
@@ -80,9 +98,10 @@ type AppGetResponse = App
 
 // AppSetupGetResponse is how far a new app is through the setup checklist.
 type AppSetupGetResponse struct {
-	Invited    bool `json:"invited"`
-	HasCommand bool `json:"has_command"`
-	RanCommand bool `json:"ran_command"`
+	Invited bool `json:"invited"`
+	// HasFlow is whether the app has something that can run, like a command.
+	HasFlow bool `json:"has_flow"`
+	RanFlow bool `json:"ran_flow"`
 }
 
 type AppCreateRequest struct {
@@ -111,6 +130,17 @@ func (req AppUpdateRequest) Validate() error {
 }
 
 type AppUpdateResponse = App
+
+type AppCreditNoticesUpdateRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
+func (req AppCreditNoticesUpdateRequest) Validate() error {
+	return nil
+}
+
+type AppCreditNoticesUpdateResponse = App
+
 type AppStatusUpdateRequest struct {
 	DiscordStatus *AppDiscordStatus `json:"discord_status,omitempty"`
 }
@@ -138,6 +168,20 @@ func (req AppTokenUpdateRequest) Validate() error {
 }
 
 type AppTokenUpdateResponse = App
+
+// AppSwitchToCustomRequest moves an app on the Kite bot to the user's own
+// bot, with its token.
+type AppSwitchToCustomRequest struct {
+	DiscordToken string `json:"discord_token"`
+}
+
+func (req AppSwitchToCustomRequest) Validate() error {
+	return validation.ValidateStruct(&req,
+		validation.Field(&req.DiscordToken, validation.Required),
+	)
+}
+
+type AppSwitchToCustomResponse = App
 
 type AppDeleteResponse = Empty
 
@@ -169,7 +213,11 @@ func AppToWire(app *model.App) *App {
 		Enabled:        app.Enabled,
 		DisabledReason: app.DisabledReason,
 		DiscordID:      app.DiscordID,
+		AvatarURL:      appAvatarURL(app),
 		DiscordStatus:  status,
+		BotType:        string(app.BotType),
+		DiscordGuildID: app.DiscordGuildID,
+		Ref:            app.Ref,
 		OwnerUserID:    app.OwnerUserID,
 		CreatorUserID:  app.CreatorUserID,
 		CreatedAt:      app.CreatedAt,
@@ -182,7 +230,29 @@ func AppToWire(app *model.App) *App {
 
 		DiscordGuildCount:       app.DiscordGuildCount,
 		DiscordUserInstallCount: app.DiscordUserInstallCount,
+
+		CreditNoticesEnabled: app.CreditNoticesEnabled,
 	}
+}
+
+// appAvatarURL is the URL of the avatar of the app's bot. The bot's user ID
+// is the ID of its application.
+func appAvatarURL(app *model.App) string {
+	if app.IsShared() {
+		return ""
+	}
+	id, err := discord.ParseSnowflake(app.DiscordID)
+	if err != nil {
+		return ""
+	}
+	// Without a hash, the discriminator "0" makes it the default avatar of
+	// the user ID.
+	user := discord.User{
+		ID:            discord.UserID(id),
+		Avatar:        discord.Hash(app.DiscordAvatar.String),
+		Discriminator: "0",
+	}
+	return user.AvatarURL()
 }
 
 type AppEmojiListResponse = []*AppEmoji
@@ -200,4 +270,6 @@ type AppEntity struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
 	Name string `json:"name"`
+	// Enabled is always true for messages and variables.
+	Enabled bool `json:"enabled"`
 }

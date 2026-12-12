@@ -2,9 +2,11 @@ import { LogEntry } from "@/lib/types/wire.gen";
 import { cn } from "@/lib/utils";
 import {
   BoxIcon,
+  FlaskConicalIcon,
   GitCompareIcon,
   LucideIcon,
   MessageSquareWarningIcon,
+  PlugIcon,
   SlidersHorizontalIcon,
   TextCursorInputIcon,
 } from "lucide-react";
@@ -16,15 +18,33 @@ import FlowNodeExplorer from "./FlowNodeExplorer";
 import FlowParameterList from "./FlowParameterList";
 import { useStoreApi } from "@xyflow/react";
 import { useMissingParameterCount } from "@/lib/flow/parametersStore";
+import { FlowTestTarget } from "@/lib/flow/flowTest";
+import dynamic from "next/dynamic";
 
-type Tab = "action" | "control_flow" | "option" | "parameters" | "logs";
+// Most people never open the Test tab, so it loads when they do.
+const FlowTestPanel = dynamic(() => import("./FlowTestPanel"), {
+  ssr: false,
+});
+
+type Tab =
+  | "action"
+  | "control_flow"
+  | "option"
+  | "integration"
+  | "parameters"
+  | "test"
+  | "logs";
 
 export default function FlowMenu({
   selectedNodeId,
   logs,
+  testTarget,
+  onShowNode,
 }: {
   selectedNodeId: string | null;
   logs?: LogEntry[];
+  testTarget?: FlowTestTarget;
+  onShowNode: (id: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("action");
 
@@ -46,21 +66,28 @@ export default function FlowMenu({
           <Tab
             id="action"
             icon={BoxIcon}
-            title="Action Blocks"
+            title="Action blocks"
             tab={tab}
             setTab={wrappedSetTab}
           />
           <Tab
             id="control_flow"
             icon={GitCompareIcon}
-            title="Control Flow Blocks"
+            title="Control flow blocks"
             tab={tab}
             setTab={wrappedSetTab}
           />
           <Tab
             id="option"
             icon={TextCursorInputIcon}
-            title="Option Blocks"
+            title="Option blocks"
+            tab={tab}
+            setTab={wrappedSetTab}
+          />
+          <Tab
+            id="integration"
+            icon={PlugIcon}
+            title="Integration blocks"
             tab={tab}
             setTab={wrappedSetTab}
           />
@@ -78,6 +105,15 @@ export default function FlowMenu({
             tab={tab}
             setTab={wrappedSetTab}
           />
+          {testTarget && (
+            <Tab
+              id="test"
+              icon={FlaskConicalIcon}
+              title="Test"
+              tab={tab}
+              setTab={wrappedSetTab}
+            />
+          )}
           <Tab
             id="logs"
             icon={MessageSquareWarningIcon}
@@ -88,13 +124,18 @@ export default function FlowMenu({
         </div>
       </div>
       <div className="flex-none relative w-96 bg-muted/30">
-        {(tab === "action" || tab === "control_flow" || tab === "option") && (
-          <FlowNodeExplorer category={tab} />
-        )}
+        {(tab === "action" ||
+          tab === "integration" ||
+          tab === "control_flow" ||
+          tab === "option") && <FlowNodeExplorer category={tab} />}
 
         {tab === "parameters" && <FlowParameterList />}
 
-        {tab === "logs" && <FlowLogList logs={logs} />}
+        {tab === "logs" && <FlowLogList logs={logs} onShowNode={onShowNode} />}
+
+        {tab === "test" && testTarget && (
+          <FlowTestPanel target={testTarget} onShowNode={onShowNode} />
+        )}
 
         {selectedNodeId && <FlowNodeEditor nodeId={selectedNodeId} />}
       </div>

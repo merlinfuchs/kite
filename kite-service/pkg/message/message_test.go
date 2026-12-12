@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func boolPtr(v bool) *bool    { return &v }
-func colorPtr(v Color) *Color { return &v }
+func boolPtr(v bool) *bool  { return &v }
+func colorPtr(v int) *Color { return &Color{Value: v} }
 
 var componentsV2Message = MessageData{
 	Components: []ComponentData{
@@ -100,6 +100,20 @@ func TestHasInteractiveComponentsIgnoresLinkButtons(t *testing.T) {
 	}
 
 	assert.False(t, data.HasInteractiveComponents())
+}
+
+func TestHasComponentsWithoutFlow(t *testing.T) {
+	data := MessageData{
+		Components: []ComponentData{
+			{Type: ComponentTypeActionRow, Components: []ComponentData{
+				{Type: ComponentTypeButton, Style: 1, FlowSourceID: "a"},
+				{Type: ComponentTypeButton, Style: ButtonStyleLink, URL: "https://example.com"},
+			}},
+		},
+	}
+
+	assert.False(t, HasComponentsWithoutFlow(&data, map[string]int{"a": 1}))
+	assert.True(t, HasComponentsWithoutFlow(&data, map[string]int{}))
 }
 
 func TestToSendMessageDataComponentsV2(t *testing.T) {

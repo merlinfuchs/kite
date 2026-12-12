@@ -13,12 +13,15 @@ public_base_url = "http://localhost:3000"
 [user_limits]
 max_apps_per_user = 10
 max_asset_size = 8_000_000
+max_asset_storage_per_app = 500_000_000
 max_bundles_per_user = 100
+max_api_tokens_per_user = 25
 
 [engine]
 max_stack_depth = 100
 max_operations = 100
-max_credits = 250
+# Fits one Search the Web block on Smartest (600) with room for the rest of the flow.
+max_credits = 1000
 populate_interval = "5s"
 remove_dangling_interval = "5m"
 populate_overlap = "5s"
@@ -35,16 +38,22 @@ max_idle_conns_per_host = 128
 max_conns_per_host = 256
 
 [assistant]
-model = "gpt-5-mini"
-reasoning_effort = "low"
+model = "gpt-6-luna"
+reasoning_effort = "medium"
 max_output_tokens = 16000
 max_repairs = 2
+format = "edits"
+
+[prescreen]
+model = "gpt-6-luna"
 
 
 [debug]
 enabled = false
 host = "127.0.0.1"
 port = 6060
+heap_dump_dir = ""
+heap_dump_threshold = 8_000_000_000
 
 [database.postgres]
 host = "127.0.0.1"
@@ -57,23 +66,54 @@ endpoint = "localhost:9000"
 access_key_id = "kite"
 secret_access_key = "1234567890"
 
+[billing]
+# Where new subscriptions are bought, lemonsqueezy or paddle.
+checkout_provider = "lemonsqueezy"
+
+# A sale takes a percent off the first year of yearly plans. The code has to
+# exist in Lemon Squeezy, checkouts of yearly plans apply it. Paddle checkouts
+# apply the discount paddle_discount_id instead.
+# [billing.sale]
+# name = "Black Week"
+# code = "BLACKWEEK2026"
+# percent = 30
+# starts_at = 2026-11-21T00:00:00+01:00
+# ends_at = 2026-12-01T00:00:00+01:00
+
+# Extra credits subscribers of the plans can add each month, sold as a second
+# item of their Paddle subscription. Removing plans only stops new sales.
+# Keep paddle_product_id while subscriptions still have the item.
+# [billing.credit_addon]
+# credits = 1000000
+# price = 5
+# yearly_price = 50
+# plan_ids = ["ultimate"]
+# max_quantity = 10
+# paddle_product_id = "pro_..."
+# paddle_price_id = "pri_..."
+# paddle_yearly_price_id = "pri_..."
+
 [[billing.plans]]
 id = "basic"
 title = "Basic"
 description = "Get started with Kite for free. No credit card required."
 price = 0
 default = true
-feature_max_collaborators = 1
+feature_max_collaborators = 3
 feature_usage_credits_per_month = 10000
 feature_max_guilds = 100
 feature_max_commands = 25
 feature_max_variables = 25
 feature_max_secrets = 10
 feature_max_messages = 25
-feature_max_event_listeners = 5
+feature_max_event_listeners = 10
 feature_priority_support = false
 feature_rotating_status = false
+feature_server_profiles = false
+feature_animated_profile = false
+feature_personas = false
+feature_voice_audio = false
 feature_max_scheduled_event_listeners = 5
 feature_min_schedule_interval_seconds = 300
 feature_max_webhook_event_listeners = 5
-feature_max_ai_prompts_per_month = 5
+feature_max_ai_prompts_per_month = 2

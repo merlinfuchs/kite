@@ -17,7 +17,7 @@ import (
 // shares as a share code. The parameters of their flows become the bundle's,
 // so whoever imports it fills in their own.
 func (h *BundleInstallHandler) HandleBundleExport(c *handler.Context, req wire.BundleExportRequest) (*wire.BundleExportResponse, error) {
-	b, err := h.export(c, req, c.App.Name)
+	b, err := h.export(c, req, c.App.Name, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -30,8 +30,9 @@ func (h *BundleInstallHandler) HandleBundleExport(c *handler.Context, req wire.B
 }
 
 // export builds a bundle of the selected items of the app, with the message
-// templates and variables they use.
-func (h *BundleInstallHandler) export(c *handler.Context, req wire.BundleExportRequest, name string) (*bundle.Bundle, error) {
+// templates and variables they use, and the values of the shared parameters
+// as their defaults.
+func (h *BundleInstallHandler) export(c *handler.Context, req wire.BundleExportRequest, name string, shared []string) (*bundle.Bundle, error) {
 	if len(req.CommandIDs)+len(req.EventListenerIDs)+len(req.MessageIDs) == 0 {
 		return nil, handler.ErrBadRequest("nothing_selected", "select at least one item to export")
 	}
@@ -53,7 +54,7 @@ func (h *BundleInstallHandler) export(c *handler.Context, req wire.BundleExportR
 	}
 	addUsed(&items, all.Messages, all.Variables)
 
-	b, err := bundle.Export(name, items)
+	b, err := bundle.Export(name, items, shared)
 	if err != nil {
 		return nil, fmt.Errorf("failed to export bundle: %w", err)
 	}
@@ -94,16 +95,29 @@ func (h *BundleInstallHandler) HandleBundleImport(c *handler.Context, req wire.B
 		}
 	}
 
-	sel, err := selectItems(b, keys, params, "invalid_bundle_import")
+	return h.importItems(c, b, keys, params, ids, false, "invalid_bundle_import")
+}
+
+// importItems creates the items of the bundle with the keys, without linking
+// them to it, and returns what it created. ids are the messages and variables
+// of the bundle the app has already. code is the error code of items or
+// parameters that can't be added.
+func (h *BundleInstallHandler) importItems(c *handler.Context, b *bundle.Bundle, keys []string, params map[string]string, ids bundleIDs, keepIDs bool, code string) (*wire.BundleImportResponse, error) {
+	sel, err := selectItems(b, keys, params, code)
 	if err != nil {
 		return nil, err
 	}
 
-	created, items, err := h.prepareContents(c, sel, ids, null.String{})
+	created, items, err := h.prepareContents(c, sel, ids, null.String{}, keepIDs)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.bundleInstallStore.ImportBundleContents(c.Context(), created); err != nil {
+	if keepIDs {
+		err = h.bundleInstallStore.RestoreBundleContents(c.Context(), created, c.Session.UserID)
+	} else {
+		err = h.bundleInstallStore.ImportBundleContents(c.Context(), created)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("failed to import bundle: %w", err)
 	}
 
@@ -175,14 +189,17 @@ func addUsed(items *bundle.ExportItems, messages []*model.Message, variables []*
 					addMessageFlows(messages[k])
 				}
 			}
-			if id := node.Data.VariableID; id != "" && !slices.ContainsFunc(items.Variables, func(v *model.Variable) bool { return v.ID == id }) {
+			_ = node.Data.RemapVariableIDs(func(id string) (string, error) {
+				if slices.ContainsFunc(items.Variables, func(v *model.Variable) bool { return v.ID == id }) {
+					return id, nil
+				}
 				k := slices.IndexFunc(variables, func(v *model.Variable) bool { return v.ID == id })
 				if k == -1 {
-					node.Data.VariableID = ""
-				} else {
-					items.Variables = append(items.Variables, variables[k])
+					return "", nil
 				}
-			}
+				items.Variables = append(items.Variables, variables[k])
+				return id, nil
+			})
 		}
 	}
 }

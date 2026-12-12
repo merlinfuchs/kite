@@ -33,9 +33,13 @@ const (
 	// Discord has no gateway event for boosts. This type is derived from the
 	// MESSAGE_CREATE of the system message Discord posts when a member boosts.
 	EventListenerTypeDiscordGuildBoost EventListenerType = "guild_boost"
+	// Discord has no event for a member who stops boosting either. This type
+	// is derived from the GUILD_MEMBER_UPDATE that takes the booster role away.
+	EventListenerTypeDiscordGuildBoostRemove EventListenerType = "guild_boost_remove"
 	// GUILD_AUDIT_LOG_ENTRY_CREATE, which only arrives in servers where the
 	// bot can view the audit log.
 	EventListenerTypeDiscordGuildAuditLogEntryCreate EventListenerType = "guild_audit_log_entry_create"
+	EventListenerTypeDiscordVoiceStateUpdate         EventListenerType = "voice_state_update"
 
 	EventListenerTypeScheduleCron EventListenerType = EventListenerType(flow.EventTypeScheduleCron)
 	EventListenerTypeWebhook      EventListenerType = EventListenerType(flow.EventTypeWebhook)
@@ -65,15 +69,20 @@ type EventListener struct {
 	Enabled         bool
 	AppID           string
 	BundleInstallID null.String
-	CreatorUserID   string
-	Filter          *EventListenerFilter
-	FlowSource      flow.FlowData
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	LastRunAt       null.Time
+	// Folder is the folder the dashboard lists it under, null for none.
+	Folder        null.String
+	CreatorUserID string
+	Filter        *EventListenerFilter
+	FlowSource    flow.FlowData
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	LastRunAt     null.Time
 	// WebhookSecret is the last part of the webhook URL, only set for webhook
 	// listeners. It's kept out of the flow, which is exported and shared.
 	WebhookSecret null.String
+	// ContentVersion identifies the saved content, see
+	// store.ItemChange.BaseVersion. The store sets it.
+	ContentVersion string
 }
 
 type EventListenerFilter struct{}

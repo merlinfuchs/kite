@@ -9,9 +9,10 @@ import {
 import { FlowContextType } from "./context";
 import { NodeData } from "./dataSchema";
 import { applyFlowEdits, FlowEdit } from "./edits";
+import { applyFlowCode, printFlowCode } from "./flowCode";
 import { normalizeHandle } from "./nodes";
 import { serializeFlow } from "./serialize";
-import { FlowIssue, validateFlow } from "./validate";
+import { describeIssue, FlowIssue, validateFlow } from "./validate";
 
 // The limits of the API.
 const maxMessages = 20;
@@ -34,6 +35,8 @@ interface FlowAIResult {
   message: string;
   // A request the user can send to make the change the message suggests.
   buildPrompt: string;
+  // A template of the marketplace the AI suggests adding instead of building.
+  templateId: string;
   // What the AI asks the user to fill in.
   fields: FlowAIField[];
   // How many rounds of problems the AI fixed in its own changes.
@@ -54,6 +57,7 @@ export async function runFlowAIPrompt({
   applyFlow,
   send,
   signal,
+  format = "edits",
 }: {
   context: FlowContextType;
   // The chat so far, ending with the user's new message.
@@ -66,6 +70,9 @@ export async function runFlowAIPrompt({
   ) => Promise<APIResponse<FlowAIChatResponse>>;
   // Stops the prompt, e.g. when the editor is closed.
   signal?: AbortSignal;
+  // How the AI changes the flow, as the usage says: with edits, or by
+  // writing the whole flow as code.
+  format?: "edits" | "code";
 }): Promise<FlowAIResult> {
   // The blocks the user selected when sending, even if they click around
   // while the AI works.
@@ -74,7 +81,7 @@ export async function runFlowAIPrompt({
 
   const request = async (flow: Flow, req: Partial<FlowAIChatRequest>) => {
     signal?.throwIfAborted();
-    const serialized = serializeFlow(
+    const serialized = (format === "code" ? printFlowCode : serializeFlow)(
       flow.nodes,
       flow.edges,
       context,
@@ -92,6 +99,7 @@ export async function runFlowAIPrompt({
         messages: toRequestMessages(messages),
         repair_prompt_id: "",
         issues: [],
+        format,
         ...req,
       },
       signal
@@ -116,12 +124,14 @@ export async function runFlowAIPrompt({
     prompt_id: promptId,
     message,
     build_prompt: buildPrompt,
+    template_id: templateId,
     fields,
   } = res;
   const changed = new Set<string>();
   let result: FlowAIResult = {
     message,
     buildPrompt,
+    templateId,
     fields,
     repairs: 0,
     issues: [],
@@ -141,8 +151,11 @@ export async function runFlowAIPrompt({
 
     const before = getIssues(validateFlow(flow.nodes, flow.edges, context));
     let after = before;
-    if (res.edits.length > 0) {
-      const edited = applyFlowEdits(flow, res.edits as FlowEdit[], context);
+    const hasChanges = !!res.code || res.edits.length > 0;
+    if (hasChanges) {
+      const edited = res.code
+        ? applyFlowCode(flow, res.code, context)
+        : applyFlowEdits(flow, res.edits as FlowEdit[], context);
       const changes = diffFlow(flow, edited);
       for (const n of [
         ...(changes?.added ?? []),
@@ -163,7 +176,7 @@ export async function runFlowAIPrompt({
       issues: [...caused],
       changedNodeIds: [...changed].filter((id) => ids.has(id)),
     };
-    if (res.edits.length > 0) applyFlow(flow, result.changedNodeIds);
+    if (hasChanges) applyFlow(flow, result.changedNodeIds);
     if (result.issues.length === 0) return result;
 
     try {
@@ -246,11 +259,4 @@ function toRequestMessages(messages: FlowAIChatMessage[]) {
   return messages
     .slice(-maxMessages)
     .map((m) => ({ ...m, content: m.content.slice(0, maxMessageLength) }));
-}
-
-// Blocks of the same type have the same title, so the ID tells the AI which
-// one is meant.
-function describeIssue(issue: FlowIssue) {
-  const id = issue.nodeId ?? issue.edgeId;
-  return id ? `${id}: ${issue.message}` : issue.message;
 }

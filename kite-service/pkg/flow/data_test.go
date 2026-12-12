@@ -49,25 +49,25 @@ func TestAICreditsCostKnownModels(t *testing.T) {
 		want      int
 	}{
 		{AIModelLarge, false, 100},
-		{AIModelLarge, true, 500},
+		{AIModelLarge, true, 600},
 		{AIModelMedium, false, 20},
-		{AIModelMedium, true, 100},
+		{AIModelMedium, true, 300},
 		{AIModelSmall, false, 5},
-		{AIModelSmall, true, 25},
+		{AIModelSmall, true, 250},
 		{"gpt-4.1", false, 100},
-		{"gpt-4.1", true, 500},
+		{"gpt-4.1", true, 600},
 		{"gpt-4.1-mini", false, 20},
-		{"gpt-4.1-mini", true, 100},
+		{"gpt-4.1-mini", true, 300},
 		{"gpt-4.1-nano", false, 5},
-		{"gpt-4.1-nano", true, 25},
+		{"gpt-4.1-nano", true, 250},
 		{"gpt-4o-mini", false, 5},
-		{"gpt-4o-mini", true, 25},
+		{"gpt-4o-mini", true, 250},
 		{"gpt-5-nano", false, 5},
-		{"gpt-5-nano", true, 25},
+		{"gpt-5-nano", true, 250},
 		{"gpt-5.4-nano", false, 5},
-		{"gpt-5.4-nano", true, 25},
+		{"gpt-5.4-nano", true, 250},
 		{"", false, 5},
-		{"", true, 25},
+		{"", true, 250},
 	}
 
 	for _, tc := range cases {
@@ -315,4 +315,13 @@ func TestFlowNodeDataKeyCase(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"Channel_Target":"1"}`), &data))
 	assert.Equal(t, "1", data.ChannelTarget)
 	assert.Empty(t, data.Fields)
+}
+
+func TestAITranslateDataValidatesLanguage(t *testing.T) {
+	for _, language := range []string{"es", "pt-BR", "{{ var('lang') }}"} {
+		assert.NoError(t, AITranslateData{Text: "hi", Language: language}.Validate(), language)
+	}
+	for _, language := range []string{"", "Spanish", "es {{ x }}", "{{ a }}{{ b }}"} {
+		assert.Error(t, AITranslateData{Text: "hi", Language: language}.Validate(), language)
+	}
 }

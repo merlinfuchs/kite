@@ -96,7 +96,7 @@ export default function MessageComponentSelectMenu({
           label="Type"
           value={type.type.toString()}
           options={typeOptions}
-          placeholder="Select Menu"
+          placeholder="Select menu"
           onChange={setType}
         />
         <div className="flex space-x-3">
@@ -110,6 +110,7 @@ export default function MessageComponentSelectMenu({
             }
             validation={nodeField<SelectMenuNode>(id, "placeholder")}
             placeholders
+            emojis="native"
           />
           <div className="flex-none">
             <MessageInput
@@ -126,7 +127,7 @@ export default function MessageComponentSelectMenu({
         <div className="flex space-x-3">
           <MessageInput
             type="select"
-            label="Min Selections"
+            label="Min selections"
             value={(data.min_values ?? 1).toString()}
             options={minValueOptions}
             placeholder="1"
@@ -137,7 +138,7 @@ export default function MessageComponentSelectMenu({
           />
           <MessageInput
             type="select"
-            label="Max Selections"
+            label="Max selections"
             value={(data.max_values ?? 1).toString()}
             options={maxValueOptions}
             placeholder="1"
@@ -189,14 +190,14 @@ export default function MessageComponentSelectMenu({
                   optionIds.length >= slotLimit("selectMenu", "options")
                 }
               >
-                Add Option
+                Add option
               </Button>
               <Button
                 size="sm"
                 variant="destructive"
                 onClick={() => removeChildren(id, "options")}
               >
-                Clear Options
+                Clear options
               </Button>
             </div>
           </MessageCollapsibleSection>
@@ -236,6 +237,7 @@ const MessageComponentSelectOption = memo(
             onChange={(label) => update<SelectOptionNode>(id, { label })}
             validation={nodeField<SelectOptionNode>(id, "label")}
             placeholders
+            emojis="native"
           />
         </div>
         <MessageInput
@@ -258,6 +260,7 @@ const MessageComponentSelectOption = memo(
           }
           validation={nodeField<SelectOptionNode>(id, "description")}
           placeholders
+          emojis="native"
         />
       </MessageComponentCard>
     );
@@ -277,7 +280,7 @@ export function ChannelTypesInput({
 
   return (
     <div className="space-y-2">
-      <div className="text-sm font-medium">Channel Types</div>
+      <div className="text-sm font-medium">Channel types</div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" className="w-full flex items-center">

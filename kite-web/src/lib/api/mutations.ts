@@ -10,7 +10,11 @@ import {
   AppCollaboratorInviteDeleteResponse,
   AppCreateRequest,
   AppCreateResponse,
+  AppSwitchToCustomRequest,
+  AppSwitchToCustomResponse,
   AppDeleteResponse,
+  AppCreditNoticesUpdateRequest,
+  AppCreditNoticesUpdateResponse,
   AppStatusUpdateRequest,
   AppStatusUpdateResponse,
   AppTokenUpdateRequest,
@@ -43,6 +47,10 @@ import {
   EventListenerWebhookSecretRegenerateResponse,
   FlowAIChatRequest,
   FlowAIChatResponse,
+  FlowTestRequest,
+  FlowTestResponse,
+  HTTPRequestTestRequest,
+  HTTPRequestTestResponse,
   MessageCreateRequest,
   MessageCreateResponse,
   MessageDeleteResponse,
@@ -55,6 +63,8 @@ import {
   MessagesImportResponse,
   MessageUpdateRequest,
   MessageUpdateResponse,
+  MessageDataUpdateRequest,
+  MessageDataUpdateResponse,
   PluginInstanceCreateRequest,
   PluginInstanceCreateResponse,
   PluginInstanceUpdateRequest,
@@ -63,9 +73,20 @@ import {
   ShareCodeCreateResponse,
   ShareCodeGetResponse,
   StateGuildLeaveResponse,
+  StateGuildProfileUpdateRequest,
+  StateGuildProfileUpdateResponse,
+  StateUserUpdateRequest,
+  StateUserUpdateResponse,
   SubscriptionManageResponse,
   SubscriptionPlanUpdateRequest,
   SubscriptionPlanUpdateResponse,
+  SubscriptionCreditAddonUpdateRequest,
+  SubscriptionCreditAddonUpdateResponse,
+  SubscriptionCreditAddonPreviewRequest,
+  SubscriptionCreditAddonPreviewResponse,
+  SubscriptionMoveLinkRequest,
+  SubscriptionMoveResponse,
+  SubscriptionResumeResponse,
   AppIntegrationConnectRequest,
   AppIntegrationConnectResponse,
   AppIntegrationRemoveResponse,
@@ -92,8 +113,29 @@ import {
   BundleCreateResponse,
   BundleVersionCreateRequest,
   BundleVersionCreateResponse,
+  BundleRestoreRequest,
+  BundleRestoreResponse,
   BundleDeleteResponse,
-  BundlePublishResponse,
+  BundleUpdateRequest,
+  BundleUpdateResponse,
+  BundleListingDeleteResponse,
+  BundleReviewPrescreenRunResponse,
+  BundleReviewReopenResponse,
+  BundleListingSubmitRequest,
+  BundleListingSubmitResponse,
+  BundleRemoveRequest,
+  BundleRemoveResponse,
+  BundleStaffPickDeleteResponse,
+  BundleStaffPickResponse,
+  BundleReportCreateRequest,
+  BundleReportCreateResponse,
+  BundleReportDismissResponse,
+  BundleGetResponse,
+  BundleListResponse,
+  BundleStarResponse,
+  StarredBundleListResponse,
+  BundleReviewDecideRequest,
+  BundleReviewDecideResponse,
   BundleExportResponse,
   BundleImportRequest,
   BundleImportResponse,
@@ -103,8 +145,24 @@ import {
   BundleInstallParametersUpdateResponse,
   BundleInstallUpdateRequest,
   BundleInstallUpdateResponse,
+  APITokenCreateRequest,
+  OAuthAuthorizeRequest,
+  OAuthAuthorizeResponse,
+  APITokenCreateResponse,
+  APITokenDeleteResponse,
+  UserBadgeGrantCreateRequest,
+  UserBadgeGrantCreateResponse,
+  UserBadgeGrantDeleteResponse,
+  UserBanCreateRequest,
+  UserBanCreateResponse,
+  UserBanDeleteResponse,
+  FolderUpdateRequest,
+  CommandsUpdateFolderResponse,
+  EventListenersUpdateFolderResponse,
+  MessagesUpdateFolderResponse,
 } from "../types/wire.gen";
 import client, { apiRequest } from "./client";
+import { APIResponse } from "./response";
 import { flowAIUsageQueryKey } from "./queries";
 
 export function useAuthLogoutMutation() {
@@ -135,6 +193,31 @@ export function useAppCreateMutation() {
           "Content-Type": "application/json",
         },
       }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps"],
+      });
+    },
+  });
+}
+
+// useAppSwitchToCustomMutation moves an app on the Kite bot to the user's own
+// bot.
+export function useAppSwitchToCustomMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: AppSwitchToCustomRequest) =>
+      apiRequest<AppSwitchToCustomResponse>(
+        `/v1/apps/${appId}/switch-to-custom`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps"],
@@ -175,6 +258,29 @@ export function useAppStatusUpdateMutation(appId: string) {
           "Content-Type": "application/json",
         },
       }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId],
+      });
+    },
+  });
+}
+
+export function useAppCreditNoticesUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: AppCreditNoticesUpdateRequest) =>
+      apiRequest<AppCreditNoticesUpdateResponse>(
+        `/v1/apps/${appId}/credit-notices`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId],
@@ -302,6 +408,38 @@ export function useCommandUpdateEnabledMutation(appId: string, cmdId: string) {
       client.invalidateQueries({
         queryKey: ["apps", appId, "commands"],
       });
+      // The dashboard counts the enabled ones.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "entities"],
+      });
+    },
+  });
+}
+
+export type FolderItemKind = "commands" | "event-listeners" | "messages";
+
+// useFolderUpdateMutation moves items into a folder, or out of any with a null
+// folder. Renaming a folder moves all of its items.
+export function useFolderUpdateMutation(appId: string, kind: FolderItemKind) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: FolderUpdateRequest) =>
+      apiRequest<
+        | CommandsUpdateFolderResponse
+        | EventListenersUpdateFolderResponse
+        | MessagesUpdateFolderResponse
+      >(`/v1/apps/${appId}/${kind}/folder`, {
+        method: "PUT",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, kind],
+      });
     },
   });
 }
@@ -317,6 +455,10 @@ export function useCommandDeleteMutation(appId: string, cmdId: string) {
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId, "commands"],
+      });
+      // Deleting the last item of a template's install deletes the install.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
       });
       client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
     },
@@ -494,22 +636,350 @@ export function useBundleDeleteMutation() {
   });
 }
 
-export function useBundlePublishMutation() {
+export function useBundleUpdateMutation() {
   const client = useQueryClient();
 
   return useMutation({
     mutationFn: ({
       bundleId,
-      published,
+      page,
     }: {
       bundleId: string;
-      published: boolean;
+      page: BundleUpdateRequest;
     }) =>
-      apiRequest<BundlePublishResponse>(`/v1/bundles/${bundleId}/published`, {
-        method: published ? "PUT" : "DELETE",
+      apiRequest<BundleUpdateResponse>(`/v1/bundles/${bundleId}`, {
+        method: "PATCH",
+        body: JSON.stringify(page),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: (_, { bundleId }) => {
+      client.invalidateQueries({ queryKey: ["users", "@me", "bundles"] });
+      // Its link shows the page right away.
+      client.invalidateQueries({ queryKey: ["bundles", bundleId] });
+    },
+  });
+}
+
+export function useBundleListingSubmitMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      bundleId,
+      listing,
+    }: {
+      bundleId: string;
+      listing: BundleListingSubmitRequest;
+    }) =>
+      apiRequest<BundleListingSubmitResponse>(
+        `/v1/bundles/${bundleId}/listing`,
+        {
+          method: "POST",
+          body: JSON.stringify(listing),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: (_, { bundleId }) => {
+      client.invalidateQueries({ queryKey: ["users", "@me", "bundles"] });
+      // The listing becomes its page, which its link shows until it's listed.
+      client.invalidateQueries({ queryKey: ["bundles", bundleId] });
+    },
+  });
+}
+
+export function useBundleReviewDecideMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      reviewId,
+      req,
+    }: {
+      reviewId: string;
+      req: BundleReviewDecideRequest;
+    }) =>
+      apiRequest<BundleReviewDecideResponse>(
+        `/v1/admin/bundle-reviews/${reviewId}/decision`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    // Only the list, which drops the decided review and closes it, or has
+    // its new ID if it changed since it was loaded.
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["admin", "bundle-reviews"],
+        exact: true,
+      });
+    },
+  });
+}
+
+// useBundleReviewPrescreenRunMutation has the AI pre-screen screen a pending
+// review again.
+export function useBundleReviewPrescreenRunMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reviewId: string) =>
+      apiRequest<BundleReviewPrescreenRunResponse>(
+        `/v1/admin/bundle-reviews/${reviewId}/prescreen`,
+        { method: "POST" }
+      ),
+    // It may reject it, which moves it to the auto-rejected ones.
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "bundle-reviews"] });
+      client.invalidateQueries({
+        queryKey: ["admin", "bundle-reviews-auto-rejected"],
+      });
+    },
+  });
+}
+
+// useBundleReviewReopenMutation puts a review the AI pre-screen rejected
+// back in the queue.
+export function useBundleReviewReopenMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reviewId: string) =>
+      apiRequest<BundleReviewReopenResponse>(
+        `/v1/admin/bundle-reviews/${reviewId}/reopen`,
+        { method: "POST" }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "bundle-reviews"] });
+      client.invalidateQueries({
+        queryKey: ["admin", "bundle-reviews-auto-rejected"],
+      });
+    },
+  });
+}
+
+export function useBundleReportCreateMutation() {
+  return useMutation({
+    mutationFn: ({
+      bundleId,
+      req,
+    }: {
+      bundleId: string;
+      req: BundleReportCreateRequest;
+    }) =>
+      apiRequest<BundleReportCreateResponse>(
+        `/v1/bundles/${bundleId}/reports`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+  });
+}
+
+export function useBundleStarMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      bundleId,
+      starred,
+    }: {
+      bundleId: string;
+      starred: boolean;
+    }) =>
+      apiRequest<BundleStarResponse>(`/v1/bundles/${bundleId}/star`, {
+        method: starred ? "PUT" : "DELETE",
+      }),
+    // The response has the new count, so the cached bundles are updated
+    // instead of loading the whole marketplace again.
+    onSuccess: (res, { bundleId, starred }) => {
+      if (!res.success) return;
+      const count = res.data.star_count;
+      client.setQueryData<APIResponse<StarredBundleListResponse>>(
+        ["users", "@me", "starred-bundles"],
+        (old) =>
+          old?.success
+            ? {
+                success: true,
+                data: starred
+                  ? [bundleId, ...old.data.filter((id) => id !== bundleId)]
+                  : old.data.filter((id) => id !== bundleId),
+              }
+            : old
+      );
+      client.setQueryData<APIResponse<BundleListResponse>>(["bundles"], (old) =>
+        old?.success
+          ? {
+              success: true,
+              data: old.data.map((b) =>
+                b?.id === bundleId ? { ...b, star_count: count } : b
+              ),
+            }
+          : old
+      );
+      client.setQueryData<APIResponse<BundleGetResponse>>(
+        ["bundles", bundleId],
+        (old) =>
+          old?.success
+            ? { success: true, data: { ...old.data, star_count: count } }
+            : old
+      );
+    },
+  });
+}
+
+export function useBundleReportDismissMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reportId: string) =>
+      apiRequest<BundleReportDismissResponse>(
+        `/v1/admin/bundle-reports/${reportId}/dismissal`,
+        { method: "POST" }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "bundle-reports"] });
+    },
+  });
+}
+
+export function useBundleRemoveMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      bundleId,
+      req,
+    }: {
+      bundleId: string;
+      req: BundleRemoveRequest;
+    }) =>
+      apiRequest<BundleRemoveResponse>(
+        `/v1/admin/bundles/${bundleId}/removal`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin"] });
+    },
+  });
+}
+
+// useBundleStaffPickMutation picks a template of a user, or unpicks it.
+export function useBundleStaffPickMutation() {
+  return useMutation({
+    mutationFn: ({ bundleId, picked }: { bundleId: string; picked: boolean }) =>
+      apiRequest<BundleStaffPickResponse | BundleStaffPickDeleteResponse>(
+        `/v1/admin/bundles/${bundleId}/staff-pick`,
+        { method: picked ? "POST" : "DELETE" }
+      ),
+  });
+}
+
+// useUserBadgeGrantCreateMutation gives a user a badge by hand.
+export function useUserBadgeGrantCreateMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: UserBadgeGrantCreateRequest) =>
+      apiRequest<UserBadgeGrantCreateResponse>(`/v1/admin/user-badges`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
       }),
     onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "user-badges"] });
+    },
+  });
+}
+
+export function useUserBadgeGrantDeleteMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ userId, kind }: { userId: string; kind: string }) =>
+      apiRequest<UserBadgeGrantDeleteResponse>(
+        `/v1/admin/user-badges/${userId}/${kind}`,
+        { method: "DELETE" }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "user-badges"] });
+    },
+  });
+}
+
+// useUserBanCreateMutation bans a user from a feature. A ban from the
+// marketplace or Kite rejects what they have in review, and one from Kite
+// stops their apps.
+export function useUserBanCreateMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: UserBanCreateRequest) =>
+      apiRequest<UserBanCreateResponse>(`/v1/admin/user-bans`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: () => {
+      // Like deciding, the rejected reviews leave the list without their
+      // pages loading again.
+      client.invalidateQueries({
+        queryKey: ["admin", "bundle-reviews"],
+        exact: true,
+      });
+      client.invalidateQueries({ queryKey: ["admin", "user-bans"] });
+    },
+  });
+}
+
+export function useUserBanDeleteMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ userId, feature }: { userId: string; feature: string }) =>
+      apiRequest<UserBanDeleteResponse>(
+        `/v1/admin/user-bans/${userId}/${feature}`,
+        { method: "DELETE" }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["admin", "user-bans"] });
+    },
+  });
+}
+
+export function useBundleListingDeleteMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (bundleId: string) =>
+      apiRequest<BundleListingDeleteResponse>(
+        `/v1/bundles/${bundleId}/listing`,
+        { method: "DELETE" }
+      ),
+    onSuccess: (_, bundleId) => {
       client.invalidateQueries({ queryKey: ["users", "@me", "bundles"] });
+      // Its link shows its page instead of the listing.
+      client.invalidateQueries({ queryKey: ["bundles", bundleId] });
     },
   });
 }
@@ -530,7 +1000,28 @@ export function useBundleImportMutation(appId: string) {
   });
 }
 
-// Installs and imports change the commands, event listeners, messages and
+// useBundleRestoreMutation adds items of the user's bundle back to the app
+// it's made from, after the app deleted them.
+export function useBundleRestoreMutation(appId: string, bundleId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: BundleRestoreRequest) =>
+      apiRequest<BundleRestoreResponse>(
+        `/v1/apps/${appId}/bundles/${bundleId}/restore`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => invalidateBundleInstalls(client, appId),
+  });
+}
+
+// Installs, imports and restores change the commands, event listeners, messages and
 // variables of the app.
 function invalidateBundleInstalls(client: QueryClient, appId: string) {
   client.invalidateQueries({
@@ -613,6 +1104,10 @@ export function useEventListenerUpdateEnabledMutation(
       client.invalidateQueries({
         queryKey: ["apps", appId, "event-listeners"],
       });
+      // The dashboard counts the enabled ones.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "entities"],
+      });
     },
   });
 }
@@ -653,6 +1148,10 @@ export function useEventListenerDeleteMutation(appId: string, eventId: string) {
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId, "event-listeners"],
+      });
+      // Deleting the last item of a template's install deletes the install.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
       });
     },
   });
@@ -875,6 +1374,10 @@ export function useVariableDeleteMutation(appId: string, variableId: string) {
       client.invalidateQueries({
         queryKey: ["apps", appId, "variables"],
       });
+      // Deleting the last item of a template's install deletes the install.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
+      });
     },
   });
 }
@@ -990,6 +1493,34 @@ export function useMessageUpdateMutation(appId: string, messageId: string) {
   });
 }
 
+// useMessageDataUpdateMutation changes only what a message says, for apps on
+// the Kite bot.
+export function useMessageDataUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      messageId,
+      ...req
+    }: MessageDataUpdateRequest & { messageId: string }) =>
+      apiRequest<MessageDataUpdateResponse>(
+        `/v1/apps/${appId}/messages/${messageId}/data`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "messages"],
+      });
+    },
+  });
+}
+
 export function useMessageDeleteMutation(appId: string, messageId: string) {
   const client = useQueryClient();
 
@@ -1004,6 +1535,10 @@ export function useMessageDeleteMutation(appId: string, messageId: string) {
     onSuccess: () => {
       client.invalidateQueries({
         queryKey: ["apps", appId, "messages"],
+      });
+      // Deleting the last item of a template's install deletes the install.
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
       });
     },
   });
@@ -1106,7 +1641,59 @@ export function useAppStateGuildLeaveMutation(appId: string) {
   });
 }
 
-export function useAssetCreateMutation(appId: string) {
+export function useAppStateGuildProfileUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      guildId,
+      ...req
+    }: StateGuildProfileUpdateRequest & { guildId: string }) =>
+      apiRequest<StateGuildProfileUpdateResponse>(
+        `/v1/apps/${appId}/state/guilds/${guildId}/profile`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: (_, { guildId }) => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "state", "guilds", guildId, "profile"],
+      });
+    },
+  });
+}
+
+export function useAppStateUserUpdateMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: StateUserUpdateRequest) =>
+      apiRequest<StateUserUpdateResponse>(`/v1/apps/${appId}/state/user`, {
+        method: "PATCH",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: (res, req) => {
+      if (res.success) {
+        client.setQueryData(["apps", appId, "state", "user"], res);
+        // The app has the avatar the service stored.
+        if (req.avatar !== undefined) {
+          client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+          client.invalidateQueries({ queryKey: ["apps"], exact: true });
+        }
+      }
+    },
+  });
+}
+
+/** Uploads a file as an asset. "sounds" converts an audio file to a sound for Play audio. */
+export function useAssetCreateMutation(appId: string, kind?: "sounds") {
   const client = useQueryClient();
 
   return useMutation({
@@ -1114,7 +1701,8 @@ export function useAssetCreateMutation(appId: string) {
       const body = new FormData();
       body.append("file", file);
 
-      return apiRequest<AssetCreateResponse>(`/v1/apps/${appId}/assets`, {
+      const path = kind ? `/assets/${kind}` : "/assets";
+      return apiRequest<AssetCreateResponse>(`/v1/apps/${appId}${path}`, {
         method: "POST",
         body,
       });
@@ -1240,6 +1828,105 @@ export function useAppSubscriptionPlanUpdateMutation(
   });
 }
 
+export function useAppSubscriptionCreditAddonUpdateMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonUpdateRequest) =>
+      apiRequest<SubscriptionCreditAddonUpdateResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon`,
+        {
+          method: "PUT",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+export function useAppSubscriptionCreditAddonPreviewMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: (req: SubscriptionCreditAddonPreviewRequest) =>
+      apiRequest<SubscriptionCreditAddonPreviewResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/credit-addon/preview`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionMoveMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionMoveResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/move`,
+        {
+          method: "POST",
+        }
+      ),
+  });
+}
+
+export function useAppSubscriptionResumeMutation(
+  appId: string,
+  subscriptionId: string
+) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<SubscriptionResumeResponse>(
+        `/v1/apps/${appId}/billing/subscriptions/${subscriptionId}/resume`,
+        {
+          method: "POST",
+        }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "subscriptions"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "billing", "features"],
+      });
+    },
+  });
+}
+
+// useSubscriptionMoveLinkMutation opens the move checkout from a link sent to
+// the owner, without logging in.
+export function useSubscriptionMoveLinkMutation() {
+  return useMutation({
+    mutationFn: (req: SubscriptionMoveLinkRequest) =>
+      apiRequest<SubscriptionMoveResponse>(`/v1/billing/move-link`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+  });
+}
+
 export function useAppSubscriptionManageMutation(subscriptionId: string) {
   return useMutation({
     mutationFn: () =>
@@ -1331,6 +2018,36 @@ export function useShareCodeResolveMutation() {
   });
 }
 
+export function useHTTPRequestTestMutation(appId: string) {
+  return useMutation({
+    mutationFn: (req: HTTPRequestTestRequest) =>
+      apiRequest<HTTPRequestTestResponse>(
+        `/v1/apps/${appId}/test-http-request`,
+        {
+          method: "POST",
+          body: JSON.stringify(req),
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      ),
+  });
+}
+
+// The path of what a test runs, like "commands/<id>".
+export function useFlowTestMutation(appId: string) {
+  return useMutation({
+    mutationFn: ({ path, req }: { path: string; req: FlowTestRequest }) =>
+      apiRequest<FlowTestResponse>(`/v1/apps/${appId}/${path}/test`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+  });
+}
+
 export function useFlowAIChatMutation(appId: string) {
   const client = useQueryClient();
 
@@ -1361,5 +2078,55 @@ export function useFlowAIChatMutation(appId: string) {
         client.invalidateQueries({ queryKey: flowAIUsageQueryKey(appId) });
       }
     },
+  });
+}
+
+export function useAPITokenCreateMutation() {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: (req: APITokenCreateRequest) =>
+      apiRequest<APITokenCreateResponse>(`/v1/users/@me/api-tokens`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["users", "@me", "api-tokens"] });
+    },
+  });
+}
+
+export function useAPITokenDeleteMutation(tokenId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<APITokenDeleteResponse>(
+        `/v1/users/@me/api-tokens/${tokenId}`,
+        { method: "DELETE" }
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["users", "@me", "api-tokens"] });
+    },
+  });
+}
+
+// useOAuthAuthorizeMutation approves or denies an OAuth client, with its
+// authorization request as the query string, and returns where to send the
+// user back to it. The client's token is only made when it gets it with the
+// code.
+export function useOAuthAuthorizeMutation(query: string) {
+  return useMutation({
+    mutationFn: (req: OAuthAuthorizeRequest) =>
+      apiRequest<OAuthAuthorizeResponse>(`/v1/oauth/authorize?${query}`, {
+        method: "POST",
+        body: JSON.stringify(req),
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
   });
 }

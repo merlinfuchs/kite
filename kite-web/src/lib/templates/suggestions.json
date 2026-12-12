@@ -1,6 +1,11 @@
 {
   "id": "suggestions",
   "version": 2,
+  "shared_bot": true,
+  "shared_bot_about": [
+    "Members use /suggest to post an idea in the suggestions channel you pick. The bot posts it as an embed with their name and avatar, then adds 👍 and 👎 reactions so everyone can vote. The member gets a reply only they see, with a link to the channel.",
+    "Each member can suggest something once a minute, so the channel doesn't get spammed."
+  ],
   "changelog": [
     {
       "version": 2,
@@ -14,10 +19,6 @@
     "Each member can suggest something once a minute, so the channel doesn't get spammed. You can change that in the Command Cooldown block of the command."
   ],
   "faq": [
-    {
-      "question": "What permissions does the bot need?",
-      "answer": "View Channel, Send Messages, Embed Links and Add Reactions in the suggestions channel."
-    },
     {
       "question": "Can members suggest anonymously?",
       "answer": "Yes. Open the command in the editor and remove the author from the embed of the Send message block."

@@ -131,8 +131,18 @@ func (m *CommandManager) sendCommands(ctx context.Context, app *model.App) (stri
 	}
 
 	cmdData := mergeCommands(commands)
+	hashKey := app.DiscordID
+	if app.IsShared() {
+		// They only run in the app's server, as commands of the Kite bot there,
+		// so they get no contexts or install types of their own.
+		for i := range cmdData {
+			cmdData[i].Contexts = nil
+			cmdData[i].IntegrationTypes = nil
+		}
+		hashKey = "guild:" + app.DiscordGuildID.String
+	}
 
-	hash, err := hashCommands(app.DiscordID, cmdData)
+	hash, err := hashCommands(hashKey, cmdData)
 	if err != nil {
 		return "", fmt.Errorf("failed to hash commands: %w", err)
 	}
@@ -142,19 +152,11 @@ func (m *CommandManager) sendCommands(ctx context.Context, app *model.App) (stri
 		return hash, nil
 	}
 
-	appID, err := strconv.ParseUint(app.DiscordID, 10, 64)
-	if err != nil {
-		return "", &DeployError{Message: "The app has an invalid Discord ID."}
+	if app.IsShared() {
+		err = m.overwriteSharedCommands(ctx, app, cmdData)
+	} else {
+		err = m.overwriteOwnCommands(ctx, app, cmdData)
 	}
-
-	token, err := m.tokenCrypt.DecryptString(app.DiscordToken)
-	if err != nil {
-		return "", &DeployError{Message: "Kite couldn't read the bot token. Update it in the settings."}
-	}
-
-	client := api.NewClient("Bot " + token).WithContext(ctx)
-
-	err = overwriteCommands(client, discord.AppID(appID), cmdData)
 	if err != nil {
 		var httpErr *httputil.HTTPError
 		if errors.As(err, &httpErr) && isRejection(httpErr.Status) {
@@ -164,6 +166,40 @@ func (m *CommandManager) sendCommands(ctx context.Context, app *model.App) (stri
 	}
 
 	return hash, nil
+}
+
+func (m *CommandManager) overwriteOwnCommands(ctx context.Context, app *model.App, cmdData []api.CreateCommandData) error {
+	appID, err := strconv.ParseUint(app.DiscordID, 10, 64)
+	if err != nil {
+		return &DeployError{Message: "The app has an invalid Discord ID."}
+	}
+
+	token, err := m.tokenCrypt.DecryptString(app.DiscordToken)
+	if err != nil {
+		return &DeployError{Message: "Kite couldn't read the bot token. Update it in the settings."}
+	}
+
+	client := api.NewClient("Bot " + token).WithContext(ctx)
+	return overwriteCommands(client, discord.AppID(appID), cmdData)
+}
+
+// overwriteSharedCommands deploys a shared app's commands to its server.
+func (m *CommandManager) overwriteSharedCommands(ctx context.Context, app *model.App, cmdData []api.CreateCommandData) error {
+	if m.sharedBot == nil {
+		return &DeployError{Message: "This app runs on the Kite bot, which isn't set up."}
+	}
+
+	guildID, err := discord.ParseSnowflake(app.DiscordGuildID.String)
+	if err != nil {
+		return &DeployError{Message: "The app has an invalid server."}
+	}
+	appID, err := m.sharedBot.AppID(ctx)
+	if err != nil {
+		return err
+	}
+
+	_, err = m.sharedBot.Client(ctx).BulkOverwriteGuildCommands(appID, discord.GuildID(guildID), cmdData)
+	return err
 }
 
 // errCodeEntryPointRemoved is Discord's error for leaving out an app's Entry
@@ -230,7 +266,7 @@ func (m *CommandManager) appCommands(ctx context.Context, appID string) ([]api.C
 		return nil, err
 	}
 
-	commandNames := make([]string, 0, len(commands))
+	keys := make([]Key, 0, len(commands))
 	res := make([]api.CreateCommandData, 0, len(commands))
 	for _, command := range commands {
 		// Disabled commands aren't run, so they shouldn't show up in Discord.
@@ -240,14 +276,12 @@ func (m *CommandManager) appCommands(ctx context.Context, appID string) ([]api.C
 
 		node, err := flow.CompileCommand(command.FlowSource)
 		if err != nil {
-			return nil, &DeployError{
-				Message: fmt.Sprintf("The command can't be compiled: %v", err),
-				Command: strings.Split(command.Name, " ")[0],
-			}
+			return nil, ModelKey(command).deployError(fmt.Sprintf("The command can't be compiled: %v", err))
 		}
 
 		data := node.CommandData()
 		res = append(res, api.CreateCommandData{
+			Type:                     data.Type,
 			Name:                     data.Name,
 			Description:              data.Description,
 			Options:                  data.Options,
@@ -255,19 +289,52 @@ func (m *CommandManager) appCommands(ctx context.Context, appID string) ([]api.C
 			Contexts:                 node.CommandContexts(),
 			IntegrationTypes:         node.CommandIntegrations(),
 		})
-		commandNames = append(commandNames, node.CommandName())
+		keys = append(keys, FlowKey(node))
 	}
 
 	for _, command := range pluginCommands {
-		commandNames = append(commandNames, command.Name)
+		keys = append(keys, NewKey(command.Type, command.Name))
 		res = append(res, command)
 	}
 
-	if err := checkCommandNames(nil, commandNames); err != nil {
+	if err := checkCommandNames(nil, keys); err != nil {
+		return nil, err
+	}
+	if err := checkCommandLimits(nil, keys); err != nil {
 		return nil, err
 	}
 
 	return res, nil
+}
+
+// takenCommands returns the commands whose names new commands can't use: all
+// of the app's, also disabled ones, and the ones its plugins add. deployed are
+// the ones of them Discord has, which count towards its limits. The command
+// with the ID replacedCommandID is left out, because it's being replaced.
+func (m *CommandManager) takenCommands(ctx context.Context, appID string, replacedCommandID string) (taken []Key, deployed []Key, err error) {
+	commands, err := m.commandStore.CommandsByApp(ctx, appID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to get commands by app: %w", err)
+	}
+	pluginCommands, err := m.pluginCommands(ctx, appID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	for _, command := range commands {
+		if command.ID == replacedCommandID {
+			continue
+		}
+		taken = append(taken, ModelKey(command))
+		if command.Enabled {
+			deployed = append(deployed, ModelKey(command))
+		}
+	}
+	for _, command := range pluginCommands {
+		taken = append(taken, NewKey(command.Type, command.Name))
+		deployed = append(deployed, NewKey(command.Type, command.Name))
+	}
+	return taken, deployed, nil
 }
 
 // pluginCommands returns the commands the app's plugins add.
@@ -294,17 +361,36 @@ func (m *CommandManager) pluginCommands(ctx context.Context, appID string) ([]ap
 	return res, nil
 }
 
-// checkCommandNames reports whether the added names conflict with the
+// checkCommandNames reports whether the added commands conflict with the
 // existing ones or each other in a way Discord rejects.
-func checkCommandNames(existing []string, added []string) error {
-	for i, name := range added {
-		if name == "" {
+func checkCommandNames(existing []Key, added []Key) error {
+	for i, key := range added {
+		if key.Name == "" {
 			return &DeployError{Message: "A command has no name."}
 		}
 		for _, other := range slices.Concat(existing, added[:i]) {
-			if err := commandNameConflict(name, other); err != nil {
+			if err := commandNameConflict(key, other); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// checkCommandLimits reports whether the added commands, with the ones
+// Discord already has, are more User or Message commands than it allows.
+func checkCommandLimits(deployed []Key, added []Key) error {
+	counts := make(map[discord.CommandType]int)
+	for _, key := range deployed {
+		counts[key.Type]++
+	}
+	for _, key := range added {
+		counts[key.Type]++
+		if !key.isSlash() && counts[key.Type] > maxContextMenuCommands {
+			return key.deployError(fmt.Sprintf(
+				"Discord allows at most %d %s commands.",
+				maxContextMenuCommands, key.typeName(),
+			))
 		}
 	}
 	return nil
@@ -313,13 +399,20 @@ func checkCommandNames(existing []string, added []string) error {
 // commandNameConflict reports whether Discord rejects two commands with these
 // names. Discord only allows subcommands on commands that do nothing
 // themselves.
-func commandNameConflict(aName, bName string) *DeployError {
-	if aName == "" || bName == "" {
+func commandNameConflict(a, b Key) *DeployError {
+	if a.Name == "" || b.Name == "" || a.Type != b.Type {
 		return nil
 	}
 
-	aParts := strings.Split(aName, " ")
-	bParts := strings.Split(bName, " ")
+	if !a.isSlash() {
+		if a.Name == b.Name {
+			return a.deployError(fmt.Sprintf("There is more than one %s command named %q.", a.typeName(), a.Name))
+		}
+		return nil
+	}
+
+	aParts := strings.Split(a.Name, " ")
+	bParts := strings.Split(b.Name, " ")
 
 	shared := 0
 	for shared < len(aParts) && shared < len(bParts) && aParts[shared] == bParts[shared] {
@@ -328,51 +421,33 @@ func commandNameConflict(aName, bName string) *DeployError {
 
 	switch {
 	case shared == len(aParts) && shared == len(bParts):
-		return &DeployError{
-			Message: fmt.Sprintf("There is more than one /%s command.", aName),
-			Command: aParts[0],
-		}
+		return a.deployError(fmt.Sprintf("There is more than one %s command.", a))
 	case shared == len(aParts) || shared == len(bParts):
-		parent, child := aName, bName
+		parent, child := a, b
 		if len(bParts) < len(aParts) {
-			parent, child = bName, aName
+			parent, child = b, a
 		}
-		return &DeployError{
-			Message: fmt.Sprintf(
-				"/%s and /%s can't both exist, because /%s has subcommands.",
-				parent, child, parent,
-			),
-			Command: aParts[0],
-		}
+		return a.deployError(fmt.Sprintf(
+			"%s and %s can't both exist, because %s has subcommands.",
+			parent, child, parent,
+		))
 	}
 	return nil
 }
 
-// CheckCommandNames reports whether commands with these names conflict with
-// each other or the other commands of the app. The command with the ID
-// replacedCommandID is left out, because it's being replaced.
-func (m *CommandManager) CheckCommandNames(ctx context.Context, appID string, replacedCommandID string, names ...string) error {
-	commands, err := m.commandStore.CommandsByApp(ctx, appID)
-	if err != nil {
-		return fmt.Errorf("failed to get commands by app: %w", err)
-	}
-
-	pluginCommands, err := m.pluginCommands(ctx, appID)
+// CheckCommandNames reports whether these commands conflict with each other
+// or the other commands of the app, or are more than Discord allows. The
+// command with the ID replacedCommandID is left out, because it's being
+// replaced.
+func (m *CommandManager) CheckCommandNames(ctx context.Context, appID string, replacedCommandID string, keys ...Key) error {
+	taken, deployed, err := m.takenCommands(ctx, appID, replacedCommandID)
 	if err != nil {
 		return err
 	}
-
-	existing := make([]string, 0, len(commands)+len(pluginCommands))
-	for _, command := range commands {
-		if command.ID != replacedCommandID {
-			existing = append(existing, command.Name)
-		}
+	if err := checkCommandNames(taken, keys); err != nil {
+		return err
 	}
-	for _, command := range pluginCommands {
-		existing = append(existing, command.Name)
-	}
-
-	return checkCommandNames(existing, names)
+	return checkCommandLimits(deployed, keys)
 }
 
 // mergeCommands merges the subcommands of the same root command into one
@@ -380,15 +455,16 @@ func (m *CommandManager) CheckCommandNames(ctx context.Context, appID string, re
 // too.
 func mergeCommands(commands []api.CreateCommandData) []api.CreateCommandData {
 	res := make([]api.CreateCommandData, 0, len(commands))
-	rootIndexes := make(map[string]int)
+	rootIndexes := make(map[Key]int)
 
 	// Merge root commands
 	for _, command := range commands {
 		// TODO: think about how to handle different configs for root cmd
-		if i, ok := rootIndexes[command.Name]; ok {
+		key := NewKey(command.Type, command.Name)
+		if i, ok := rootIndexes[key]; ok {
 			res[i].Options = append(res[i].Options, command.Options...)
 		} else {
-			rootIndexes[command.Name] = len(res)
+			rootIndexes[key] = len(res)
 			// Don't append to the options of the given command.
 			command.Options = slices.Clone(command.Options)
 			res = append(res, command)

@@ -5,7 +5,10 @@ SELECT * FROM commands WHERE id = $1;
 SELECT * FROM commands WHERE app_id = $1 ORDER BY created_at DESC, id;
 
 -- name: CountCommandsByApp :one
-SELECT COUNT(*) FROM commands WHERE app_id = $1;
+SELECT
+    COUNT(*) AS total,
+    COUNT(*) FILTER (WHERE enabled) AS enabled
+FROM commands WHERE app_id = $1;
 
 -- name: CreateCommand :one
 INSERT INTO commands (
@@ -27,10 +30,20 @@ INSERT INTO commands (
 UPDATE commands SET
     name = $2,
     description = $3,
-    enabled = $4,
-    flow_source = $5,
-    updated_at = $6
+    flow_source = $4,
+    updated_at = $5
 WHERE id = $1 RETURNING *;
+
+-- name: UpdateCommandEnabled :one
+UPDATE commands SET
+    enabled = $2,
+    updated_at = $3
+WHERE id = $1 RETURNING *;
+
+-- name: UpdateCommandsFolder :many
+-- Doesn't change updated_at, the folder is only how the dashboard lists them.
+UPDATE commands SET folder = sqlc.narg(folder)
+WHERE app_id = @app_id AND id = ANY(@ids::text[]) RETURNING *;
 
 -- name: GetEnabledCommandsUpdatesSince :many
 SELECT * FROM commands WHERE enabled = TRUE AND updated_at > $1;
@@ -38,8 +51,11 @@ SELECT * FROM commands WHERE enabled = TRUE AND updated_at > $1;
 -- name: GetEnabledCommandIDs :many
 SELECT id FROM commands WHERE enabled = TRUE;
 
--- name: DeleteCommand :exec
-DELETE FROM commands WHERE id = $1;
+-- name: DeleteCommand :one
+DELETE FROM commands WHERE id = $1 RETURNING *;
 
--- name: DeleteCommandsByBundleInstall :exec
-DELETE FROM commands WHERE bundle_install_id = $1;
+-- name: DeleteCommandsByBundleInstall :many
+DELETE FROM commands WHERE bundle_install_id = $1 RETURNING *;
+
+-- name: GetCommandForUpdate :one
+SELECT * FROM commands WHERE id = $1 FOR UPDATE;

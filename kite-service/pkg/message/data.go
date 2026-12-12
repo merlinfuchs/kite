@@ -167,6 +167,29 @@ func (m *MessageData) EachComponent(fn func(c *ComponentData) error) error {
 	return nil
 }
 
+// FillColors fills in the colors of embeds and accent colors of containers that
+// have placeholders, with eval evaluating their template. A template that is
+// empty, like the color of a role without one, leaves the color out.
+func (m *MessageData) FillColors(eval func(template string) (string, error)) error {
+	for i := range m.Embeds {
+		if _, err := m.Embeds[i].Color.fill(eval); err != nil {
+			return err
+		}
+	}
+
+	return m.EachComponent(func(c *ComponentData) error {
+		if c.AccentColor == nil {
+			return nil
+		}
+		// An accent color of 0 is black, so no color has to be nil.
+		ok, err := c.AccentColor.fill(eval)
+		if !ok {
+			c.AccentColor = nil
+		}
+		return err
+	})
+}
+
 func (c *ComponentData) walk(fn func(c *ComponentData) error) error {
 	if err := fn(c); err != nil {
 		return err
@@ -214,6 +237,19 @@ func (m *MessageData) HasInteractiveComponents() bool {
 	return found
 }
 
+// HasComponentsWithoutFlow reports whether a button or select menu has no flow
+// in flowSources to run when it's used.
+func HasComponentsWithoutFlow[F any](m *MessageData, flowSources map[string]F) bool {
+	found := false
+	m.EachComponent(func(c *ComponentData) error {
+		if _, ok := flowSources[c.FlowSourceID]; c.IsInteractive() && !ok {
+			found = true
+		}
+		return nil
+	})
+	return found
+}
+
 type MessageAttachment struct {
 	AssetID string `json:"asset_id,omitempty"`
 }
@@ -228,7 +264,7 @@ type EmbedData struct {
 	// TimestampNow sets the timestamp to the time the message is sent,
 	// instead of Timestamp.
 	TimestampNow bool                `json:"timestamp_now,omitempty"`
-	Color        Color               `json:"color,omitempty"`
+	Color        Color               `json:"color,omitzero"`
 	Footer       *EmbedFooterData    `json:"footer,omitempty"`
 	Image        *EmbedImageData     `json:"image,omitempty"`
 	Thumbnail    *EmbedThumbnailData `json:"thumbnail,omitempty"`

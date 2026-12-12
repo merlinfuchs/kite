@@ -1,10 +1,17 @@
 import { useApp, useAppPlan, useUser } from "@/lib/hooks/api";
 import { useAppId } from "@/lib/hooks/params";
 import { useEffect } from "react";
-import { openPanel, setAppGroup, updateAppGroup, track } from "@/lib/analytics";
+import {
+  openPanel,
+  setAppGroup,
+  setAppRef,
+  updateAppGroup,
+  track,
+} from "@/lib/analytics";
 
 // Accounts this new count as signing up on this visit.
 const signUpWindowMs = 10 * 60 * 1000;
+const signedUpUserIds = new Set<string>();
 
 export default function AnalyticsProvider() {
   const user = useUser();
@@ -17,15 +24,18 @@ export default function AnalyticsProvider() {
           profileId: user.id,
           firstName: user.discord_username,
           lastName: user.display_name,
-          email: user.email ?? undefined,
         })
       );
 
-      const key = `kite-signed-up-${user.id}`;
+      // Earlier versions kept this flag in local storage.
+      localStorage.removeItem(`kite-signed-up-${user.id}`);
+
+      // Remembered in memory rather than in the browser, which would need
+      // consent. Reloading within the window can count a sign up twice.
       const isNew =
         Date.now() - new Date(user.created_at).getTime() < signUpWindowMs;
-      if (isNew && !localStorage.getItem(key)) {
-        localStorage.setItem(key, "true");
+      if (isNew && !signedUpUserIds.has(user.id)) {
+        signedUpUserIds.add(user.id);
         track("sign_up");
       }
     }
@@ -52,6 +62,12 @@ function AppGroup() {
   const guildCount = app?.discord_guild_count ?? 0;
   const userInstallCount = app?.discord_user_install_count ?? 0;
   const planId = plan?.id;
+  const ref = app?.ref ?? undefined;
+
+  useEffect(() => {
+    setAppRef(ref);
+    return () => setAppRef(undefined);
+  }, [ref]);
 
   useEffect(() => {
     if (!id || !name) return;
@@ -64,9 +80,10 @@ function AppGroup() {
         guild_count: guildCount,
         user_install_count: userInstallCount,
         ...(planId && { plan: planId }),
+        ...(ref && { ref }),
       }
     );
-  }, [id, name, enabled, createdAt, guildCount, userInstallCount, planId]);
+  }, [id, name, enabled, createdAt, guildCount, userInstallCount, planId, ref]);
 
   return null;
 }

@@ -82,6 +82,7 @@ func TestEventFilterRole(t *testing.T) {
 
 	assert.True(t, matches(filter(EventFilterTypeRoleID, ComparsionModeEqual, "123"), msg))
 	assert.True(t, matches(filter(EventFilterTypeRoleID, ComparsionModeEqual, "<@&123>"), reaction))
+	assert.True(t, matches(filter(EventFilterTypeRoleID, ComparsionModeEqual, "123"), &gateway.VoiceStateUpdateEvent{VoiceState: discord.VoiceState{Member: member}}))
 	assert.False(t, matches(filter(EventFilterTypeRoleID, ComparsionModeNotEqual, "123"), msg))
 	assert.False(t, matches(filter(EventFilterTypeRoleID, ComparsionModeEqual, "123"), dm))
 	assert.True(t, matches(filter(EventFilterTypeRoleID, ComparsionModeNotEqual, "123"), dm))
@@ -105,6 +106,7 @@ func TestEventFilterUserIsBot(t *testing.T) {
 	assert.False(t, matches(ignoreBots, &gateway.GuildMemberAddEvent{Member: discord.Member{User: discord.User{Bot: true}}}))
 	assert.True(t, matches(ignoreBots, &gateway.GuildMemberRemoveEvent{User: discord.User{}}))
 	assert.False(t, matches(ignoreBots, &gateway.MessageReactionAddEvent{Member: &discord.Member{User: discord.User{Bot: true}}}))
+	assert.False(t, matches(ignoreBots, &gateway.VoiceStateUpdateEvent{VoiceState: discord.VoiceState{Member: &discord.Member{User: discord.User{Bot: true}}}}))
 }
 
 func TestEventFilterAuditLogAction(t *testing.T) {
@@ -121,6 +123,23 @@ func TestEventFilterAuditLogAction(t *testing.T) {
 	assert.False(t, matches(filter(EventFilterTypeAuditLogAction, ComparsionModeOneOf, "member_update"), timeout))
 }
 
+func TestEventFilterVoiceStateAction(t *testing.T) {
+	join := &guildevent.VoiceStateUpdate{Action: "join"}
+	leave := &guildevent.VoiceStateUpdate{Action: "leave"}
+	move := &guildevent.VoiceStateUpdate{Action: "move"}
+
+	assert.True(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join, move"), join))
+	assert.True(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join, move"), move))
+	assert.False(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join, move"), leave))
+	assert.True(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeEqual, "leave"), leave))
+	assert.False(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeNotEqual, "leave"), leave))
+
+	rawJoin := &gateway.VoiceStateUpdateEvent{VoiceState: discord.VoiceState{ChannelID: 123}}
+	rawLeave := &gateway.VoiceStateUpdateEvent{VoiceState: discord.VoiceState{ChannelID: 0}}
+	assert.True(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeEqual, "join"), rawJoin))
+	assert.True(t, matches(filter(EventFilterTypeVoiceStateAction, ComparsionModeEqual, "leave"), rawLeave))
+}
+
 func TestEventFilterOneOf(t *testing.T) {
 	msg := &gateway.MessageCreateEvent{Message: discord.Message{Content: "Yes"}}
 
@@ -130,6 +149,48 @@ func TestEventFilterOneOf(t *testing.T) {
 	ignoreCase := filter(EventFilterTypeMessageContent, ComparsionModeOneOf, "YES,no")
 	ignoreCase.EventFilterIgnoreCase = true
 	assert.True(t, matches(ignoreCase, msg))
+}
+
+func TestEventFilterMultipleValues(t *testing.T) {
+	msg := &gateway.MessageCreateEvent{Message: discord.Message{Content: "Free Nitro at discord-gift.xyz"}}
+	other := &gateway.MessageCreateEvent{Message: discord.Message{Content: "hello"}}
+
+	contains := filter(EventFilterTypeMessageContent, ComparsionModeContains, "steamcommunity.ru")
+	contains.EventFilterValues = []string{"", "discord-gift", "free nitro"}
+	assert.True(t, matches(contains, msg))
+	assert.False(t, matches(contains, other))
+
+	ignoreCase := filter(EventFilterTypeMessageContent, ComparsionModeStartsWith, "!hi")
+	ignoreCase.EventFilterValues = []string{"FREE"}
+	ignoreCase.EventFilterIgnoreCase = true
+	assert.True(t, matches(ignoreCase, msg))
+
+	// Not equal passes only if the content is none of the values.
+	notEqual := filter(EventFilterTypeMessageContent, ComparsionModeNotEqual, "hi")
+	notEqual.EventFilterValues = []string{"hello"}
+	assert.False(t, matches(notEqual, other))
+	assert.True(t, matches(notEqual, msg))
+
+	// An empty first value doesn't match everything.
+	emptyFirst := filter(EventFilterTypeMessageContent, ComparsionModeContains, "")
+	emptyFirst.EventFilterValues = []string{"nitro"}
+	assert.False(t, matches(emptyFirst, other))
+
+	// Only empty values match only empty content.
+	for _, mode := range []ComparsionMode{ComparsionModeContains, ComparsionModeStartsWith, ComparsionModeEndsWith} {
+		allEmpty := filter(EventFilterTypeMessageContent, mode, "")
+		allEmpty.EventFilterValues = []string{"", ""}
+		assert.False(t, matches(allEmpty, other), mode)
+		assert.True(t, matches(allEmpty, &gateway.MessageCreateEvent{}), mode)
+	}
+
+	member := &discord.Member{RoleIDs: []discord.RoleID{123}}
+	roleMsg := &gateway.MessageCreateEvent{Member: member}
+	hasRole := filter(EventFilterTypeRoleID, ComparsionModeEqual, "456")
+	hasRole.EventFilterValues = []string{"<@&123>"}
+	assert.True(t, matches(hasRole, roleMsg))
+	hasRole.EventFilterMode = ComparsionModeNotEqual
+	assert.False(t, matches(hasRole, roleMsg))
 }
 
 func TestEventFilterDeletedMessage(t *testing.T) {
@@ -163,6 +224,34 @@ func TestFilterEvent(t *testing.T) {
 	assert.True(t, entry.FilterEvent(testEventData{event: human}, testBotID))
 }
 
+func TestFilterEventParameters(t *testing.T) {
+	data := eventFlowWithFilter("message_create", *filter(EventFilterTypeMessageContent, ComparsionModeStartsWith, "{{ params.prefix }}help"))
+	data.Parameters = []FlowParameter{{Key: "prefix", Type: FlowParameterTypeText, Value: "!"}}
+	entry, err := CompileEventListener(data)
+	require.NoError(t, err)
+
+	message := func(content string) testEventData {
+		return testEventData{event: &gateway.MessageCreateEvent{Message: discord.Message{Content: content}}}
+	}
+	assert.True(t, entry.FilterEvent(message("!help me"), testBotID))
+	assert.False(t, entry.FilterEvent(message("{{ params.prefix }}help"), testBotID))
+}
+
+func TestFilterEventMultipleValuesParameters(t *testing.T) {
+	f := filter(EventFilterTypeMessageContent, ComparsionModeContains, "nitro")
+	f.EventFilterValues = []string{"{{ params.word }}"}
+	data := eventFlowWithFilter("message_create", *f)
+	data.Parameters = []FlowParameter{{Key: "word", Type: FlowParameterTypeText, Value: "scam"}}
+	entry, err := CompileEventListener(data)
+	require.NoError(t, err)
+
+	message := func(content string) testEventData {
+		return testEventData{event: &gateway.MessageCreateEvent{Message: discord.Message{Content: content}}}
+	}
+	assert.True(t, entry.FilterEvent(message("a scam link"), testBotID))
+	assert.False(t, entry.FilterEvent(message("hello"), testBotID))
+}
+
 func TestValidateEventFilters(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -186,6 +275,14 @@ func TestValidateEventFilters(t *testing.T) {
 		{"channels one of", "message_create", filter(EventFilterTypeChannelID, ComparsionModeOneOf, "1,2"), false},
 		{"role one of", "message_create", filter(EventFilterTypeRoleID, ComparsionModeOneOf, "1,2"), true},
 		{"content of deleted messages", "message_delete", filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), false},
+		{"voice state update channel", "voice_state_update", filter(EventFilterTypeChannelID, ComparsionModeEqual, "1"), false},
+		{"voice state update message content", "voice_state_update", filter(EventFilterTypeMessageContent, ComparsionModeEqual, "hi"), true},
+		{"content with more values", "message_create", withValues(filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), "hey"), false},
+		{"emoji with more values", "message_reaction_add", withValues(filter(EventFilterTypeEmoji, ComparsionModeEqual, "👍"), "👎"), true},
+		{"yes or no with more values", "message_create", withValues(filter(EventFilterTypeUserIsBot, ComparsionModeEqual, ""), "1"), true},
+		{"audit log action with more values", "guild_audit_log_entry_create", withValues(filter(EventFilterTypeAuditLogAction, ComparsionModeOneOf, "member_ban_add"), "member_kick"), true},
+		{"voice action with more values", "voice_state_update", withValues(filter(EventFilterTypeVoiceStateAction, ComparsionModeOneOf, "join"), "leave"), true},
+		{"too many values", "message_create", withValues(filter(EventFilterTypeMessageContent, ComparsionModeContains, "hi"), make([]string, MaxEventFilterValues)...), true},
 	}
 
 	for _, tt := range tests {
@@ -201,6 +298,11 @@ func TestValidateEventFilters(t *testing.T) {
 			}
 		})
 	}
+}
+
+func withValues(f *FlowNodeData, values ...string) *FlowNodeData {
+	f.EventFilterValues = values
+	return f
 }
 
 var update = flag.Bool("update", false, "update the generated files")
@@ -232,16 +334,21 @@ func TestEventFilterTargetsFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data = append(data, '\n')
+	checkGeneratedFile(t, eventFilterTargetsFile, append(data, '\n'))
+}
 
+// checkGeneratedFile fails if the file at path isn't data, or writes it with
+// -update.
+func checkGeneratedFile(t *testing.T, path string, data []byte) {
+	t.Helper()
 	if *update {
-		if err := os.WriteFile(eventFilterTargetsFile, data, 0o644); err != nil {
+		if err := os.WriteFile(path, data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-	current, err := os.ReadFile(eventFilterTargetsFile)
+	current, err := os.ReadFile(path)
 	if err != nil || string(current) != string(data) {
-		t.Fatalf("%s is out of date, run `go test ./pkg/flow -update`", eventFilterTargetsFile)
+		t.Fatalf("%s is out of date, run `go test ./pkg/flow -update`", path)
 	}
 }

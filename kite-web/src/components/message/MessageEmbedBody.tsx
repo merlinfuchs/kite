@@ -3,6 +3,7 @@ import { useDocumentStoreApi, useNode } from "@/lib/message/state";
 import { EmbedNode, NodeId } from "@/lib/message/document";
 import { nodeField, nodeScope } from "@/lib/message/validationStore";
 import MessageInput from "./MessageInput";
+import MessageColorInput from "./MessageColorInput";
 
 export default function MessageEmbedBody({ embedId }: { embedId: NodeId }) {
   const embed = useNode<EmbedNode>(embedId);
@@ -28,6 +29,7 @@ export default function MessageEmbedBody({ embedId }: { embedId: NodeId }) {
         onChange={(v) => update<EmbedNode>(embedId, { title: v || undefined })}
         validation={nodeField<EmbedNode>(embedId, "title")}
         placeholders
+        emojis
       />
       <MessageInput
         type="textarea"
@@ -39,6 +41,7 @@ export default function MessageEmbedBody({ embedId }: { embedId: NodeId }) {
         }
         validation={nodeField<EmbedNode>(embedId, "description")}
         placeholders
+        emojis
       />
       <div className="flex space-x-3">
         <MessageInput
@@ -49,8 +52,7 @@ export default function MessageEmbedBody({ embedId }: { embedId: NodeId }) {
           validation={nodeField<EmbedNode>(embedId, "url")}
           placeholders
         />
-        <MessageInput
-          type="color"
+        <MessageColorInput
           label="Color"
           value={embed?.color}
           onChange={(color) => update<EmbedNode>(embedId, { color })}

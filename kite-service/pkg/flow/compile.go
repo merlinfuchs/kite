@@ -14,15 +14,30 @@ import (
 type FlowCompiler struct{}
 
 func CompileCommand(data FlowData) (*CompiledFlowNode, error) {
-	return compile(data, FlowNodeTypeEntryCommand)
+	entry, err := compile(data, FlowNodeTypeEntryCommand)
+	if err != nil {
+		return nil, err
+	}
+
+	switch entry.Data.CommandType {
+	case "", CommandTypeChatInput, CommandTypeUser, CommandTypeMessage:
+		return entry, nil
+	default:
+		return nil, fmt.Errorf("unknown command type %q", entry.Data.CommandType)
+	}
 }
 
 // CheckCommandArguments reports problems with the arguments of a command that
 // Discord rejects. Saving checks it, not compiling, so commands saved before
 // keep running.
 func (n *CompiledFlowNode) CheckCommandArguments() error {
+	nodes := n.commandArgumentNodes()
+	if n.CommandType() != discord.ChatInputCommand && len(nodes) > 0 {
+		return fmt.Errorf("only slash commands can have arguments")
+	}
+
 	names := make(map[string]bool)
-	for _, node := range n.commandArgumentNodes() {
+	for _, node := range nodes {
 		if names[node.Data.Name] {
 			return fmt.Errorf("more than one argument is named %s", node.Data.Name)
 		}
@@ -57,6 +72,17 @@ func CompileEventListener(data FlowData) (*CompiledFlowNode, error) {
 	}
 
 	return entry, nil
+}
+
+// CheckInteractionBlocks reports blocks that respond to an interaction before
+// a button sent by the flow is used, which event listeners have none of.
+// Saving checks it, not compiling, so Discord event listeners saved before
+// keep running.
+func (n *CompiledFlowNode) CheckInteractionBlocks() error {
+	if node := firstWithoutInteraction(n, isInteractionOnly); node != nil {
+		return fmt.Errorf("block %s can't be used in event listeners outside of button branches", node.Type)
+	}
+	return nil
 }
 
 // firstWithoutInteraction returns the first node matching match that runs
@@ -125,9 +151,9 @@ func isInteractionOnly(t FlowNodeType) bool {
 func compile(data FlowData, entryType FlowNodeType) (*CompiledFlowNode, error) {
 	var entryNode *CompiledFlowNode
 	nodeMap := make(map[string]*CompiledFlowNode)
-	var params map[string]string
+	var params map[string]any
 	if len(data.Parameters) > 0 {
-		params = data.ParameterValues()
+		params = data.ParameterEnv()
 	}
 	for _, node := range data.Nodes {
 		compiledNode := &CompiledFlowNode{
@@ -141,6 +167,16 @@ func compile(data FlowData, entryType FlowNodeType) (*CompiledFlowNode, error) {
 			Children: ConnectedFlowNodes{
 				Handles: make(map[string][]*CompiledFlowNode),
 			},
+		}
+		if compiledNode.IsEventFilter() {
+			compiledNode.Data.EventFilterValue = withParameters(node.Data.EventFilterValue, params)
+			if len(node.Data.EventFilterValues) > 0 {
+				values := make([]string, len(node.Data.EventFilterValues))
+				for i, v := range node.Data.EventFilterValues {
+					values[i] = withParameters(v, params)
+				}
+				compiledNode.Data.EventFilterValues = values
+			}
 		}
 		nodeMap[node.ID] = compiledNode
 
@@ -200,7 +236,7 @@ type CompiledFlowNode struct {
 	Children ConnectedFlowNodes
 	// Parameters are the values of the flow's parameters, shared by all of
 	// its nodes, so a flow resumed at any node has them. Nil without any.
-	Parameters map[string]string
+	Parameters map[string]any
 }
 
 type ConnectedFlowNodes struct {
@@ -267,11 +303,16 @@ func (n *CompiledFlowNode) CommandCooldown() *CompiledFlowNode {
 
 func (n *CompiledFlowNode) CommandData() discord.Command {
 	res := discord.Command{
+		Type:                     n.CommandType(),
 		Name:                     n.CommandName(),
 		Options:                  n.CommandArguments(),
 		Description:              n.CommandDescription(),
 		DefaultMemberPermissions: n.CommandPermissions(),
 		Contexts:                 n.CommandContexts(),
+	}
+
+	if res.Type != discord.ChatInputCommand {
+		return res
 	}
 
 	namesParts := strings.Split(n.Data.Name, " ")
@@ -318,14 +359,22 @@ func (n *CompiledFlowNode) CommandName() string {
 	return n.Data.Name
 }
 
+// CommandType is the type of the command in Discord.
+func (n *CompiledFlowNode) CommandType() discord.CommandType {
+	return n.Data.CommandType.Discord()
+}
+
 func (n *CompiledFlowNode) CommandDescription() string {
-	if !n.IsCommandEntry() {
+	if !n.IsCommandEntry() || n.CommandType() != discord.ChatInputCommand {
 		return ""
 	}
 	return n.Data.Description
 }
 
 func (n *CompiledFlowNode) CommandArguments() discord.CommandOptions {
+	if n.CommandType() != discord.ChatInputCommand {
+		return nil
+	}
 	res := make(discord.CommandOptions, 0)
 	for _, node := range n.commandArgumentNodes() {
 		var o discord.CommandOption

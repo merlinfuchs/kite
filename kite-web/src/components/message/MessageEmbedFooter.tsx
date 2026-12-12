@@ -40,12 +40,13 @@ export default function MessageEmbedFooter({ embedId }: { embedId: NodeId }) {
         onChange={(v) => setFooter({ text: v || undefined })}
         validation={nodeField<EmbedNode>(embedId, "footer.text")}
         placeholders
+        emojis="native"
       />
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="w-full">
           <MessageInput
             type="url"
-            label="Footer Icon URL"
+            label="Footer icon URL"
             value={embed.footer?.icon_url || ""}
             onChange={(v) => setFooter({ icon_url: v || undefined })}
             validation={nodeField<EmbedNode>(embedId, "footer.icon_url")}

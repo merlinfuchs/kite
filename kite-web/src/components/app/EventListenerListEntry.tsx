@@ -23,6 +23,7 @@ import { useRouter } from "next/router";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import ConfirmDialog from "../common/ConfirmDialog";
+import BundleInstallBadge from "./BundleInstallBadge";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -41,6 +42,7 @@ import {
 import { Switch } from "../ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import EventListenerDuplicateDialog from "./EventListenerDuplicateDialog";
+import { PlanLimit, PlanLimitGate } from "./PlanLimit";
 import FlowExportDialog from "./FlowExportDialog";
 import {
   capitalize,
@@ -49,11 +51,18 @@ import {
   schedulePresets,
 } from "@/lib/flow/eventTypes";
 import { describeSchedule } from "@/lib/flow/schedule";
+import { useMoveToFolder } from "./ItemFolders";
 
 export default function EventListenerListEntry({
   listener,
+  limit,
+  noun,
+  from,
 }: {
   listener: EventListener;
+  limit?: PlanLimit;
+  noun: string;
+  from: string;
 }) {
   const router = useRouter();
 
@@ -92,11 +101,12 @@ export default function EventListenerListEntry({
 
     navigator.clipboard
       .writeText(webhookUrl)
-      .then(() => toast.success("Copied to clipboard!"))
+      .then(() => toast.success("Copied to clipboard."))
       .catch(() => toast.error("Failed to copy to clipboard"));
   }, [webhookUrl]);
 
   const deleteMutation = useEventListenerDeleteMutation(appId, listener.id);
+  const folder = useMoveToFolder(listener);
 
   const updateEnabledMutation = useEventListenerUpdateEnabledMutation(
     appId,
@@ -107,7 +117,7 @@ export default function EventListenerListEntry({
     deleteMutation.mutate(undefined, {
       onSuccess(res) {
         if (res.success) {
-          toast.success(`${capitalize(name.singular)} deleted!`);
+          toast.success(`${capitalize(name.singular)} deleted.`);
         } else {
           toast.error(
             `Failed to delete ${name.singular}: ${res.error.message} (${res.error.code})`
@@ -118,8 +128,19 @@ export default function EventListenerListEntry({
   }, [deleteMutation, name]);
 
   const toggleEnabled = useCallback(() => {
-    updateEnabledMutation.mutate({ enabled: !listener.enabled });
-  }, [updateEnabledMutation, listener.enabled]);
+    updateEnabledMutation.mutate(
+      { enabled: !listener.enabled },
+      {
+        onSuccess(res) {
+          if (!res.success) {
+            toast.error(
+              `Failed to update ${name.singular}: ${res.error.message} (${res.error.code})`
+            );
+          }
+        },
+      }
+    );
+  }, [updateEnabledMutation, listener.enabled, name]);
 
   return (
     <Card className="relative">
@@ -140,11 +161,21 @@ export default function EventListenerListEntry({
           </div>
         </div>
         <div className="flex justify-end">
-          <Switch checked={listener.enabled} onCheckedChange={toggleEnabled} />
+          {/* Enabling one more would go over the limit. */}
+          <PlanLimitGate
+            limit={listener.enabled ? undefined : limit}
+            noun={noun}
+            from={from}
+          >
+            <Switch
+              checked={listener.enabled}
+              onCheckedChange={toggleEnabled}
+            />
+          </PlanLimitGate>
         </div>
       </div>
       <CardHeader className="pt-3 sm:pt-6 sm:pr-56">
-        <CardTitle className="text-base flex items-center space-x-2">
+        <CardTitle className="text-base flex flex-wrap items-center gap-x-2 gap-y-1">
           <Icon className="h-5 w-5 text-muted-foreground" />
           <div>{title}</div>
           {isSchedule && scheduleCron && (
@@ -152,6 +183,7 @@ export default function EventListenerListEntry({
               {scheduleCron}
             </code>
           )}
+          <BundleInstallBadge bundleInstallId={listener.bundle_install_id} />
         </CardTitle>
         <CardDescription className="text-sm">
           {!isWebhook && listener.description}
@@ -203,7 +235,7 @@ export default function EventListenerListEntry({
               {webhookUrl && (
                 <DropdownMenuItem onSelect={copyWebhookUrl}>
                   <LinkIcon className="h-4 w-4 mr-2 text-muted-foreground" />
-                  Copy Webhook URL
+                  Copy webhook URL
                 </DropdownMenuItem>
               )}
               <FlowExportDialog
@@ -220,9 +252,11 @@ export default function EventListenerListEntry({
                   Export {name.title}
                 </DropdownMenuItem>
               </FlowExportDialog>
+              {folder.menu}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {folder.dialog}
       </CardFooter>
     </Card>
   );

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
@@ -12,7 +11,6 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 	"github.com/kitecloud/kite/kite-service/internal/api/handler"
 	"github.com/kitecloud/kite/kite-service/internal/model"
-	"github.com/kitecloud/kite/kite-service/internal/util"
 	"gopkg.in/guregu/null.v4"
 )
 
@@ -33,11 +31,18 @@ func (h *AppHandler) getDiscordAppInfo(ctx context.Context, token string) (*Disc
 		return nil, fmt.Errorf("failed to get current application: %w", err)
 	}
 
+	// The application doesn't include the avatar of its bot.
+	bot, err := client.Me()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get bot user: %w", err)
+	}
+
 	return &DiscordAppInfo{
 		ID:          app.ID.String(),
 		Name:        app.Name,
 		Description: null.NewString(app.Description, app.Description != ""),
 		VerifyKey:   app.VerifyKey,
+		Avatar:      null.NewString(string(bot.Avatar), bot.Avatar != ""),
 	}, nil
 }
 
@@ -102,6 +107,25 @@ type DiscordAppInfo struct {
 	Name        string
 	Description null.String
 	VerifyKey   string
+	// Avatar is the avatar hash of the bot, null if it has none.
+	Avatar null.String
+}
+
+// storeDiscordAvatar stores the avatar of the app's bot if it changed. It
+// only shows in the dashboard, so failing doesn't fail the request.
+func (h *AppHandler) storeDiscordAvatar(c *handler.Context, app *model.App, avatar null.String) {
+	if app.IsShared() || app.DiscordAvatar == avatar {
+		return
+	}
+	if _, err := h.appStore.UpdateAppDiscordAvatar(c.Context(), app.ID, avatar); err != nil {
+		slog.Error(
+			"Failed to store bot avatar",
+			slog.String("app_id", app.ID),
+			slog.String("error", err.Error()),
+		)
+		return
+	}
+	app.DiscordAvatar = avatar
 }
 
 // retryFailedCommandsDeploy deploys the commands again if the last deploy
@@ -118,17 +142,4 @@ func (h *AppHandler) retryFailedCommandsDeploy(c *handler.Context) {
 			slog.String("error", err.Error()),
 		)
 	}
-}
-
-// isOverCredits reports whether the app used all of its credits for the month,
-// the same way the credit sweep decides.
-func (h *AppHandler) isOverCredits(c *handler.Context) (bool, error) {
-	start, end := util.StartAndEndOfMonth(time.Now().UTC())
-
-	used, err := h.usageStore.UsageCreditsUsedBetween(c.Context(), c.App.ID, start, end)
-	if err != nil {
-		return false, fmt.Errorf("failed to get credits used: %w", err)
-	}
-
-	return used >= c.Features.UsageCreditsPerMonth, nil
 }

@@ -1,6 +1,7 @@
 {
   "id": "modmail",
   "version": 2,
+  "intents": ["direct_messages", "message_content"],
   "changelog": [
     {
       "version": 2,
@@ -37,7 +38,7 @@
   "parameters": [
     {
       "key": "channel_id",
-      "label": "Staff Channel",
+      "label": "Staff channel",
       "description": "The channel the bot posts the direct messages it receives in. Only staff should be able to see it.",
       "type": "channel",
       "required": true

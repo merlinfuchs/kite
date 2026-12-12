@@ -9,7 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +20,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/state"
 	disstore "github.com/diamondburned/arikawa/v3/state/store"
 	"github.com/diamondburned/arikawa/v3/utils/httputil"
+	"github.com/diamondburned/arikawa/v3/utils/json/option"
 	"github.com/diamondburned/arikawa/v3/utils/sendpart"
 	"github.com/kitecloud/kite/kite-service/internal/model"
 	"github.com/kitecloud/kite/kite-service/internal/store"
@@ -29,6 +30,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"github.com/openai/openai-go/v2"
+	openaioption "github.com/openai/openai-go/v2/option"
 	"github.com/openai/openai-go/v2/responses"
 	"github.com/openai/openai-go/v2/shared"
 	"gopkg.in/guregu/null.v4"
@@ -36,7 +38,7 @@ import (
 
 // FeatureProvider resolves the premium features an app has access to.
 type FeatureProvider interface {
-	AppFeatures(ctx context.Context, appID string) model.Features
+	AppFeatures(ctx context.Context, appID string) (model.Features, error)
 	AppFeaturesForApps(ctx context.Context, appIDs []string) (map[string]model.Features, error)
 }
 
@@ -45,7 +47,13 @@ type DiscordProvider struct {
 	appStore        store.AppStore
 	featureProvider FeatureProvider
 	rateLimiter     *BlockRateLimiter
+	webhooks        *WebhookCache
 	session         *state.State
+	voice           *VoiceManager
+	// shared is set for apps on the Kite bot. Their session only reaches
+	// their own server, but commands sent over the bot's gateway connection
+	// aren't checked by it.
+	shared bool
 
 	interactionResponseMutex sync.Mutex
 	interactionsWithResponse map[discord.InteractionID]struct{}
@@ -56,14 +64,18 @@ func NewDiscordProvider(
 	appStore store.AppStore,
 	featureProvider FeatureProvider,
 	rateLimiter *BlockRateLimiter,
+	webhooks *WebhookCache,
 	session *state.State,
+	voice *VoiceManager,
 ) *DiscordProvider {
 	return &DiscordProvider{
 		appID:           appID,
 		appStore:        appStore,
 		featureProvider: featureProvider,
 		rateLimiter:     rateLimiter,
+		webhooks:        webhooks,
 		session:         session,
+		voice:           voice,
 
 		interactionsWithResponse: make(map[discord.InteractionID]struct{}),
 	}
@@ -163,7 +175,7 @@ func (p *DiscordProvider) CreateInteractionResponse(ctx context.Context, interac
 		} `json:"resource"`
 	}
 	if err := sendpart.POST(p.session.Client.Client, response, &res, endpoint); err != nil {
-		return nil, fmt.Errorf("failed to respond to interaction: %w", withoutRequestURL(err))
+		return nil, fmt.Errorf("failed to respond to interaction: %w", util.WithoutRequestURL(err))
 	}
 
 	p.interactionsWithResponse[interactionID] = struct{}{}
@@ -177,7 +189,7 @@ func (p *DiscordProvider) CreateInteractionResponse(ctx context.Context, interac
 func (p *DiscordProvider) EditInteractionResponse(ctx context.Context, applicationID discord.AppID, token string, response api.EditInteractionResponseData) (*discord.Message, error) {
 	msg, err := p.session.EditInteractionResponse(applicationID, token, response)
 	if err != nil {
-		return nil, fmt.Errorf("failed to edit interaction response: %w", withoutRequestURL(err))
+		return nil, fmt.Errorf("failed to edit interaction response: %w", util.WithoutRequestURL(err))
 	}
 
 	return msg, err
@@ -186,7 +198,7 @@ func (p *DiscordProvider) EditInteractionResponse(ctx context.Context, applicati
 func (p *DiscordProvider) DeleteInteractionResponse(ctx context.Context, applicationID discord.AppID, token string) error {
 	err := p.session.DeleteInteractionResponse(applicationID, token)
 	if err != nil {
-		return fmt.Errorf("failed to delete interaction response: %w", withoutRequestURL(err))
+		return fmt.Errorf("failed to delete interaction response: %w", util.WithoutRequestURL(err))
 	}
 
 	return nil
@@ -195,7 +207,7 @@ func (p *DiscordProvider) DeleteInteractionResponse(ctx context.Context, applica
 func (p *DiscordProvider) CreateInteractionFollowup(ctx context.Context, applicationID discord.AppID, token string, data api.InteractionResponseData) (*discord.Message, error) {
 	msg, err := p.session.FollowUpInteraction(applicationID, token, data)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create interaction followup: %w", withoutRequestURL(err))
+		return nil, fmt.Errorf("failed to create interaction followup: %w", util.WithoutRequestURL(err))
 	}
 
 	return msg, nil
@@ -204,7 +216,7 @@ func (p *DiscordProvider) CreateInteractionFollowup(ctx context.Context, applica
 func (p *DiscordProvider) EditInteractionFollowup(ctx context.Context, applicationID discord.AppID, token string, messageID discord.MessageID, data api.EditInteractionResponseData) (*discord.Message, error) {
 	msg, err := p.session.EditInteractionFollowup(applicationID, messageID, token, data)
 	if err != nil {
-		return nil, fmt.Errorf("failed to edit interaction followup: %w", withoutRequestURL(err))
+		return nil, fmt.Errorf("failed to edit interaction followup: %w", util.WithoutRequestURL(err))
 	}
 
 	return msg, nil
@@ -213,7 +225,7 @@ func (p *DiscordProvider) EditInteractionFollowup(ctx context.Context, applicati
 func (p *DiscordProvider) DeleteInteractionFollowup(ctx context.Context, applicationID discord.AppID, token string, messageID discord.MessageID) error {
 	err := p.session.DeleteInteractionFollowup(applicationID, messageID, token)
 	if err != nil {
-		return fmt.Errorf("failed to delete interaction followup: %w", withoutRequestURL(err))
+		return fmt.Errorf("failed to delete interaction followup: %w", util.WithoutRequestURL(err))
 	}
 
 	return nil
@@ -322,13 +334,21 @@ func (p *DiscordProvider) CreateChannel(ctx context.Context, guildID discord.Gui
 	return channel, nil
 }
 
-func (p *DiscordProvider) EditChannel(ctx context.Context, channelID discord.ChannelID, data api.ModifyChannelData) error {
-	err := p.session.ModifyChannel(channelID, data)
+func (p *DiscordProvider) EditChannel(ctx context.Context, channelID discord.ChannelID, data api.ModifyChannelData) (*discord.Channel, error) {
+	// arikawa's ModifyChannel discards the response body.
+	var channel discord.Channel
+	err := p.session.Client.WithContext(ctx).RequestJSON(
+		&channel,
+		http.MethodPatch,
+		api.EndpointChannels+channelID.String(),
+		httputil.WithJSONBody(data),
+		httputil.WithHeaders(data.Header()),
+	)
 	if err != nil {
-		return fmt.Errorf("failed to edit channel: %w", err)
+		return nil, fmt.Errorf("failed to edit channel: %w", err)
 	}
 
-	return nil
+	return &channel, nil
 }
 
 func (p *DiscordProvider) StartThreadWithMessage(ctx context.Context, channelID discord.ChannelID, messageID discord.MessageID, data api.StartThreadData) (*discord.Channel, error) {
@@ -358,40 +378,32 @@ func (p *DiscordProvider) StartThreadInForum(ctx context.Context, channelID disc
 	return thread, nil
 }
 
+func (p *DiscordProvider) BotToken() string {
+	return strings.TrimPrefix(p.session.Token, "Bot ")
+}
+
 func (p *DiscordProvider) APIRequest(ctx context.Context, req provider.DiscordAPIRequest) ([]byte, error) {
-	// Going through the session's client adds the token and shares its rate
-	// limiter with every other request of the app.
-	opts := []httputil.RequestOption{httputil.WithHeaders(req.Reason.Header())}
-	if req.Body != nil {
-		opts = append(opts, httputil.JSONRequest, httputil.WithBodyBytes(req.Body))
+	if res, ok := p.cachedAPIResponse(req); ok {
+		return res, nil
 	}
-
-	resp, err := p.session.Client.WithContext(ctx).Request(
-		req.Method,
-		api.Endpoint+strings.TrimPrefix(req.Path, "/"),
-		opts...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send Discord API request: %w", withoutRequestURL(err))
-	}
-
-	body := resp.GetBody()
-	defer body.Close()
-
-	data, err := io.ReadAll(io.LimitReader(body, thing.MaxBodySize+1))
-	if err != nil {
-		return nil, fmt.Errorf("failed to read Discord API response: %w", err)
-	}
-	if len(data) > thing.MaxBodySize {
-		return nil, fmt.Errorf("body size exceeds max body size of %d bytes", thing.MaxBodySize)
-	}
-
-	return data, nil
+	return util.DiscordAPIRequest(ctx, p.session.Client, req)
 }
 
 func (p *DiscordProvider) UpdateVoiceState(ctx context.Context, guildID discord.GuildID, channelID discord.ChannelID, selfMute bool, selfDeaf bool) error {
 	if err := p.allowGatewayCommand(); err != nil {
 		return err
+	}
+	if p.shared {
+		// The session of a shared app has no other servers.
+		if _, err := p.session.Guild(guildID); err != nil {
+			return fmt.Errorf("failed to update voice state: %w", err)
+		}
+	}
+
+	// Joining another channel or leaving stops the audio and closes the
+	// connection playing it.
+	if p.voice != nil {
+		p.voice.Leave(p.appID, guildID)
 	}
 
 	err := p.session.SendGateway(ctx, &gateway.UpdateVoiceStateCommand{
@@ -407,16 +419,58 @@ func (p *DiscordProvider) UpdateVoiceState(ctx context.Context, guildID discord.
 	return nil
 }
 
+func (p *DiscordProvider) PlayAudio(ctx context.Context, opts provider.PlayAudioOpts) error {
+	if p.voice == nil {
+		return fmt.Errorf("playing audio isn't available here")
+	}
+	features, err := p.featureProvider.AppFeatures(ctx, p.appID)
+	if err != nil {
+		return fmt.Errorf("failed to get app features: %w", err)
+	}
+	if !features.VoiceAudio {
+		return fmt.Errorf("playing audio requires premium")
+	}
+	if err := p.allowGatewayCommand(); err != nil {
+		return err
+	}
+	if p.shared {
+		// Playing joins the channel over the gateway, like UpdateVoiceState.
+		if _, err := p.session.Channel(opts.ChannelID); err != nil {
+			return fmt.Errorf("failed to play audio: %w", err)
+		}
+		if _, err := p.session.Guild(opts.GuildID); err != nil {
+			return fmt.Errorf("failed to play audio: %w", err)
+		}
+	}
+
+	return p.voice.Play(ctx, p.appID, p.session, opts)
+}
+
+func (p *DiscordProvider) StopAudio(ctx context.Context, guildID discord.GuildID) error {
+	if p.voice != nil {
+		p.voice.Stop(p.appID, guildID)
+	}
+	return nil
+}
+
 func (p *DiscordProvider) UpdatePresence(ctx context.Context, status discord.Status, activity discord.Activity) error {
-	// Part of the same premium feature as rotating statuses in the app settings
-	if !p.featureProvider.AppFeatures(ctx, p.appID).RotatingStatus {
-		return fmt.Errorf("setting the status from a flow requires premium")
+	if p.shared {
+		return fmt.Errorf("this app runs on the Kite bot, whose status is the same in every server and can't be changed")
+	}
+
+	// Part of the same paid feature as rotating statuses in the app settings
+	features, err := p.featureProvider.AppFeatures(ctx, p.appID)
+	if err != nil {
+		return fmt.Errorf("failed to get app features: %w", err)
+	}
+	if !features.RotatingStatus {
+		return fmt.Errorf("setting the status from a flow requires a paid plan")
 	}
 	if err := p.allowGatewayCommand(); err != nil {
 		return err
 	}
 
-	err := p.session.SendGateway(ctx, &gateway.UpdatePresenceCommand{
+	err = p.session.SendGateway(ctx, &gateway.UpdatePresenceCommand{
 		Status:     status,
 		Activities: []discord.Activity{activity},
 	})
@@ -436,25 +490,31 @@ func (p *DiscordProvider) LeaveGuild(ctx context.Context, guildID discord.GuildI
 	return nil
 }
 
+func (p *DiscordProvider) EditServerProfile(ctx context.Context, guildID discord.GuildID, data provider.ServerProfileData) error {
+	features, err := p.featureProvider.AppFeatures(ctx, p.appID)
+	if err != nil {
+		return fmt.Errorf("failed to get app features: %w", err)
+	}
+	if !features.ServerProfiles {
+		return fmt.Errorf("editing the server profile requires premium")
+	}
+	for _, image := range []option.NullableString{data.Avatar, data.Banner} {
+		if image != nil && util.IsAnimatedImageDataURI(image.Val) && !features.AnimatedProfile {
+			return fmt.Errorf("animated avatars and banners require a paid plan")
+		}
+	}
+	if !p.rateLimiter.Allow(p.appID, serverProfileRateLimit(guildID)) {
+		return fmt.Errorf("the server profile can only be changed 5 times a minute per server, try again in a bit")
+	}
+
+	return util.EditServerProfile(ctx, p.session.Client, guildID, data)
+}
+
 func (p *DiscordProvider) allowGatewayCommand() error {
 	if !p.rateLimiter.Allow(p.appID, gatewayCommandRateLimit) {
 		return fmt.Errorf("blocks that change the status or voice state are rate limited, try again in a few seconds")
 	}
 	return nil
-}
-
-// withoutRequestURL removes the path from the error of a request that never
-// reached Discord, as it can contain an interaction token.
-func withoutRequestURL(err error) error {
-	var urlErr *url.Error
-	if errors.As(err, &urlErr) {
-		if u, parseErr := url.Parse(urlErr.URL); parseErr == nil {
-			urlErr.URL = u.Scheme + "://" + u.Host
-		} else {
-			urlErr.URL = ""
-		}
-	}
-	return err
 }
 
 func (p *DiscordProvider) AppVerifyKey(ctx context.Context) (string, error) {
@@ -551,7 +611,8 @@ func (p *LogProvider) CreateLogEntry(ctx context.Context, level provider.LogLeve
 		MessageID:       p.links.MessageID,
 		CreatedAt:       time.Now().UTC(),
 	})
-	if err != nil {
+	// Like storeLogEntry, entries of what was deleted while it ran are dropped.
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		slog.Error(
 			"Failed to create log entry",
 			slog.String("app_id", p.appID),
@@ -583,34 +644,54 @@ func (p *HTTPProvider) HTTPRequestWithoutRedirects(ctx context.Context, req *htt
 }
 
 type AIProvider struct {
+	appID  string
 	client *openai.Client
+	// searchClient is OpenRouter's API, used for web searches when set.
+	searchClient *openai.Client
 }
 
-func NewAIProvider(client *openai.Client) *AIProvider {
+func NewAIProvider(appID string, client *openai.Client, searchClient *openai.Client) *AIProvider {
 	return &AIProvider{
-		client: client,
+		appID:        appID,
+		client:       client,
+		searchClient: searchClient,
 	}
 }
 
-func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateResponseOpts) (string, error) {
+// openRouterWebSearch is the web search tool of OpenRouter's API. Parallel's
+// fast search costs $0.001, a tenth of OpenAI's, and reads less of each page.
+// max_uses bills at most that many searches when the model asks for more,
+// which OpenAI's max_tool_calls doesn't.
+func openRouterWebSearch(maxSearches int) []map[string]any {
+	params := map[string]any{
+		"engine":         "parallel",
+		"mode":           "fast",
+		"max_results":    5,
+		"max_characters": 1500,
+	}
+	if maxSearches > 0 {
+		params["max_uses"] = maxSearches
+	}
+	return []map[string]any{{"type": "openrouter:web_search", "parameters": params}}
+}
+
+func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateResponseOpts) (provider.AIResponse, error) {
+	client := p.client
+	model := opts.Model
+	var reqOpts []openaioption.RequestOption
 	tools := []responses.ToolUnionParam{}
-	for _, tool := range opts.Tools {
-		switch tool {
-		case provider.AIToolTypeWebSearch:
+	if slices.Contains(opts.Tools, provider.AIToolTypeWebSearch) {
+		if p.searchClient != nil {
+			client = p.searchClient
+			// The tiers are OpenAI's models.
+			model = "openai/" + opts.Model
+			reqOpts = append(reqOpts, openaioption.WithJSONSet("tools", openRouterWebSearch(opts.MaxToolCalls)))
+		} else {
 			tools = append(tools, responses.ToolParamOfWebSearch(responses.WebSearchToolTypeWebSearch))
 		}
 	}
 
-	inputs := responses.ResponseInputParam{
-		{
-			OfMessage: &responses.EasyInputMessageParam{
-				Role: responses.EasyInputMessageRoleUser,
-				Content: responses.EasyInputMessageContentUnionParam{
-					OfString: openai.String(opts.Prompt),
-				},
-			},
-		},
-	}
+	inputs := responses.ResponseInputParam{}
 	if opts.SystemPrompt != "" {
 		inputs = append(inputs, responses.ResponseInputItemUnionParam{
 			OfMessage: &responses.EasyInputMessageParam{
@@ -621,13 +702,23 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 			},
 		})
 	}
+	inputs = append(inputs, responses.ResponseInputItemUnionParam{
+		OfMessage: &responses.EasyInputMessageParam{
+			Role: responses.EasyInputMessageRoleUser,
+			Content: responses.EasyInputMessageContentUnionParam{
+				OfString: openai.String(opts.Prompt),
+			},
+		},
+	})
 
 	params := responses.ResponseNewParams{
-		Model: opts.Model,
+		Model: model,
 		Input: responses.ResponseNewParamsInputUnion{
 			OfInputItemList: inputs,
 		},
 		Tools: tools,
+		// Prompts contain Discord message content, which OpenAI shouldn't keep.
+		Store: openai.Bool(false),
 	}
 	if opts.MaxOutputTokens > 0 {
 		params.MaxOutputTokens = openai.Int(int64(opts.MaxOutputTokens))
@@ -635,22 +726,52 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 	if opts.ReasoningEffort != "" {
 		params.Reasoning = shared.ReasoningParam{Effort: shared.ReasoningEffort(opts.ReasoningEffort)}
 	}
-	if opts.MaxToolCalls > 0 {
+	// OpenRouter's search limits itself with max_uses.
+	if opts.MaxToolCalls > 0 && client == p.client {
 		params.MaxToolCalls = openai.Int(int64(opts.MaxToolCalls))
 	}
+	if opts.JSONSchema != nil {
+		format := responses.ResponseFormatTextConfigParamOfJSONSchema(opts.JSONSchema.Name, opts.JSONSchema.Schema)
+		format.OfJSONSchema.Strict = openai.Bool(true)
+		params.Text = responses.ResponseTextConfigParam{Format: format}
+	}
 
-	resp, err := p.client.Responses.New(ctx, params)
+	resp, err := client.Responses.New(ctx, params, reqOpts...)
 	if err != nil {
-		return "", fmt.Errorf("failed to create response: %w", err)
+		return provider.AIResponse{}, fmt.Errorf("failed to create response: %w", err)
+	}
+
+	webSearches := 0
+	for _, item := range resp.Output {
+		if item.Type == "web_search_call" || item.Type == "openrouter:web_search" {
+			webSearches++
+		}
+	}
+	// What each app costs in AI, which credits don't tell.
+	slog.Info(
+		"AI block response",
+		slog.String("app_id", p.appID),
+		slog.String("model", model),
+		slog.String("status", string(resp.Status)),
+		slog.Int("input_tokens", int(resp.Usage.InputTokens)),
+		slog.Int("cached_input_tokens", int(resp.Usage.InputTokensDetails.CachedTokens)),
+		slog.Int("output_tokens", int(resp.Usage.OutputTokens)),
+		slog.Int("web_searches", webSearches),
+		// In dollars, only from OpenRouter.
+		slog.String("cost", resp.Usage.JSON.ExtraFields["cost"].Raw()),
+	)
+
+	res := provider.AIResponse{
+		Text:         resp.OutputText(),
+		OutputTokens: int(resp.Usage.OutputTokens),
 	}
 
 	// Reasoning can use up the whole token budget and leave no answer, which
 	// would otherwise pass as an empty but successful one.
-	text := resp.OutputText()
-	if text == "" && resp.Status == responses.ResponseStatusIncomplete {
-		return "", fmt.Errorf("response incomplete: %s", resp.IncompleteDetails.Reason)
+	if res.Text == "" && resp.Status == responses.ResponseStatusIncomplete {
+		return res, fmt.Errorf("response incomplete: %s", resp.IncompleteDetails.Reason)
 	}
-	return text, nil
+	return res, nil
 }
 
 const openRouterDecisionsURL = "https://openrouter.ai/api/alpha/decisions"
@@ -785,14 +906,40 @@ func (noDecisionProvider) Decide(ctx context.Context, opts provider.DecideOpts) 
 // Variable IDs come from user-authored flow data, so lookups are scoped to the app.
 type VariableProvider struct {
 	appID              string
+	variableStore      store.VariableStore
 	variableValueStore store.VariableValueStore
+
+	// Whether each variable of the app is scoped, loaded the first time it's
+	// needed. The provider lives for one flow run.
+	mu     sync.Mutex
+	scoped map[string]bool
 }
 
-func NewVariableProvider(appID string, variableValueStore store.VariableValueStore) *VariableProvider {
+func NewVariableProvider(appID string, variableStore store.VariableStore, variableValueStore store.VariableValueStore) *VariableProvider {
 	return &VariableProvider{
 		appID:              appID,
+		variableStore:      variableStore,
 		variableValueStore: variableValueStore,
 	}
+}
+
+func (p *VariableProvider) VariableScoped(ctx context.Context, id string) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if p.scoped == nil {
+		variables, err := p.variableStore.VariablesByAppWithoutTotals(ctx, p.appID)
+		if err != nil {
+			return false, fmt.Errorf("failed to get variables: %w", err)
+		}
+
+		p.scoped = make(map[string]bool, len(variables))
+		for _, v := range variables {
+			p.scoped[v.ID] = v.Scoped
+		}
+	}
+
+	return p.scoped[id], nil
 }
 
 func (p *VariableProvider) UpdateVariable(ctx context.Context, id string, scope null.String, operation provider.VariableOperation, value thing.Thing) (thing.Thing, error) {
@@ -822,6 +969,23 @@ func (p *VariableProvider) Variable(ctx context.Context, id string, scope null.S
 	}
 
 	return row.Data, nil
+}
+
+func (p *VariableProvider) VariableValues(ctx context.Context, id string, opts provider.VariableListOptions) ([]provider.VariableValue, error) {
+	rows, err := p.variableValueStore.ListVariableValues(ctx, p.appID, id, opts.ScopePrefix, string(opts.Sort), opts.Limit, opts.Skip)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list variable values: %w", err)
+	}
+
+	values := make([]provider.VariableValue, len(rows))
+	for i, row := range rows {
+		values[i] = provider.VariableValue{
+			Scope:     row.Scope,
+			Value:     row.Data,
+			UpdatedAt: row.UpdatedAt,
+		}
+	}
+	return values, nil
 }
 
 func (p *VariableProvider) DeleteVariable(ctx context.Context, id string, scope null.String) error {
@@ -896,6 +1060,8 @@ type ResumePointProvider struct {
 
 	appID string
 	links entityLinks
+	// waits learns about flows that wait for a message or reaction.
+	waits *WaitTracker
 }
 
 func NewResumePointProvider(
@@ -944,12 +1110,23 @@ func (p *ResumePointProvider) CreateResumePoint(ctx context.Context, s flow.Resu
 	switch s.Type {
 	case flow.ResumePointTypeModal:
 		expiresAt = null.NewTime(time.Now().UTC().Add(time.Hour*1), true)
-	case flow.ResumePointTypeTimer:
+	case flow.ResumePointTypeTimer, flow.ResumePointTypeWait:
 		var err error
 		resumeAt, expiresAt, interactionToken, err = p.timerFields(ctx, s)
 		if err != nil {
 			return s, err
 		}
+	}
+
+	var waitType, waitChannelID, waitUserID, waitMessageID, waitAfterID null.String
+	var waitUntil null.Time
+	if s.Type == flow.ResumePointTypeWait && s.Wait != nil {
+		waitType = null.StringFrom(string(s.Wait.Type))
+		waitChannelID = null.StringFrom(s.Wait.ChannelID.String())
+		waitUserID = null.NewString(s.Wait.UserID.String(), s.Wait.UserID.IsValid())
+		waitMessageID = null.NewString(s.Wait.MessageID.String(), s.Wait.MessageID.IsValid())
+		waitAfterID = null.NewString(s.Wait.AfterID.String(), s.Wait.AfterID.IsValid())
+		waitUntil = null.TimeFrom(s.Wait.Until)
 	}
 
 	// TODO: Implement some kind of expiration for other resume point types
@@ -970,7 +1147,16 @@ func (p *ResumePointProvider) CreateResumePoint(ctx context.Context, s flow.Resu
 		ExpiresAt:         expiresAt,
 		ResumeAt:          resumeAt,
 		InteractionToken:  interactionToken,
+		WaitType:          waitType,
+		WaitChannelID:     waitChannelID,
+		WaitUserID:        waitUserID,
+		WaitMessageID:     waitMessageID,
+		WaitUntil:         waitUntil,
+		WaitAfterID:       waitAfterID,
 	})
+	if err == nil && s.Type == flow.ResumePointTypeWait && s.Wait != nil {
+		p.waits.Add(p.appID, s.Wait.ChannelID, s.Wait.Until)
+	}
 
 	return s, err
 }
@@ -1056,6 +1242,9 @@ func (p *RobloxProvider) UserByID(ctx context.Context, id int64) (*thing.RobloxU
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
 		return nil, provider.ErrNotFound
 	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, robloxError(resp, "failed to get roblox user")
+	}
 
 	var v thing.RobloxUserValue
 	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
@@ -1091,6 +1280,10 @@ func (p *RobloxProvider) UsersByUsername(ctx context.Context, username string) (
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode != http.StatusOK {
+		return nil, robloxError(resp, "failed to get roblox users")
+	}
+
 	var v struct {
 		Data []thing.RobloxUserValue `json:"data"`
 	}
@@ -1100,6 +1293,63 @@ func (p *RobloxProvider) UsersByUsername(ctx context.Context, username string) (
 	}
 
 	return v.Data, nil
+}
+
+func (p *RobloxProvider) UserAvatarURL(ctx context.Context, id int64) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("https://thumbnails.roblox.com/v1/users/avatar-headshot?userIds=%d&size=150x150&format=Png", id), nil)
+	if err != nil {
+		return "", fmt.Errorf("failed to create roblox avatar request: %w", err)
+	}
+
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := p.client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("failed to get roblox avatar: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", robloxError(resp, "failed to get roblox avatar")
+	}
+
+	var v struct {
+		Data []struct {
+			State    string `json:"state"`
+			ImageURL string `json:"imageUrl"`
+		} `json:"data"`
+	}
+
+	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+		return "", fmt.Errorf("failed to decode roblox avatar: %w", err)
+	}
+
+	// Avatars that are blocked or still rendering have no usable image.
+	if len(v.Data) == 0 || v.Data[0].State != "Completed" {
+		return "", nil
+	}
+	return v.Data[0].ImageURL, nil
+}
+
+// robloxError reads the error of a failed Roblox request. Without it, the
+// error body decodes into an empty user.
+func robloxError(resp *http.Response, msg string) error {
+	if resp.StatusCode == http.StatusTooManyRequests {
+		io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
+		return fmt.Errorf("%s: Roblox is rate limiting requests, try again later", msg)
+	}
+
+	var res struct {
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 64*1024)).Decode(&res)
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4*1024))
+	if len(res.Errors) > 0 && res.Errors[0].Message != "" {
+		return fmt.Errorf("%s: status %d: %s", msg, resp.StatusCode, res.Errors[0].Message)
+	}
+	return fmt.Errorf("%s: status %d", msg, resp.StatusCode)
 }
 
 type SecretProvider struct {

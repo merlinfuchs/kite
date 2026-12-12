@@ -26,10 +26,18 @@ import { toast } from "sonner";
 import { setValidationErrors } from "@/lib/form";
 import ConfirmDialog from "../common/ConfirmDialog";
 import { Switch } from "../ui/switch";
+import {
+  defaultVariableMaxAgeSeconds,
+  formatVariableMaxAge,
+  VariableMaxAgeAlert,
+  VariableMaxAgeSelect,
+} from "./VariableCreateDialog";
 
 interface FormFields {
   name: string;
   scoped: boolean;
+  has_auto_delete: boolean;
+  max_age_seconds: number;
 }
 
 export default function VariableSettingsCore() {
@@ -39,14 +47,29 @@ export default function VariableSettingsCore() {
     defaultValues: {
       name: "",
       scoped: false,
+      has_auto_delete: false,
+      max_age_seconds: defaultVariableMaxAgeSeconds,
     },
   });
+
+  const hasAutoDelete = form.watch("has_auto_delete");
+  const maxAgeSeconds = form.watch("max_age_seconds");
+  const maxAgeLabel = formatVariableMaxAge(maxAgeSeconds);
+  const newMaxAgeSeconds = hasAutoDelete ? maxAgeSeconds : 0;
+  const maxAgeChanged =
+    newMaxAgeSeconds > 0 &&
+    newMaxAgeSeconds !== (variable?.max_age_seconds ?? 0);
 
   useEffect(() => {
     if (variable) {
       form.reset({
         name: variable.name,
         scoped: variable.scoped,
+        has_auto_delete: (variable.max_age_seconds ?? 0) > 0,
+        max_age_seconds:
+          (variable.max_age_seconds ?? 0) > 0
+            ? variable.max_age_seconds
+            : defaultVariableMaxAgeSeconds,
       });
     }
   }, [variable, form]);
@@ -60,11 +83,12 @@ export default function VariableSettingsCore() {
       {
         name: data.name,
         scoped: data.scoped,
+        max_age_seconds: data.has_auto_delete ? data.max_age_seconds : 0,
       },
       {
         onSuccess(res) {
           if (res.success) {
-            toast.success("Settings saved!");
+            toast.success("Settings saved.");
           } else {
             if (res.error.code === "validation_failed") {
               setValidationErrors(form, res.error.data);
@@ -82,7 +106,7 @@ export default function VariableSettingsCore() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Variable Settings</CardTitle>
+        <CardTitle>Variable settings</CardTitle>
         <CardDescription>
           Configure how your app appears to users in Discord and Kite.
         </CardDescription>
@@ -111,9 +135,9 @@ export default function VariableSettingsCore() {
                   <div className="space-y-0.5">
                     <FormLabel className="text-sm">Scoped</FormLabel>
                     <FormDescription>
-                      A scoped variables allows storing multiple values scoped
-                      by a specific key. This can be useful for storing
-                      user-specfic data.
+                      A scoped variable allows storing multiple values scoped by
+                      a specific key. This can be useful for storing
+                      user-specific data.
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -126,15 +150,66 @@ export default function VariableSettingsCore() {
                 </FormItem>
               )}
             />
+            <div className="rounded-lg border px-4 py-3 space-y-3">
+              <FormField
+                control={form.control}
+                name="has_auto_delete"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between space-y-0">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-sm">
+                        Delete old values
+                      </FormLabel>
+                      <FormDescription>
+                        Delete each value when it hasn&apos;t been changed for a
+                        while, like for cooldowns.
+                      </FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        aria-readonly
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {hasAutoDelete && (
+                <div className="space-y-3 border-t pt-3">
+                  <VariableMaxAgeAlert maxAgeLabel={maxAgeLabel} />
+                  <FormField
+                    control={form.control}
+                    name="max_age_seconds"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Delete after</FormLabel>
+                        <VariableMaxAgeSelect
+                          key={`${variable?.id}-${variable?.max_age_seconds}`}
+                          value={field.value || defaultVariableMaxAgeSeconds}
+                          onChange={field.onChange}
+                        />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              )}
+            </div>
           </CardContent>
 
           <CardFooter className="border-t px-6 py-4">
             <ConfirmDialog
               title="Are you sure that you want to update the variable settings?"
-              description="Changing if the variable is scoped or not will delete all associated data and cannot be undone."
+              description={
+                "Changing if the variable is scoped or not will delete all associated data and cannot be undone." +
+                (maxAgeChanged
+                  ? ` Values that haven't been changed for ${maxAgeLabel} will be deleted, also the ones you already have.`
+                  : "")
+              }
               onConfirm={saveSettings}
             >
-              <Button>Save settings</Button>
+              <Button type="button">Save settings</Button>
             </ConfirmDialog>
           </CardFooter>
         </form>

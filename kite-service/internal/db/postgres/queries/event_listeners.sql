@@ -25,13 +25,23 @@ INSERT INTO event_listeners (
 
 -- name: UpdateEventListener :one
 UPDATE event_listeners SET
-    enabled = $2,
-    type = $3,
-    filter = $4,
-    description = $5,
-    flow_source = $6,
-    updated_at = $7
+    type = $2,
+    filter = $3,
+    description = $4,
+    flow_source = $5,
+    updated_at = $6
 WHERE id = $1 RETURNING *;
+
+-- name: UpdateEventListenerEnabled :one
+UPDATE event_listeners SET
+    enabled = $2,
+    updated_at = $3
+WHERE id = $1 RETURNING *;
+
+-- name: UpdateEventListenersFolder :many
+-- Doesn't change updated_at, the folder is only how the dashboard lists them.
+UPDATE event_listeners SET folder = sqlc.narg(folder)
+WHERE app_id = @app_id AND id = ANY(@ids::text[]) RETURNING *;
 
 -- name: UpdateEventListenerWebhookSecret :one
 UPDATE event_listeners SET
@@ -50,11 +60,14 @@ SELECT id FROM event_listeners WHERE enabled = TRUE AND source = 'schedule';
 -- name: GetEnabledEventListenerIDs :many
 SELECT id FROM event_listeners WHERE enabled = TRUE;
 
--- name: DeleteEventListener :exec
-DELETE FROM event_listeners WHERE id = $1;
+-- name: DeleteEventListener :one
+DELETE FROM event_listeners WHERE id = $1 RETURNING *;
 
 -- name: CountEventListenersByAppAndSource :one
-SELECT COUNT(*) FROM event_listeners WHERE app_id = $1 AND source = $2;
+SELECT
+    COUNT(*) AS total,
+    COUNT(*) FILTER (WHERE enabled) AS enabled
+FROM event_listeners WHERE app_id = $1 AND source = $2;
 
 -- name: UpdateEventListenersLastRunAt :exec
 -- Doesn't touch updated_at, otherwise every run would make the engine reload the listener.
@@ -64,5 +77,8 @@ FROM (
 ) AS runs
 WHERE event_listeners.id = runs.id;
 
--- name: DeleteEventListenersByBundleInstall :exec
-DELETE FROM event_listeners WHERE bundle_install_id = $1;
+-- name: DeleteEventListenersByBundleInstall :many
+DELETE FROM event_listeners WHERE bundle_install_id = $1 RETURNING *;
+
+-- name: GetEventListenerForUpdate :one
+SELECT * FROM event_listeners WHERE id = $1 FOR UPDATE;

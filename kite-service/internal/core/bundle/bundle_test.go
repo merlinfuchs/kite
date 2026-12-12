@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
+	"github.com/kitecloud/kite/kite-service/pkg/message"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,7 +34,7 @@ func TestEveryBundleInstalls(t *testing.T) {
 	for _, b := range Official() {
 		values := map[string]string{}
 		for _, p := range b.Parameters {
-			if p.Type == flow.FlowParameterTypeChannel || p.Type == flow.FlowParameterTypeRole {
+			if p.Type.Picked() {
 				values[p.Key] = "123456789012345678"
 			} else {
 				values[p.Key] = "text"
@@ -90,7 +91,7 @@ func TestSelect(t *testing.T) {
 	_, err := verification.Select(keys, map[string]string{"channel_id": "123456789012345678"})
 	var invalidErr *InvalidError
 	assert.ErrorAs(t, err, &invalidErr)
-	assert.ErrorContains(t, err, "Verified Role is required")
+	assert.ErrorContains(t, err, "Verified role is required")
 
 	// The channel is only used to post the message.
 	_, err = verification.Select(keys, map[string]string{"role_id": "123456789012345678"})
@@ -116,7 +117,7 @@ func TestSelect(t *testing.T) {
 		assert.Contains(t, string(raw), `"role_target":"{{params.role_id}}"`)
 		assert.Equal(t, []flow.FlowParameter{{
 			Key:         "role_id",
-			Label:       "Verified Role",
+			Label:       "Verified role",
 			Description: verification.Parameters[1].Description,
 			Type:        flow.FlowParameterTypeRole,
 			Required:    true,
@@ -138,6 +139,40 @@ func TestSelectOptionalParameter(t *testing.T) {
 	assert.Equal(t, "", params[0].Value)
 }
 
+func TestSelectDropdownParameter(t *testing.T) {
+	raw, err := json.Marshal(flow.FlowData{
+		Nodes: []flow.FlowNode{{
+			ID:   "node",
+			Data: flow.FlowNodeData{AuditLogReason: "{{params.mode}}"},
+		}},
+	})
+	require.NoError(t, err)
+	b := &Bundle{
+		Parameters: []Parameter{{
+			Key:      "mode",
+			Label:    "Mode",
+			Type:     flow.FlowParameterTypeDropdown,
+			Required: true,
+			Options: []flow.FlowParameterOption{
+				{Label: "Fast mode", Value: "fast"},
+				{Label: "Safe mode", Value: "safe"},
+			},
+		}},
+		Commands: []Command{{ID: "command", FlowSource: raw}},
+	}
+
+	_, err = b.Select([]string{"command"}, map[string]string{"mode": "Other"})
+	assert.ErrorContains(t, err, "must be one of the dropdown options")
+
+	selected, err := b.Select([]string{"command"}, map[string]string{"mode": "fast"})
+	require.NoError(t, err)
+	require.Len(t, selected.Commands[0].FlowSource.Parameters, 1)
+	assert.Equal(t, []flow.FlowParameterOption{
+		{Label: "Fast mode", Value: "fast"},
+		{Label: "Safe mode", Value: "safe"},
+	}, selected.Commands[0].FlowSource.Parameters[0].Options)
+}
+
 // The changelog of official templates goes with them into the store.
 func TestOfficialChangelog(t *testing.T) {
 	for _, o := range official {
@@ -150,4 +185,37 @@ func TestOfficialChangelog(t *testing.T) {
 			assert.Equal(t, 2, o.changelog[0].Version)
 		}
 	}
+}
+
+// Only selected messages that allow it can be changed while adding a bundle,
+// and they remember the data of the bundle.
+func TestSelectionCustomize(t *testing.T) {
+	b := &Bundle{Messages: []Message{
+		{ID: "sticky", Name: "Sticky", Data: json.RawMessage(`{"content":"Default"}`), Customize: true},
+		{ID: "panel", Name: "Panel", Data: json.RawMessage(`{"content":"Panel"}`)},
+		{ID: "other", Name: "Other", Data: json.RawMessage(`{}`), Customize: true},
+	}}
+	custom := message.MessageData{Content: "Mine"}
+
+	sel, err := b.Select([]string{"sticky", "panel"}, map[string]string{})
+	require.NoError(t, err)
+	require.NoError(t, sel.Customize(map[string]message.MessageData{"sticky": custom}))
+	assert.Equal(t, custom, sel.Messages[0].Data)
+	assert.Equal(t, &message.MessageData{Content: "Default"}, sel.Messages[0].Default)
+	assert.Nil(t, sel.Messages[1].Default)
+
+	for _, key := range []string{"panel", "other", "nope"} {
+		sel, err := b.Select([]string{"sticky", "panel"}, map[string]string{})
+		require.NoError(t, err)
+		assert.ErrorContains(t, sel.Customize(map[string]message.MessageData{key: custom}), "the message "+key+" can't be changed")
+	}
+
+	var withButton message.MessageData
+	require.NoError(t, json.Unmarshal([]byte(`{"components":[{"type":1,"components":[{"type":2,"style":1,"label":"Hi","custom_id":"hi"}]}]}`), &withButton))
+	var withLink message.MessageData
+	require.NoError(t, json.Unmarshal([]byte(`{"components":[{"type":1,"components":[{"type":2,"style":5,"label":"Rules","url":"https://example.com"}]}]}`), &withLink))
+	sel, err = b.Select([]string{"sticky"}, map[string]string{})
+	require.NoError(t, err)
+	assert.ErrorContains(t, sel.Customize(map[string]message.MessageData{"sticky": withButton}), "can only have link buttons")
+	assert.NoError(t, sel.Customize(map[string]message.MessageData{"sticky": withLink}))
 }

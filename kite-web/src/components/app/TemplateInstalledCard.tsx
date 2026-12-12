@@ -1,5 +1,5 @@
-import { Template, templateNoun } from "@/lib/flow/templates";
-import { eventListenerLabel } from "@/lib/flow/eventTypes";
+import { parameterDefaults, Template } from "@/lib/flow/templates";
+import { itemLabel, updateSelection } from "@/lib/flow/templateInstall";
 import {
   useBundleInstallDeleteMutation,
   useBundleInstallParametersMutation,
@@ -7,12 +7,13 @@ import {
   useMessageInstanceCreateMutation,
 } from "@/lib/api/mutations";
 import { useAppId } from "@/lib/hooks/params";
-import { useBundleInstalls } from "@/lib/hooks/api";
-import { BundleInstall } from "@/lib/types/wire.gen";
+import { useBundleInstalls, useCommands, useSharedBot } from "@/lib/hooks/api";
+import { BundleInstall, BundleInstallItem } from "@/lib/types/wire.gen";
 import { track } from "@/lib/analytics";
 import { ArrowUpCircleIcon, CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api/client";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { Checkbox } from "../ui/checkbox";
@@ -31,56 +32,50 @@ import {
   TemplateParameterFields,
   useTemplateGuild,
 } from "./TemplateParameterFields";
+import { commandLabel } from "@/lib/flow/commandTypes";
 
 // TemplateInstalledCard shows that the app has the template, with updating it
 // to a new version and removing it.
+// useItemLabel labels an item of the install, with the name a command has in
+// the app, which differs from the template's when it was taken.
+function useItemLabel(template: Template) {
+  const commands = useCommands();
+  return (item: BundleInstallItem) => {
+    const command =
+      item.type === "command" && commands?.find((c) => c?.id === item.id);
+    return command
+      ? commandLabel(command.name, command.flow_source)
+      : itemLabel(template, item.key);
+  };
+}
+
 export function TemplateInstalledCard({ template }: { template: Template }) {
   const appId = useAppId();
+  const label = useItemLabel(template);
   // An app has a template once.
   const install = useBundleInstalls()?.find(
     (i): i is BundleInstall => i?.bundle_id === template.id
   );
   const updateMutation = useBundleInstallUpdateMutation(appId);
+  // Apps on the Kite bot show it under the template's name, and only have
+  // what templates add.
+  const sharedBot = useSharedBot();
 
   const [updateOpen, setUpdateOpen] = useState(false);
   const [overwrite, setOverwrite] = useState<Set<string>>(new Set());
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState(() =>
+    parameterDefaults(template.parameters)
+  );
   const [guildId, setGuildId] = useTemplateGuild();
 
-  const items = install?.items.filter((item) => !item.deleted) ?? [];
-  if (!install || !items.length) return null;
+  if (!install) return null;
+  const { items, outdated, edited, unedited, missingParameters } =
+    updateSelection(template, install, overwrite);
+  if (!items.length) return null;
 
-  const outdated = install.bundle_version < template.version;
   // The notes of the versions the update brings.
   const newNotes = template.versionNotes.filter(
     (n) => n.version > install.bundle_version
-  );
-  // Items that are no longer in the template stay as they are, and so do
-  // variables, which only have a name.
-  const updatable = outdated
-    ? items.filter(
-        (item) => item.type !== "variable" && templateItem(template, item.key)
-      )
-    : [];
-  const edited = updatable.filter((item) => item.edited);
-  const unedited = updatable.filter((item) => !item.edited);
-  const replaced = updatable.filter(
-    (item) => !item.edited || overwrite.has(item.key)
-  );
-
-  // Parameters the new version uses that the install has no value for.
-  const usedKeys = new Set(
-    replaced.flatMap((item) => templateItem(template, item.key)!.parameterKeys)
-  );
-  // The ones its flows have already, even without a value, aren't new.
-  const existingKeys = new Set(
-    items.flatMap((item) => Object.keys(item.parameters ?? {}))
-  );
-  const missingParameters = template.parameters.filter(
-    (s) =>
-      usedKeys.has(s.key) &&
-      !existingKeys.has(s.key) &&
-      !install.parameters?.[s.key]
   );
 
   async function update() {
@@ -111,14 +106,21 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
 
   return (
     <Card className="p-5">
-      <div className="font-semibold mb-1">In your app</div>
-      <p className="text-sm text-muted-foreground mb-4">
-        {items.length === 1
-          ? `1 item of this ${templateNoun(template)} is in your app.`
-          : `${items.length} items of this ${templateNoun(
-              template
-            )} are in your app.`}
-      </p>
+      {!sharedBot && (
+        <>
+          <div className="font-semibold mb-1">In your app</div>
+          <p className="text-sm text-muted-foreground mb-4">
+            {items.length === 1
+              ? `1 item of this template is in your app.`
+              : `${items.length} items of this template are in your app.`}
+          </p>
+        </>
+      )}
+      {sharedBot && !template.parameters.length && (
+        <p className="text-sm text-muted-foreground mb-4">
+          {template.name} has no settings to change.
+        </p>
+      )}
 
       <InstallParameters template={template} install={install} />
 
@@ -180,9 +182,7 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
                   Replaced with the new version
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {new Intl.ListFormat("en").format(
-                    unedited.map((item) => itemLabel(template, item.key))
-                  )}
+                  {new Intl.ListFormat("en").format(unedited.map(label))}
                 </div>
               </div>
             )}
@@ -210,7 +210,7 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
                           setOverwrite(next);
                         }}
                       />
-                      <span>{itemLabel(template, item.key)}</span>
+                      <span>{label(item)}</span>
                       <span className="text-xs text-muted-foreground ml-auto">
                         replace my changes
                       </span>
@@ -222,9 +222,9 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
 
             {!!missingParameters.length && (
               <div>
-                <div className="text-sm font-medium mb-1">New parameters</div>
+                <div className="text-sm font-medium mb-1">Parameters</div>
                 <div className="text-sm text-muted-foreground mb-4">
-                  The new version uses these, fill them in for your server.
+                  The new version needs these. Fill them in for your server.
                 </div>
                 <TemplateParameterFields
                   parameters={missingParameters}
@@ -253,9 +253,7 @@ export function TemplateInstalledCard({ template }: { template: Template }) {
       <RemoveInstallButton
         install={install}
         name={template.name}
-        what={new Intl.ListFormat("en").format(
-          items.map((item) => itemLabel(template, item.key))
-        )}
+        what={new Intl.ListFormat("en").format(items.map(label))}
       />
     </Card>
   );
@@ -274,6 +272,7 @@ export function RemoveInstallButton({
 }) {
   const appId = useAppId();
   const deleteMutation = useBundleInstallDeleteMutation(appId);
+  const sharedBot = useSharedBot();
   const hasVariables = install.items.some(
     (item) => !item.deleted && item.type === "variable"
   );
@@ -286,7 +285,10 @@ export function RemoveInstallButton({
       );
       return;
     }
-    track("template_removed", { template: install.bundle_id });
+    track("template_removed", {
+      template: install.bundle_id,
+      template_version: install.bundle_version,
+    });
     toast.success(`Removed ${name} from your app`);
   }
 
@@ -303,7 +305,7 @@ export function RemoveInstallButton({
         className="w-full"
         disabled={deleteMutation.isPending}
       >
-        Remove from app
+        {sharedBot ? "Remove template" : "Remove from app"}
       </Button>
     </ConfirmDialog>
   );
@@ -364,7 +366,7 @@ function PostMessages({
         }
       }
     } catch (e) {
-      toast.error(`Failed to post the ${label}: ${e}`);
+      toast.error(`Failed to post the ${label}: ${errorMessage(e)}`);
     } finally {
       setPosting(false);
     }
@@ -388,12 +390,8 @@ function PostMessages({
           <DialogTitle>Post the {label} again</DialogTitle>
           <DialogDescription>
             {messages.length === 1
-              ? `Posts it in the channel you pick, like when the ${templateNoun(
-                  template
-                )} was added. The one already posted keeps working until you delete it in Discord.`
-              : `Posts them in the channels you pick, like when the ${templateNoun(
-                  template
-                )} was added. The ones already posted keep working until you delete them in Discord.`}
+              ? `Posts it in the channel you pick, like when the template was added. The one already posted keeps working until you delete it in Discord.`
+              : `Posts them in the channels you pick, like when the template was added. The ones already posted keep working until you delete them in Discord.`}
           </DialogDescription>
         </DialogHeader>
         <TemplateParameterFields
@@ -431,7 +429,9 @@ function InstallParameters({
   install: BundleInstall;
 }) {
   const appId = useAppId();
+  const label = useItemLabel(template);
   const mutation = useBundleInstallParametersMutation(appId);
+  const sharedBot = useSharedBot();
   const [guildId, setGuildId] = useTemplateGuild();
   const [values, setValues] = useState<Record<string, string> | null>(null);
 
@@ -472,10 +472,8 @@ function InstallParameters({
             <CircleAlertIcon className="h-3.5 w-3.5 flex-none mt-px" />
             <span>
               Changed in{" "}
-              {new Intl.ListFormat("en").format(
-                changedIn.map((it) => itemLabel(template, it.key))
-              )}
-              . Saving a new value replaces it there too.
+              {new Intl.ListFormat("en").format(changedIn.map(label))}. Saving a
+              new value replaces it there too.
             </span>
           </div>,
         ],
@@ -497,16 +495,20 @@ function InstallParameters({
       return;
     }
     setValues(null);
-    toast.success(`Saved the parameters of ${template.name}`);
+    toast.success(
+      `Saved the ${sharedBot ? "settings" : "parameters"} of ${template.name}`
+    );
   }
 
   return (
     <div className="mb-5">
-      <div className="text-sm font-medium mb-1.5">Parameters</div>
+      <div className="text-sm font-medium mb-1.5">
+        {sharedBot ? "Settings" : "Parameters"}
+      </div>
       <p className="text-sm text-muted-foreground mb-3">
-        Changes go into every command, event listener and message the{" "}
-        {templateNoun(template)} added, also into messages that were already
-        posted.
+        {sharedBot
+          ? "Changes apply right away, also to messages that were already posted."
+          : "Changes go into every command, event listener and message the template added, also into messages that were already posted."}
       </p>
       <TemplateParameterFields
         parameters={fields}
@@ -523,39 +525,8 @@ function InstallParameters({
         loading={mutation.isPending}
         disabled={!changed.length}
       >
-        Save parameters
+        {sharedBot ? "Save settings" : "Save parameters"}
       </LoadingButton>
     </div>
   );
-}
-
-function templateItem(template: Template, key: string) {
-  const command = template.commands.find((c) => c.key === key);
-  if (command) return { label: `/${command.name}`, ...command };
-  const listener = template.eventListeners.find((l) => l.key === key);
-  if (listener) {
-    return {
-      label: eventListenerLabel(listener.source, listener.type),
-      ...listener,
-    };
-  }
-  const variable = template.variables.find((v) => v.key === key);
-  if (variable) {
-    return {
-      label: `${variable.name} stored variable`,
-      ...variable,
-      parameterKeys: [],
-    };
-  }
-  const message = template.messages.find((m) => m.key === key);
-  if (message) {
-    return {
-      label: `${message.name} message`,
-      ...message,
-    };
-  }
-}
-
-function itemLabel(template: Template, key: string) {
-  return templateItem(template, key)?.label ?? key;
 }

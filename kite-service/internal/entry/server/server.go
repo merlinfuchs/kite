@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,13 +17,19 @@ import (
 	"github.com/kitecloud/kite/kite-service/internal/core/event"
 	"github.com/kitecloud/kite/kite-service/internal/core/flowai"
 	"github.com/kitecloud/kite/kite-service/internal/core/gateway"
+	"github.com/kitecloud/kite/kite-service/internal/core/notify"
 	"github.com/kitecloud/kite/kite-service/internal/core/plan"
+	"github.com/kitecloud/kite/kite-service/internal/core/prescreen"
+	"github.com/kitecloud/kite/kite-service/internal/core/sharedbot"
+	"github.com/kitecloud/kite/kite-service/internal/core/testrun"
 	"github.com/kitecloud/kite/kite-service/internal/core/usage"
 	"github.com/kitecloud/kite/kite-service/internal/db/postgres"
 	"github.com/kitecloud/kite/kite-service/internal/db/s3"
+	"github.com/kitecloud/kite/kite-service/internal/metrics"
 	"github.com/kitecloud/kite/kite-service/internal/store"
 	"github.com/kitecloud/kite/kite-service/internal/util"
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
+	"github.com/kitecloud/kite/kite-service/pkg/js"
 	"github.com/kitecloud/kite/kite-service/pkg/plugin"
 	"github.com/kitecloud/kite/kite-service/pkg/plugin/counting"
 	"github.com/kitecloud/kite/kite-service/pkg/plugin/starboard"
@@ -39,8 +46,9 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		slog.With("error", err).Error("Failed to create postgres client")
 		return fmt.Errorf("failed to create postgres client: %w", err)
 	}
+	metrics.PublishDBPool(func() any { return pg.PoolStats() })
 
-	if err := bundle.SyncOfficial(c, pg); err != nil {
+	if err := bundle.SyncOfficial(c, pg, cfg.SharedBot.GrantedIntents()); err != nil {
 		return fmt.Errorf("failed to sync official bundles: %w", err)
 	}
 
@@ -69,7 +77,20 @@ func StartServer(c context.Context, cfg *config.Config) error {
 
 	configureHTTPTransport(cfg)
 	warnUnverifiedBillingWebhook(cfg)
-	startDebugServer(ctx, cfg.Debug)
+	warnUnverifiedPaddleWebhook(cfg)
+	// Clusters run on the same host, so each gets its own port, like the API.
+	debugCfg := cfg.Debug
+	debugCfg.Port += cfg.ClusterIndex
+	if cfg.RunSharedBot {
+		// After the ports of the clusters.
+		debugCfg.Port = cfg.Debug.Port + cfg.ClusterCount
+	}
+	startDebugServer(ctx, debugCfg)
+	heapDumpName := fmt.Sprintf("cluster-%d", cfg.ClusterIndex)
+	if cfg.RunSharedBot {
+		heapDumpName = "shared"
+	}
+	go watchHeap(ctx, cfg.Debug, heapDumpName, 5*time.Minute, 2*time.Second)
 
 	tokenCrypt, err := util.NewSymmetricCrypt(cfg.Encryption.TokenEncryptionKey)
 	if err != nil {
@@ -91,7 +112,19 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			Model:           cfg.Assistant.Model,
 			ReasoningEffort: cfg.Assistant.ReasoningEffort,
 			MaxOutputTokens: cfg.Assistant.MaxOutputTokens,
+			Format:          cfg.Assistant.Format,
+			Decisions:       flowAIDecisions(cfg),
 		})
+	}
+
+	// The OpenAI SDK works with OpenRouter's API, for web searches.
+	var openRouterClient *openai.Client
+	if cfg.OpenRouter.APIKey != "" {
+		client := openai.NewClient(
+			option.WithAPIKey(cfg.OpenRouter.APIKey),
+			option.WithBaseURL("https://openrouter.ai/api/v1/"),
+		)
+		openRouterClient = &client
 	}
 
 	cooldownProvider := provider.NewMemoryCooldownProvider()
@@ -103,10 +136,14 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		starboard.NewStarboardPlugin(),
 	)
 
-	planManager := plan.NewPlanManager(pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{
-		DiscordBotToken: cfg.Discord.BotToken,
-		DiscordGuildID:  cfg.Discord.GuildID,
+	planManager := plan.NewPlanManager(pg, pg, pg, pg, plan.PlansFromConfig(cfg.Billing.Plans), plan.PlanManagerConfig{
+		DiscordBotToken:      cfg.Discord.BotToken,
+		DiscordGuildID:       cfg.Discord.GuildID,
+		DiscordCreatorRoleID: cfg.Discord.CreatorRoleID,
+		CreditAddon:          plan.CreditAddonFromConfig(cfg.Billing.CreditAddon),
 	})
+
+	httpClient := engineHTTPClient(cfg)
 
 	engine := engine.NewEngine(
 		engine.Env{
@@ -116,6 +153,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 				MaxCredits:             cfg.Engine.MaxCredits,
 				ClusterCount:           cfg.ClusterCount,
 				ClusterIndex:           cfg.ClusterIndex,
+				SharedApps:             cfg.RunSharedBot,
 				PopulateInterval:       cfg.Engine.PopulateInterval,
 				RemoveDanglingInterval: cfg.Engine.RemoveDanglingInterval,
 				PopulateOverlap:        cfg.Engine.PopulateOverlap,
@@ -131,22 +169,52 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			PluginInstanceStore:  pg,
 			PluginValueStore:     pg,
 			PluginRegistry:       pluginRegistry,
+			VariableStore:        pg,
 			VariableValueStore:   pg,
 			AppSecretStore:       pg,
 			AppIntegrationStore:  pg,
 			ResumePointStore:     pg,
-			HttpClient:           engineHTTPClient(cfg),
+			HttpClient:           httpClient,
 			OpenaiClient:         &openaiClient,
 			OpenRouterAPIKey:     cfg.OpenRouter.APIKey,
+			OpenRouterClient:     openRouterClient,
 			TokenCrypt:           tokenCrypt,
 			CooldownProvider:     cooldownProvider,
+			Voice:                engine.NewVoiceManager(assetStore),
 		},
 	)
 	engine.Run(ctx)
 
-	commandManager := command.NewCommandManager(pg, pg, pg, pluginRegistry, tokenCrypt)
-
 	handler := event.NewEventHandlerWrapper(engine, pg)
+
+	sharedBot := sharedbot.New(cfg.SharedBot.Token)
+	if cfg.RunSharedBot {
+		if sharedBot == nil {
+			return errors.New("the Kite bot needs shared_bot.token")
+		}
+
+		sharedGateway := sharedbot.NewGateway(sharedBot, pg, handler, sharedbot.GatewayConfig{
+			Intents:          cfg.SharedBot.GrantedIntents(),
+			PopulateInterval: cfg.Engine.PopulateInterval,
+			AppBaseURL:       cfg.App.PublicBaseURL,
+		})
+		if err := sharedGateway.Run(ctx); err != nil {
+			return fmt.Errorf("failed to start the Kite bot: %w", err)
+		}
+		engine.RunScheduler(ctx, sharedGateway)
+		js.Warm(ctx, time.Minute)
+
+		// The API, command deploys and other jobs run in the clusters.
+		<-c.Done()
+		return nil
+	}
+
+	// A nil *sharedbot.Bot would be a SharedBot that isn't nil.
+	var commandSharedBot command.SharedBot
+	if sharedBot != nil {
+		commandSharedBot = sharedBot
+	}
+	commandManager := command.NewCommandManager(pg, pg, pg, pluginRegistry, tokenCrypt, commandSharedBot)
 
 	gateway := gateway.NewGatewayManager(pg, pg, planManager, handler, tokenCrypt, pluginRegistry, gateway.GatewayManagerConfig{
 		ClusterCount:           cfg.ClusterCount,
@@ -155,50 +223,73 @@ func StartServer(c context.Context, cfg *config.Config) error {
 		RemoveDanglingInterval: cfg.Gateway.RemoveDanglingInterval,
 		PopulateOverlap:        cfg.Gateway.PopulateOverlap,
 		StartInterval:          cfg.Gateway.StartInterval,
+		AppBaseURL:             cfg.App.PublicBaseURL,
 	})
 	gateway.Run(ctx)
 	engine.RunScheduler(ctx, gateway)
 
-	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, planManager)
+	// After the gateways have reconnected, which is when the server is
+	// busiest after a deploy.
+	js.Warm(ctx, time.Minute)
+
+	notifier := notify.NewNotifier(cfg.Discord.BotToken, cfg.Discord.ReviewChannelID, cfg.App.PublicBaseURL)
+
+	creditNotifier := notify.NewAppOwnerNotifier(pg, tokenCrypt, notifier, cfg.App.PublicBaseURL)
+	paddleClient, err := billing.NewPaddleClient(cfg.Billing.Paddle)
+	if err != nil {
+		return fmt.Errorf("failed to create paddle client: %w", err)
+	}
+
+	usage := usage.NewUsageManager(pg, pg, pg, pg, pg, pg, pg, assetStore, pg, pg, pg, pg, planManager, creditNotifier)
 
 	if cfg.IsPrimaryCluster() {
 		planManager.Run(ctx)
 		usage.Run(ctx)
 		commandManager.Run(ctx)
 
-		if cfg.Billing.LemonSqueezyAPIKey != "" {
-			billing.NewSubscriptionManager(pg, pg, planManager, billing.NewLemonSqueezyClient(
-				cfg.Billing.LemonSqueezyAPIKey,
-				cfg.Billing.LemonSqueezySigningSecret,
-			)).Run(ctx)
+		if cfg.OpenAI.APIKey != "" && cfg.Prescreen.Model != "" {
+			go prescreen.New(&openaiClient, cfg.Prescreen.Model, pg, notifier).Run(ctx)
+		}
+
+		lemonSqueezyClient := billing.NewReconcileLemonSqueezyClient(cfg.Billing.LemonSqueezyAPIKey, cfg.Billing.LemonSqueezySigningSecret)
+		if lemonSqueezyClient != nil || paddleClient != nil {
+			billing.NewSubscriptionManager(pg, pg, planManager, lemonSqueezyClient, paddleClient).Run(ctx)
 		}
 	}
 
 	apiServer := api.NewAPIServer(api.APIServerConfig{
-		ClusterCount:        cfg.ClusterCount,
-		ClusterIndex:        cfg.ClusterIndex,
-		SecureCookies:       cfg.API.SecureCookies,
-		StrictCookies:       cfg.API.StrictCookies,
-		APIPublicBaseURL:    cfg.API.PublicBaseURL,
-		AppPublicBaseURL:    cfg.App.PublicBaseURL,
-		DiscordClientID:     cfg.Discord.ClientID,
-		DiscordClientSecret: cfg.Discord.ClientSecret,
-		UserLimits: api.APIUserLimitsConfig{
-			MaxAppsPerUser:    cfg.UserLimits.MaxAppsPerUser,
-			MaxBundlesPerUser: cfg.UserLimits.MaxBundlesPerUser,
-		},
-		AssistantMaxRepairs: cfg.Assistant.MaxRepairs,
+		ClusterCount:          cfg.ClusterCount,
+		ClusterIndex:          cfg.ClusterIndex,
+		SecureCookies:         cfg.API.SecureCookies,
+		StrictCookies:         cfg.API.StrictCookies,
+		APIPublicBaseURL:      cfg.API.PublicBaseURL,
+		AppPublicBaseURL:      cfg.App.PublicBaseURL,
+		DiscordClientID:       cfg.Discord.ClientID,
+		DiscordClientSecret:   cfg.Discord.ClientSecret,
+		DiscordBotToken:       cfg.Discord.BotToken,
+		UserLimits:            cfg.UserLimits,
+		AssistantMaxRepairs:   cfg.Assistant.MaxRepairs,
+		AdminUserIDs:          cfg.App.AdminUserIDs,
+		HTTPClient:            httpClient,
+		SharedBot:             sharedBot,
+		SharedBotClientSecret: cmp.Or(cfg.SharedBot.ClientSecret, cfg.Discord.ClientSecret),
 		Billing: api.BillingConfig{
 			LemonSqueezyAPIKey:        cfg.Billing.LemonSqueezyAPIKey,
 			LemonSqueezySigningSecret: cfg.Billing.LemonSqueezySigningSecret,
 			LemonSqueezyStoreID:       cfg.Billing.LemonSqueezyStoreID,
 			TestMode:                  cfg.Billing.TestMode,
+			Paddle:                    cfg.Billing.Paddle,
+			PaddleClient:              paddleClient,
+			CheckoutProvider:          cfg.Billing.CheckoutProvider,
+			MoveLinks:                 billing.NewMoveLinkSigner(cfg.Encryption.TokenEncryptionKey),
 			Plans:                     cfg.Billing.Plans,
+			Sale:                      cfg.Billing.Sale,
 		},
 	},
 		pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg, pg,
-		assetStore, gateway, engine.WebhookRunner(gateway), planManager, pluginRegistry, tokenCrypt, commandManager,
-		pg, flowAssistant, pg, pg, pg, pg, pg,
+		assetStore, sharedbot.NewAppStateManager(gateway, pg, sharedBot), engine.WebhookRunner(gateway), testrun.NewRunner(engine.Env(), gateway), planManager, pluginRegistry, tokenCrypt, commandManager,
+		pg, flowAssistant, pg, pg, pg, pg, pg, pg, pg, pg,
+		notifier,
 	)
 	address := fmt.Sprintf("%s:%d", cfg.API.Host, cfg.API.Port)
 	if err := apiServer.Serve(ctx, address); err != nil {

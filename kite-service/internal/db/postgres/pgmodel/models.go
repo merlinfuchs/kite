@@ -8,6 +8,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ApiToken struct {
+	ID              string
+	UserID          string
+	Name            string
+	KeyHash         string
+	Scopes          []string
+	LastUsedAt      pgtype.Timestamp
+	ExpiresAt       pgtype.Timestamp
+	CreatedAt       pgtype.Timestamp
+	AppIds          []string
+	OauthClientID   pgtype.Text
+	OauthResource   pgtype.Text
+	RefreshKeyHash  pgtype.Text
+	AccessExpiresAt pgtype.Timestamp
+}
+
 type App struct {
 	ID                      string
 	Name                    string
@@ -15,8 +31,8 @@ type App struct {
 	Enabled                 bool
 	OwnerUserID             string
 	CreatorUserID           string
-	DiscordToken            string
-	DiscordID               string
+	DiscordToken            pgtype.Text
+	DiscordID               pgtype.Text
 	CreatedAt               pgtype.Timestamp
 	UpdatedAt               pgtype.Timestamp
 	DiscordStatus           []byte
@@ -28,6 +44,12 @@ type App struct {
 	DiscordUserInstallCount pgtype.Int4
 	DiscordCountsUpdatedAt  pgtype.Timestamp
 	DiscordVerifyKey        pgtype.Text
+	CreditsPausedAt         pgtype.Timestamp
+	CreditNoticesEnabled    bool
+	BotType                 string
+	DiscordGuildID          pgtype.Text
+	Ref                     pgtype.Text
+	DiscordAvatar           pgtype.Text
 }
 
 type AppIntegration struct {
@@ -76,18 +98,27 @@ type AssistantPrompt struct {
 	OutputTokens      int32
 	CreatedAt         pgtype.Timestamp
 	UpdatedAt         pgtype.Timestamp
+	RefusalChance     pgtype.Float4
 }
 
 type Bundle struct {
-	ID          string
-	Name        string
-	Description string
-	OwnerUserID pgtype.Text
-	Version     int32
-	CreatedAt   pgtype.Timestamp
-	UpdatedAt   pgtype.Timestamp
-	SourceAppID pgtype.Text
-	PublishedAt pgtype.Timestamp
+	ID              string
+	Name            string
+	Description     string
+	OwnerUserID     pgtype.Text
+	Version         int32
+	CreatedAt       pgtype.Timestamp
+	UpdatedAt       pgtype.Timestamp
+	SourceAppID     pgtype.Text
+	ApprovedVersion pgtype.Int4
+	RemovedAt       pgtype.Timestamp
+	RemovedReason   string
+	Icon            string
+	Category        string
+	About           []byte
+	Setup           []byte
+	StaffPickedAt   pgtype.Timestamp
+	Featurable      pgtype.Bool
 }
 
 type BundleInstall struct {
@@ -105,15 +136,58 @@ type BundleInstall struct {
 	Settings      []byte
 }
 
+type BundleInstallCount struct {
+	BundleID string
+	Total    int64
+	Active   int64
+}
+
 type BundleListing struct {
+	BundleID    string
+	Icon        string
+	Category    string
+	About       []byte
+	Faq         []byte
+	Setup       []byte
+	Position    int32
+	UpdatedAt   pgtype.Timestamp
+	Name        string
+	Description string
+}
+
+type BundleReport struct {
+	ID             string
+	BundleID       string
+	ReporterUserID string
+	Category       string
+	Details        string
+	CreatedAt      pgtype.Timestamp
+	ResolvedAt     pgtype.Timestamp
+	ResolverUserID pgtype.Text
+}
+
+type BundleReview struct {
+	ID             string
+	BundleID       string
+	Version        int32
+	Listing        []byte
+	Status         string
+	Reason         string
+	ReviewerUserID pgtype.Text
+	CreatedAt      pgtype.Timestamp
+	DecidedAt      pgtype.Timestamp
+	AiVerdict      string
+	AiRating       pgtype.Int4
+	AiSummary      string
+	AiConcerns     []byte
+	AiModel        string
+	AiScreenedAt   pgtype.Timestamp
+}
+
+type BundleStar struct {
 	BundleID  string
-	Icon      string
-	Category  string
-	About     []byte
-	Faq       []byte
-	Setup     []byte
-	Position  int32
-	UpdatedAt pgtype.Timestamp
+	UserID    string
+	CreatedAt pgtype.Timestamp
 }
 
 type BundleVersion struct {
@@ -151,6 +225,7 @@ type Command struct {
 	FlowSource      []byte
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	Folder          pgtype.Text
 }
 
 type Entitlement struct {
@@ -162,6 +237,7 @@ type Entitlement struct {
 	CreatedAt      pgtype.Timestamp
 	UpdatedAt      pgtype.Timestamp
 	EndsAt         pgtype.Timestamp
+	ExtraCredits   int32
 }
 
 type EventListener struct {
@@ -179,6 +255,21 @@ type EventListener struct {
 	UpdatedAt       pgtype.Timestamp
 	LastRunAt       pgtype.Timestamp
 	WebhookSecret   pgtype.Text
+	Folder          pgtype.Text
+}
+
+type ItemVersion struct {
+	ID            string
+	AppID         string
+	TargetType    string
+	TargetID      string
+	Source        string
+	CreatorUserID pgtype.Text
+	Content       []byte
+	TargetData    []byte
+	CreatedAt     pgtype.Timestamp
+	MergeKey      pgtype.Text
+	UpdatedAt     pgtype.Timestamp
 }
 
 type Log struct {
@@ -190,6 +281,10 @@ type Log struct {
 	CommandID       pgtype.Text
 	EventListenerID pgtype.Text
 	MessageID       pgtype.Text
+	NodeID          pgtype.Text
+	NodeType        pgtype.Text
+	ErrorCode       pgtype.Text
+	Details         []byte
 }
 
 type Message struct {
@@ -203,6 +298,7 @@ type Message struct {
 	CreatorUserID   string
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	Folder          pgtype.Text
 }
 
 type MessageInstance struct {
@@ -217,6 +313,31 @@ type MessageInstance struct {
 	CreatedAt        pgtype.Timestamp
 	UpdatedAt        pgtype.Timestamp
 	LastUsedAt       pgtype.Timestamp
+}
+
+type Notification struct {
+	ID        string
+	AppID     pgtype.Text
+	UserID    pgtype.Text
+	Type      string
+	DedupeKey pgtype.Text
+	Data      []byte
+	CreatedAt pgtype.Timestamp
+}
+
+type OauthCode struct {
+	CodeHash      string
+	UserID        string
+	ClientID      string
+	ClientName    string
+	RedirectUri   string
+	CodeChallenge string
+	Scopes        []string
+	AppIds        []string
+	Resource      string
+	ApiTokenID    pgtype.Text
+	ExpiresAt     pgtype.Timestamp
+	CreatedAt     pgtype.Timestamp
 }
 
 type PluginInstance struct {
@@ -256,6 +377,12 @@ type ResumePoint struct {
 	LastUsedAt        pgtype.Timestamp
 	ResumeAt          pgtype.Timestamp
 	InteractionToken  pgtype.Text
+	WaitType          pgtype.Text
+	WaitChannelID     pgtype.Text
+	WaitUserID        pgtype.Text
+	WaitMessageID     pgtype.Text
+	WaitUntil         pgtype.Timestamp
+	WaitAfterID       pgtype.Text
 }
 
 type Session struct {
@@ -293,6 +420,11 @@ type Subscription struct {
 	LemonsqueezyOrderID        pgtype.Text
 	LemonsqueezyProductID      pgtype.Text
 	LemonsqueezyVariantID      pgtype.Text
+	PaddleSubscriptionID       pgtype.Text
+	PaddleCustomerID           pgtype.Text
+	PaddleProductID            pgtype.Text
+	PaddlePriceID              pgtype.Text
+	CreditAddonQuantity        int32
 }
 
 type UsageRecord struct {
@@ -317,6 +449,21 @@ type User struct {
 	UpdatedAt       pgtype.Timestamp
 }
 
+type UserBadgeGrant struct {
+	UserID          string
+	Badge           string
+	GrantedByUserID pgtype.Text
+	CreatedAt       pgtype.Timestamp
+}
+
+type UserBan struct {
+	UserID         string
+	Feature        string
+	Reason         string
+	BannedByUserID pgtype.Text
+	CreatedAt      pgtype.Timestamp
+}
+
 type Variable struct {
 	ID              string
 	Name            string
@@ -325,6 +472,7 @@ type Variable struct {
 	BundleInstallID pgtype.Text
 	CreatedAt       pgtype.Timestamp
 	UpdatedAt       pgtype.Timestamp
+	MaxAgeSeconds   int32
 }
 
 type VariableValue struct {

@@ -16,10 +16,13 @@ type Command struct {
 	Enabled         bool          `json:"enabled"`
 	AppID           string        `json:"app_id"`
 	BundleInstallID null.String   `json:"bundle_install_id"`
+	Folder          null.String   `json:"folder"`
 	CreatorUserID   string        `json:"creator_user_id"`
 	FlowSource      flow.FlowData `json:"flow_source"`
 	CreatedAt       time.Time     `json:"created_at"`
 	UpdatedAt       time.Time     `json:"updated_at"`
+	// Version identifies the content, see BaseVersion of the update request.
+	Version string `json:"version"`
 }
 
 type CommandGetResponse = Command
@@ -53,11 +56,17 @@ type CommandsImportResponse = []*Command
 
 type CommandUpdateRequest struct {
 	FlowSource flow.FlowData `json:"flow_source"`
+	// EditorSession identifies the editor that saved, see store.EditorChange.
+	EditorSession string `json:"editor_session,omitempty"`
+	// BaseVersion is the version of the command the change was made on. The
+	// update fails if its content changed since, see store.ItemChange.
+	BaseVersion string `json:"base_version,omitempty"`
 }
 
 func (req CommandUpdateRequest) Validate() error {
 	return validation.ValidateStruct(&req,
 		validation.Field(&req.FlowSource, validation.Required),
+		validation.Field(&req.EditorSession, editorSessionLength),
 	)
 }
 
@@ -72,6 +81,8 @@ func (req CommandUpdateEnabledRequest) Validate() error {
 }
 
 type CommandUpdateEnabledResponse = Command
+
+type CommandsUpdateFolderResponse = []*Command
 
 type CommandDeleteResponse = Empty
 
@@ -89,9 +100,13 @@ func CommandToWire(command *model.Command) *Command {
 		Enabled:         command.Enabled,
 		AppID:           command.AppID,
 		BundleInstallID: command.BundleInstallID,
+		Folder:          command.Folder,
 		CreatorUserID:   command.CreatorUserID,
 		FlowSource:      command.FlowSource,
 		CreatedAt:       command.CreatedAt,
 		UpdatedAt:       command.UpdatedAt,
+		Version:         command.ContentVersion,
 	}
 }
+
+var editorSessionLength = validation.Length(0, 64)
