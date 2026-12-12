@@ -18,11 +18,27 @@ import {
 } from "@/components/ui/tooltip";
 
 const SIDEBAR_COOKIE_NAME = "sidebar:state";
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+
+// Runs before the browser paints on the client, and is a no-op on the server.
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+// savedSidebarOpen is the open state saved in the cookie when the sidebar was
+// last toggled, undefined if it never was.
+function savedSidebarOpen(): boolean | undefined {
+  const value = document.cookie
+    .split("; ")
+    .find((c) => c.startsWith(`${SIDEBAR_COOKIE_NAME}=`))
+    ?.split("=")[1];
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return undefined;
+}
 
 type SidebarContext = {
   state: "expanded" | "collapsed";
@@ -49,6 +65,9 @@ const SidebarProvider = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
     defaultOpen?: boolean;
+    // Restores the open state saved in the cookie, so a collapsed sidebar
+    // stays collapsed after reloading.
+    restoreOpen?: boolean;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
   }
@@ -56,6 +75,7 @@ const SidebarProvider = React.forwardRef<
   (
     {
       defaultOpen = true,
+      restoreOpen = false,
       open: openProp,
       onOpenChange: setOpenProp,
       className,
@@ -72,6 +92,23 @@ const SidebarProvider = React.forwardRef<
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen);
     const open = openProp ?? _open;
+
+    // Pages are prerendered without cookies, so the saved state is restored
+    // once, right after hydrating. Transitions are off for that frame, so the
+    // sidebar doesn't animate closed on every page load.
+    const [restoring, setRestoring] = React.useState(false);
+    useIsomorphicLayoutEffect(() => {
+      if (!restoreOpen || openProp !== undefined) return;
+      const saved = savedSidebarOpen();
+      if (saved === undefined || saved === defaultOpen) return;
+      setRestoring(true);
+      _setOpen(saved);
+      const frame = requestAnimationFrame(() =>
+        requestAnimationFrame(() => setRestoring(false))
+      );
+      return () => cancelAnimationFrame(frame);
+    }, []);
+
     const setOpen = React.useCallback(
       (value: boolean | ((value: boolean) => boolean)) => {
         const openState = typeof value === "function" ? value(open) : value;
@@ -140,6 +177,7 @@ const SidebarProvider = React.forwardRef<
             }
             className={cn(
               "group/sidebar-wrapper flex min-h-svh w-full has-[[data-variant=inset]]:bg-sidebar",
+              restoring && "[&_*]:!transition-none",
               className
             )}
             ref={ref}
