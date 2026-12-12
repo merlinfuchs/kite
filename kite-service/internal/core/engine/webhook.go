@@ -20,8 +20,8 @@ var (
 )
 
 // WebhookRunner runs webhook event listeners for the requests the API
-// receives. Sessions come from the gateway manager, which is created after
-// the engine.
+// receives, and scheduled ones when a user runs them now. Sessions come from
+// the gateway manager, which is created after the engine.
 type WebhookRunner struct {
 	engine   *Engine
 	sessions SessionProvider

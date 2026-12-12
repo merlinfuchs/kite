@@ -397,6 +397,11 @@ func (s *APIServer) RegisterRoutes(
 	eventListenerGroup.Patch("/", handler.TypedWithBody(eventListenerHandler.HandleEventListenerUpdate))
 	eventListenerGroup.Delete("/", handler.Typed(eventListenerHandler.HandleEventListenerDelete))
 	eventListenerGroup.Put("/enabled", handler.TypedWithBody(eventListenerHandler.HandleEventListenerUpdateEnabled))
+	// Runs a scheduled task now. Each run costs credits like a scheduled one.
+	eventListenerGroup.Post("/run",
+		handler.Typed(eventListenerHandler.HandleEventListenerRun),
+		handler.RateLimitByUser(5, time.Minute),
+	)
 	eventListenerGroup.Get("/versions", handler.Typed(itemVersionHandler.HandleEventListenerVersionList))
 	eventListenerGroup.Get("/versions/{versionID}", handler.Typed(itemVersionHandler.HandleEventListenerVersionGet))
 	// A new secret breaks the webhook URL wherever it's used.

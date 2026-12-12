@@ -68,6 +68,10 @@ func (r *fakeRunner) RunWebhook(ctx context.Context, appID string, listenerID st
 	return event.Responder, nil
 }
 
+func (r *fakeRunner) RunScheduleNow(ctx context.Context, appID string, listenerID string) error {
+	return r.err
+}
+
 func webhookTestListener() *model.EventListener {
 	return &model.EventListener{
 		ID:            "listener",

@@ -96,6 +96,8 @@ type EventListenerWebhookSecretRegenerateResponse = EventListener
 
 type EventListenerWebhookResponse = Empty
 
+type EventListenerRunResponse = Empty
+
 func EventListenerToWire(eventListener *model.EventListener) *EventListener {
 	if eventListener == nil {
 		return nil

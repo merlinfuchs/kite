@@ -45,6 +45,7 @@ import {
   EventListenerUpdateRequest,
   EventListenerUpdateResponse,
   EventListenerWebhookSecretRegenerateResponse,
+  EventListenerRunResponse,
   FlowAIChatRequest,
   FlowAIChatResponse,
   FlowTestRequest,
@@ -1109,6 +1110,20 @@ export function useEventListenerUpdateEnabledMutation(
         queryKey: ["apps", appId, "entities"],
       });
     },
+  });
+}
+
+// useEventListenerRunMutation runs a scheduled task now, outside of its
+// schedule.
+export function useEventListenerRunMutation(appId: string, eventId: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiRequest<EventListenerRunResponse>(
+        `/v1/apps/${appId}/event-listeners/${eventId}/run`,
+        {
+          method: "POST",
+        }
+      ),
   });
 }
 
