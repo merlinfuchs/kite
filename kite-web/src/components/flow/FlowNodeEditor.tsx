@@ -289,6 +289,7 @@ export const settingInputs: Record<string, any> = {
   member_voice_deaf: MemberVoiceDeafInput,
   audio_channel_target: AudioChannelTargetInput,
   audio_asset_id: AudioAssetInput,
+  audio_url: AudioUrlInput,
   audio_leave_after: AudioLeaveAfterInput,
   status_data: StatusDataInput,
   server_profile_data: ServerProfileDataInput,
@@ -4881,7 +4882,7 @@ function AudioAssetInput({ data, updateData, errors }: InputProps) {
     createMutation.mutate(file, {
       onSuccess: (res) => {
         if (res.success) {
-          updateData({ audio_asset_id: res.data.id });
+          updateData({ audio_asset_id: res.data.id, audio_url: undefined });
         } else {
           toast.error(
             `Failed to upload sound: ${res.error.message} (${res.error.code})`
@@ -4897,6 +4898,49 @@ function AudioAssetInput({ data, updateData, errors }: InputProps) {
       },
     });
   };
+
+  // Like color settings, the sound can be a placeholder instead, like an
+  // attachment argument, which is downloaded when the block runs. Once picked,
+  // the placeholder input stays until the user goes back to uploading.
+  const [placeholderMode, setPlaceholderMode] = useState(false);
+  const audioUrl = data.audio_url ?? "";
+
+  if (placeholderMode || (!assetId && !!audioUrl)) {
+    return (
+      <div>
+        <BaseInput
+          type="text"
+          field="audio_url"
+          title="Sound"
+          description="URL of the audio file to play, like an attachment argument of the command. It's downloaded when the block runs, and can be an MP3, M4A, WAV or OGG file up to 2 minutes long and 8 MB."
+          value={audioUrl}
+          updateValue={(v) => {
+            setPlaceholderMode(true);
+            updateData({
+              audio_url: v || undefined,
+              audio_asset_id: undefined,
+            });
+          }}
+          errors={{ ...errors, audio_url: errors.audio_url ?? error }}
+          placeholder="{{ placeholder }}"
+          placeholders
+        />
+        <EditOnly>
+          <Button
+            variant="link"
+            size="sm"
+            className="px-0 h-auto mt-1"
+            onClick={() => {
+              setPlaceholderMode(false);
+              updateData({ audio_url: undefined });
+            }}
+          >
+            Upload a sound instead
+          </Button>
+        </EditOnly>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -4927,6 +4971,14 @@ function AudioAssetInput({ data, updateData, errors }: InputProps) {
           ref={inputRef}
           onChange={onFileUpload}
         />
+        <Button
+          variant="link"
+          size="sm"
+          className="px-0 h-auto mt-1"
+          onClick={() => setPlaceholderMode(true)}
+        >
+          Use a placeholder instead
+        </Button>
       </EditOnly>
       {error && (
         <div className="text-red-600 dark:text-red-400 text-sm flex items-center space-x-1 pt-2">
@@ -4936,6 +4988,12 @@ function AudioAssetInput({ data, updateData, errors }: InputProps) {
       )}
     </div>
   );
+}
+
+// The placeholder of the sound is edited by AudioAssetInput, in place of the
+// upload.
+function AudioUrlInput() {
+  return null;
 }
 
 function AudioLeaveAfterInput({ data, updateData, errors }: InputProps) {
