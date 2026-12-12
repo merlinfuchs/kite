@@ -465,6 +465,7 @@ func (h *AppHandler) HandleAppEntityList(c *handler.Context) (*wire.AppEntityLis
 			Type:    string(entity.Type),
 			Name:    entity.Name,
 			Enabled: entity.Enabled,
+			Source:  entity.Source,
 		}
 	}
 

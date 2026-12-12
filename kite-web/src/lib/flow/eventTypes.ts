@@ -238,6 +238,8 @@ export interface EventSourceName {
   plural: string;
   // The page that lists the event listeners of the source.
   path: string;
+  // The page that edits one event listener of the source.
+  editorPath: string;
   icon: LucideIcon;
 }
 
@@ -247,6 +249,7 @@ const eventSourceNames: Record<EventListenerSource, EventSourceName> = {
     title: "Event listener",
     plural: "Event listeners",
     path: "/apps/[appId]/events",
+    editorPath: "/apps/[appId]/events/[eventId]",
     icon: SatelliteDishIcon,
   },
   schedule: {
@@ -254,6 +257,7 @@ const eventSourceNames: Record<EventListenerSource, EventSourceName> = {
     title: "Scheduled task",
     plural: "Scheduled tasks",
     path: "/apps/[appId]/schedules",
+    editorPath: "/apps/[appId]/schedules/[eventId]",
     icon: ClockIcon,
   },
   webhook: {
@@ -261,6 +265,7 @@ const eventSourceNames: Record<EventListenerSource, EventSourceName> = {
     title: "Webhook",
     plural: "Webhooks",
     path: "/apps/[appId]/webhooks",
+    editorPath: "/apps/[appId]/webhooks/[eventId]",
     icon: WebhookIcon,
   },
 };
@@ -275,6 +280,18 @@ export function eventSourceName(source?: string): EventSourceName {
   return (
     eventSourceNames[source as EventListenerSource] ?? eventSourceNames.discord
   );
+}
+
+// eventListenerUrl is the link to the page that edits an event listener, like
+// "/apps/123/webhooks/456" for a webhook.
+export function eventListenerUrl(
+  appId: string,
+  eventId: string,
+  source?: string
+) {
+  return eventSourceName(source)
+    .editorPath.replace("[appId]", encodeURIComponent(appId))
+    .replace("[eventId]", encodeURIComponent(eventId));
 }
 
 // eventListenerLabel names an event listener by what runs it, like "Member

@@ -36,6 +36,7 @@ import {
 import { toast } from "sonner";
 import { ShareCodeImportForm } from "./ShareCodeImportForm";
 import {
+  eventListenerUrl,
   EventListenerSource,
   eventListenerLabel,
   eventSourceName,
@@ -54,17 +55,21 @@ const kinds = {
   command: {
     label: "command",
     entryNodeType: "entry_command",
-    href: (appId: string, id: string) => `/apps/${appId}/commands/${id}`,
+    href: (appId: string, id: string, _flow?: FlowData) =>
+      `/apps/${appId}/commands/${id}`,
   },
   event_listener: {
     label: "event listener",
     entryNodeType: "entry_event",
-    href: (appId: string, id: string) => `/apps/${appId}/events/${id}`,
+    // Each source has its own page, like /apps/[appId]/webhooks/[eventId].
+    href: (appId: string, id: string, flow?: FlowData) =>
+      eventListenerUrl(appId, id, flow && eventSourceOfFlow(flow)),
   },
   message: {
     label: "message template",
     entryNodeType: null,
-    href: (appId: string, id: string) => `/apps/${appId}/messages/${id}`,
+    href: (appId: string, id: string, _flow?: FlowData) =>
+      `/apps/${appId}/messages/${id}`,
   },
 };
 
@@ -382,7 +387,7 @@ function ImportForm({
 
       if (importedId) {
         const id = importedId;
-        setTimeout(() => router.push(href(appId, id)), 500);
+        setTimeout(() => router.push(href(appId, id, flow)), 500);
       }
     } catch (e) {
       await deleteMessages(Array.from(idMap.values()));

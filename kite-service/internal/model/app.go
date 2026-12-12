@@ -412,6 +412,9 @@ type AppEntity struct {
 	Name string
 	// Enabled is always true for messages and variables.
 	Enabled bool
+	// Source is where an event listener's events come from, like "webhook",
+	// empty for other entities.
+	Source string
 }
 
 type AppEntityType string

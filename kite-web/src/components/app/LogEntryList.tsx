@@ -16,7 +16,6 @@ import {
   ChevronDown,
   MailPlusIcon,
   RefreshCwIcon,
-  SatelliteDishIcon,
   SquareSlashIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -44,14 +43,42 @@ import { LogEntry } from "@/lib/types/wire.gen";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import LogLevelBadge from "./LogLevelBadge";
+import {
+  eventListenerLabel,
+  eventListenerUrl,
+  eventSourceName,
+} from "@/lib/flow/eventTypes";
 
 const logLevels = ["debug", "info", "warn", "error"] as const;
 
 const entityKinds: Record<string, { path: string; icon: LucideIcon }> = {
   command: { path: "commands", icon: SquareSlashIcon },
-  event_listener: { path: "events", icon: SatelliteDishIcon },
   message: { path: "messages", icon: MailPlusIcon },
 };
+
+// entityLink is where the source of a log entry links to. Event listeners
+// link to the page of their source, like /webhooks/[eventId] for a webhook.
+function entityLink(
+  appId: string,
+  entity: { id: string; type: string; name: string; source?: string }
+): { href: string; icon: LucideIcon; name: string } | null {
+  if (entity.type === "event_listener") {
+    return {
+      href: eventListenerUrl(appId, entity.id, entity.source),
+      icon: eventSourceName(entity.source).icon,
+      // The name of an event listener is its type, like "message_create".
+      name: eventListenerLabel(entity.source ?? "discord", entity.name),
+    };
+  }
+
+  const kind = entityKinds[entity.type];
+  if (!kind) return null;
+  return {
+    href: `/apps/${appId}/${kind.path}/${entity.id}`,
+    icon: kind.icon,
+    name: entity.name,
+  };
+}
 
 // Leaves more room for the message on phones.
 const hiddenOnMobile = (columnId: string) =>
@@ -94,16 +121,16 @@ export const columns: ColumnDef<{
 
       if (!entity) return null;
 
-      const kind = entityKinds[entity.type];
-      if (!kind) return null;
+      const link = entityLink(appId, entity);
+      if (!link) return null;
 
       return (
         <Link
-          href={`/apps/${appId}/${kind.path}/${entity.id}`}
+          href={link.href}
           className="inline-flex items-center gap-1.5 text-foreground/80 hover:text-foreground hover:underline"
         >
-          <kind.icon className="h-4 w-4 flex-none" />
-          <div>{entity.name}</div>
+          <link.icon className="h-4 w-4 flex-none" />
+          <div>{link.name}</div>
         </Link>
       );
     },
