@@ -25,7 +25,7 @@ func TestDiscordAPIOperations(t *testing.T) {
 		"leave_guild",
 		"get_my_application",
 	} {
-		assert.Contains(t, discordAPIOperations, id)
+		assert.Contains(t, operations["discord"], id)
 	}
 
 	// Managed by Kite, premium, or not authenticated with the bot token.
@@ -40,7 +40,7 @@ func TestDiscordAPIOperations(t *testing.T) {
 		"update_original_webhook_message",
 		"create_guild_sticker",
 	} {
-		assert.NotContains(t, discordAPIOperations, id)
+		assert.NotContains(t, operations["discord"], id)
 	}
 }
 
@@ -150,10 +150,10 @@ func TestDiscordAPIPath(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			op, ok := discordAPIOperations[tt.op]
+			op, ok := operations["discord"][tt.op]
 			require.True(t, ok)
 
-			path, err := discordAPIPath(op, tt.path, tt.query, tt.filled)
+			path, err := operationPath(op, tt.path, tt.query, tt.filled)
 			if tt.err != "" {
 				assert.EqualError(t, err, tt.err)
 				return
@@ -228,7 +228,7 @@ func TestExecuteDiscordAPIRequest(t *testing.T) {
 
 	assert.Equal(t, "POST", p.req.Method)
 	assert.Equal(t, "/channels/3/messages", p.req.Path)
-	assert.Equal(t, api.AuditLogReason("because 2"), p.req.Reason)
+	assert.Equal(t, api.AuditLogReason("because%202"), p.req.Reason)
 	assert.JSONEq(t, `{
 		"content": "Hi 2 ",
 		"empty": "",

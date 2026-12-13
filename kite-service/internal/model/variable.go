@@ -9,9 +9,12 @@ import (
 )
 
 type Variable struct {
-	ID              string
-	Name            string
-	Scoped          bool
+	ID     string
+	Name   string
+	Scoped bool
+	// MaxAgeSeconds is how long after its last update each value of the
+	// variable is kept, 0 for indefinitely.
+	MaxAgeSeconds   int
 	AppID           string
 	BundleInstallID null.String
 	CreatedAt       time.Time

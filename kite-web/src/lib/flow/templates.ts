@@ -3,6 +3,8 @@ import {
   ArrowUp10Icon,
   BotOffIcon,
   BrainCircuitIcon,
+  ChevronsUpIcon,
+  CoinsIcon,
   GavelIcon,
   GiftIcon,
   InfoIcon,
@@ -16,6 +18,7 @@ import {
   ShieldCheckIcon,
   SirenIcon,
   StarIcon,
+  TrophyIcon,
   UserRoundPlusIcon,
 } from "lucide-react";
 import { z } from "zod";
@@ -45,6 +48,9 @@ export const templateIcons: Record<string, LucideIcon> = {
   "alarm-clock": AlarmClockIcon,
   "bot-off": BotOffIcon,
   languages: LanguagesIcon,
+  trophy: TrophyIcon,
+  coins: CoinsIcon,
+  "chevrons-up": ChevronsUpIcon,
 };
 
 // lucideName is the name of the Lucide component of the icon, like
@@ -156,37 +162,32 @@ export function templateCategory(template: Template) {
   );
 }
 
-// featuredTemplates are the templates the marketplace shows first, two of
-// Kite's and one a user made, picked again every day. day is the number of
+// featuredTemplates are the templates the marketplace shows first: up to
+// three made by users, one per creator, picked again every day. Kite's own
+// have their own rows, so the community's get the spot. Only staff picks and
+// the ones an AI check found good enough are featured. day is the number of
 // days since 1970 in UTC, so everyone sees the same ones.
 export function featuredTemplates(templates: Template[], day: number) {
-  // A different order of them every day.
-  const pick = (pool: Template[], count: number) =>
-    pool
+  const seen = new Set<string>();
+  return (
+    templates
+      .filter(
+        (t) =>
+          t.author.kind === "user" && t.listed && (t.staffPick || t.featurable)
+      )
+      // A different order of them every day.
       .map((t) => ({ t, rank: hash(`${day}:${t.id}`) }))
       .sort((a, b) => a.rank - b.rank)
-      .slice(0, count)
-      .map(({ t }) => t);
-
-  const community = pick(
-    templates.filter(
-      (t) =>
-        t.author.kind === "user" &&
-        t.listed &&
-        (t.installs ?? 0) >= minFeaturedInstalls
-    ),
-    1
+      .map(({ t }) => t)
+      .filter((t) => {
+        const creator = t.author.kind === "user" ? t.author.discordId : "";
+        if (seen.has(creator)) return false;
+        seen.add(creator);
+        return true;
+      })
+      .slice(0, 3)
   );
-  const official = pick(
-    templates.filter((t) => t.author.kind === "kite"),
-    3 - community.length
-  );
-  return [...official.slice(0, 1), ...community, ...official.slice(1)];
 }
-
-// Users' templates need a few installs to be featured, so the ones nobody
-// tried yet don't get the top of the marketplace.
-const minFeaturedInstalls = 5;
 
 // utcDay is the day featuredTemplates picks for.
 export function utcDay(date = new Date()) {
@@ -229,18 +230,93 @@ const flowSourceSchema = z.object({
   ),
 });
 
-export const templateParameterSchema = z.object({
+// As many as a Discord select menu.
+export const maxParameterOptions = 25;
+
+const templateParameterShape = z.object({
   key: z.string().regex(parameterKeyPattern),
   label: z.string().min(1),
   description: z.string().min(1),
-  // channel and role are picked from a server the app is in, and their ID is
-  // the value. boolean is yes or no, picked from a menu, as true or false.
-  type: z.enum(["text", "textarea", "channel", "role", "boolean"]),
+  // channel, category, forum and role are picked from a server the app is in,
+  // and their ID is the value. forum is a forum or media channel. boolean is yes or no, picked from a menu, as true or false.
+  type: z.enum([
+    "text",
+    "textarea",
+    "channel",
+    "category",
+    "forum",
+    "role",
+    "boolean",
+    "dropdown",
+  ]),
   required: z.boolean(),
-  // The value it starts with when the template is added. Channels and roles
-  // don't have one.
+  options: z
+    .array(
+      z.object({
+        // Checked without trimming, the service compares values as they are.
+        label: z
+          .string()
+          .max(100)
+          .refine((s) => s.trim() !== ""),
+        value: z
+          .string()
+          .max(100)
+          .refine((s) => s.trim() !== ""),
+      })
+    )
+    .max(maxParameterOptions)
+    .optional(),
+  // The value it starts with when the template is added. Channels, categories
+  // and roles don't have one.
   default: z.string().optional(),
 });
+
+function validateParameterOptions(
+  parameter: Pick<
+    z.infer<typeof templateParameterShape>,
+    "type" | "options" | "default"
+  >,
+  ctx: z.RefinementCtx
+) {
+  if (parameter.type === "dropdown") {
+    if (!parameter.options?.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A dropdown must have at least one option",
+        path: ["options"],
+      });
+    } else if (
+      new Set(parameter.options.map((option) => option.value)).size !==
+      parameter.options.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Dropdown option values must be unique",
+        path: ["options"],
+      });
+    }
+    if (
+      parameter.default &&
+      !parameter.options?.some((option) => option.value === parameter.default)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "The default must be one of the dropdown option values",
+        path: ["default"],
+      });
+    }
+  } else if (parameter.options?.length) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Options are only allowed for a dropdown",
+      path: ["options"],
+    });
+  }
+}
+
+export const templateParameterSchema = templateParameterShape.superRefine(
+  validateParameterOptions
+);
 
 export type TemplateParameter = z.infer<typeof templateParameterSchema>;
 
@@ -248,16 +324,36 @@ export const parameterTypeLabels: Record<TemplateParameter["type"], string> = {
   text: "Text",
   textarea: "Long text",
   channel: "Channel",
+  category: "Category",
+  forum: "Forum",
   role: "Role",
   boolean: "Yes/No",
+  dropdown: "Dropdown",
 };
 
 const isBooleanValue = (value: string) => value === "true" || value === "false";
 
-// formatParameterValue is the value as it's shown, Yes or No for a yes/no.
-export function formatParameterValue(type: string, value: string): string {
-  if (type !== "boolean" || !isBooleanValue(value)) return value;
+// formatParameterValue is the value as it's shown, Yes or No for a yes/no and
+// the label of the option for a dropdown.
+export function formatParameterValue(
+  parameter: { type: string; options?: { label: string; value: string }[] },
+  value: string
+): string {
+  if (parameter.type === "dropdown") {
+    return parameter.options?.find((o) => o.value === value)?.label ?? value;
+  }
+  if (parameter.type !== "boolean" || !isBooleanValue(value)) return value;
   return value === "true" ? "Yes" : "No";
+}
+
+// parameterValueFits is whether a value fits the parameter, which a value of
+// a dropdown doesn't when a newer version of the template removed its option.
+export function parameterValueFits(
+  parameter: { type: string; options?: { value: string }[] },
+  value: string
+): boolean {
+  if (!value || parameter.type !== "dropdown") return true;
+  return !!parameter.options?.some((o) => o.value === value);
 }
 
 // parameterDefaults are the values the parameters start with when the
@@ -272,9 +368,12 @@ export function parameterDefaults(
 
 // Parameters of exported flows can be without a description, unlike the ones
 // of the templates.
-const bundleParameterSchema = templateParameterSchema.extend({
+const bundleParameterShape = templateParameterShape.safeExtend({
   description: z.string(),
 });
+const bundleParameterSchema = bundleParameterShape.superRefine(
+  validateParameterOptions
+);
 
 // The commands, event listeners and messages have the shape of the editor's
 // JSON export. Their blocks use {{params.<key>}}, and flows that use the same
@@ -322,6 +421,31 @@ export const templateFileSchema = z.object({
   ),
   // The steps outside of the template that it needs to work.
   setup: z.array(z.string()).optional(),
+  // Whether servers can add the template to an app on the Kite bot, which
+  // runs it in their server without a bot of their own. The service checks
+  // that it only uses what the Kite bot can run.
+  shared_bot: z.boolean().optional(),
+  // The about for apps on the Kite bot, if it has to differ, like when it
+  // mentions the editor or message templates, which they don't have.
+  shared_bot_about: z.array(z.string().min(1)).min(1).optional(),
+  // The gateway intents the template needs, like guild_messages for a
+  // Message Create listener or message_content to read the text of messages.
+  // The service checks that they match the flows. On the Kite bot, templates
+  // that need a privileged intent show up once Discord granted it.
+  intents: z
+    .array(
+      z.enum([
+        "guild_members",
+        "guild_moderation",
+        "guild_voice_states",
+        "guild_messages",
+        "guild_message_reactions",
+        "direct_messages",
+        "auto_moderation_execution",
+        "message_content",
+      ])
+    )
+    .optional(),
   parameters: z.array(
     templateParameterSchema.refine(
       (p) => p.type !== "boolean" || !p.default || isBooleanValue(p.default),
@@ -375,6 +499,7 @@ export const templateFileSchema = z.object({
           .max(100)
           .regex(/^[a-zA-Z0-9_]+$/),
         scoped: z.boolean(),
+        max_age_seconds: z.number().int().min(0).optional(),
       })
     )
     .optional(),
@@ -392,9 +517,10 @@ const handleSchema = z
 const bundleFlowSchema = z.object({
   parameters: z
     .array(
-      bundleParameterSchema
+      bundleParameterShape
         .partial({ label: true, description: true, required: true })
         .extend({ value: z.string() })
+        .superRefine(validateParameterOptions)
     )
     .optional(),
   nodes: z.array(flowNodeSchema),
@@ -418,6 +544,8 @@ export const bundleContentSchema = z.object({
   version: z.number(),
   name: z.string(),
   description: z.string(),
+  shared_bot: z.boolean().optional(),
+  shared_bot_about: z.array(z.string()).optional(),
   parameters: z.array(bundleParameterSchema),
   commands: z.array(
     z.object({ id: z.string(), flow_source: bundleFlowSchema })
@@ -444,7 +572,12 @@ export const bundleContentSchema = z.object({
     })
   ),
   variables: z.array(
-    z.object({ id: z.string(), name: z.string(), scoped: z.boolean() })
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      scoped: z.boolean(),
+      max_age_seconds: z.number().int().min(0).optional(),
+    })
   ),
 });
 
@@ -494,10 +627,22 @@ export type Template = {
   listed: boolean;
   // What changed in the last versions, newest first.
   versionNotes: { version: number; notes: string }[];
-  // How many apps added it, unknown for the official ones from the files.
+  // How many apps added it, not counting its author's, unknown for the
+  // official ones from the files.
   installs?: number;
+  // How many of them ran a flow in the last 30 days.
+  activeInstalls?: number;
   // How many users starred it, unknown for the official ones from the files.
   stars?: number;
+  // Whether Kite picked it, which only templates of users can be.
+  staffPick?: boolean;
+  // Whether an AI check found a user's template good enough to be featured.
+  featurable?: boolean;
+  // Whether apps on the Kite bot can add it, which only official templates
+  // can be.
+  sharedBot: boolean;
+  // What apps on the Kite bot show instead of about, see shared_bot_about.
+  sharedBotAbout?: string[];
   // When it was made, unknown for the official ones from the files.
   createdAt?: string;
   setup?: string[];
@@ -579,8 +724,10 @@ export function creatorBundles(bundles: Bundle[], discordId: string) {
   return bundles.filter((b) => b.owner?.discord_id === discordId);
 }
 
-// Below this, a star count makes a template look unused, so it isn't shown.
-export const minShownStars = 5;
+// Only a count of zero is hidden, since it says nothing. Any higher threshold
+// made a creator's total (all of their stars) disagree with the cards, where
+// only the templates over it showed theirs.
+export const minShownStars = 1;
 
 // templateFromBundle is the template of a bundle of the service, or undefined
 // if it isn't one the site can show. Official ones always have a listing,
@@ -611,6 +758,7 @@ export function templateFromBundle(bundle: Bundle): Template | undefined {
     return {
       ...loadTemplate(source, { kind: "kite" }, true),
       installs: bundle.install_count,
+      activeInstalls: bundle.active_install_count,
       stars: bundle.star_count,
       createdAt: bundle.created_at,
     };
@@ -633,7 +781,10 @@ export function templateFromBundle(bundle: Bundle): Template | undefined {
       bundle.listed
     ),
     installs: bundle.install_count,
+    activeInstalls: bundle.active_install_count,
     stars: bundle.star_count,
+    staffPick: bundle.staff_pick,
+    featurable: bundle.featurable,
     createdAt: bundle.created_at,
   };
 }
@@ -652,6 +803,8 @@ export function loadTemplate(
     icon: file.icon,
     category: file.category,
     author,
+    sharedBot: author.kind === "kite" && !!file.shared_bot,
+    sharedBotAbout: file.shared_bot_about,
     versionNotes: file.versionNotes ?? [],
     setup: file.setup,
     about: file.about,

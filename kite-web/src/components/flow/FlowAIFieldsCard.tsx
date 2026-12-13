@@ -6,7 +6,7 @@ import {
 } from "@/lib/hooks/api";
 import { FlowAIField } from "@/lib/types/wire.gen";
 import { useEffect, useState } from "react";
-import ChannelSelect from "../common/ChannelSelect";
+import ChannelSelect, { forumChannelTypes } from "../common/ChannelSelect";
 import RoleSelect from "../common/RoleSelect";
 import GuildSelect from "../common/GuildSelect";
 import { Button } from "../ui/button";
@@ -111,7 +111,7 @@ export default function FlowAIFieldsCard({
 }
 
 // Fields that are picked from the server.
-const pickerTypes = ["channel", "category", "role"];
+const pickerTypes = ["channel", "category", "forum", "role"];
 const categoryTypes = [4];
 
 // Only defaults the input can show are used, so nothing hidden is sent.
@@ -119,6 +119,7 @@ function getDefault(field: FlowAIField) {
   switch (field.type) {
     case "channel":
     case "category":
+    case "forum":
     case "role":
       return "";
     case "choice":
@@ -144,12 +145,23 @@ function FieldInput({
   switch (field.type) {
     case "channel":
     case "category":
+    case "forum":
       return (
         <ChannelSelect
           guildId={guildId}
-          types={field.type === "category" ? categoryTypes : undefined}
+          types={
+            field.type === "category"
+              ? categoryTypes
+              : field.type === "forum"
+              ? forumChannelTypes
+              : undefined
+          }
           placeholder={
-            field.type === "category" ? "Select category..." : undefined
+            field.type === "category"
+              ? "Select category..."
+              : field.type === "forum"
+              ? "Select forum..."
+              : undefined
           }
           value={value || null}
           onChange={(id) => onChange(id ?? "")}

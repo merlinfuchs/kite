@@ -41,6 +41,17 @@ func TestDefaultFeaturesIsTheFloor(t *testing.T) {
 	}
 }
 
+// Extra credits add to the plan's, instead of being merged like a limit,
+// which would keep only the plan's credits.
+func TestFeaturesAddExtraCredits(t *testing.T) {
+	m := testManager()
+
+	got := m.featuresFromEntitlements([]*model.Entitlement{{PlanID: "pro", ExtraCredits: 2000000}})
+	if got.UsageCreditsPerMonth != 2100000 {
+		t.Errorf("credits = %d, want the pro plan's 100000 plus 2000000 extra", got.UsageCreditsPerMonth)
+	}
+}
+
 // An entitlement naming a plan that no longer exists must not strip an app
 // back below the default.
 func TestFeaturesFromUnknownEntitlementKeepsDefault(t *testing.T) {
@@ -73,25 +84,6 @@ func TestPlansFromConfigDefaultsMinScheduleInterval(t *testing.T) {
 	}
 	if got := plans[1].FeatureMinScheduleIntervalSeconds; got != 1 {
 		t.Errorf("configured interval = %d, want 1", got)
-	}
-}
-
-// Switching to a yearly variant must resolve to the same plan, and the empty
-// yearly ID of a monthly-only plan must not match an empty request.
-func TestPlanByLemonSqueezyVariantID(t *testing.T) {
-	m := &PlanManager{plans: []model.Plan{
-		{ID: "basic", Default: true},
-		{ID: "pro", LemonSqueezyVariantID: "1", LemonSqueezyYearlyVariantID: "2"},
-	}}
-
-	for variantID, want := range map[string]string{"1": "pro", "2": "pro", "3": "", "": ""} {
-		got := ""
-		if plan := m.PlanByLemonSqueezyVariantID(variantID); plan != nil {
-			got = plan.ID
-		}
-		if got != want {
-			t.Errorf("variant %q resolved to plan %q, want %q", variantID, got, want)
-		}
 	}
 }
 

@@ -3,9 +3,11 @@ package appstate
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/diamondburned/arikawa/v3/discord"
 	arikawastore "github.com/diamondburned/arikawa/v3/state/store"
@@ -20,10 +22,11 @@ import (
 
 type AppStateHandler struct {
 	appStateManager store.AppStateManager
+	appStore        store.AppStore
 }
 
-func NewAppStateHandler(appStateManager store.AppStateManager) *AppStateHandler {
-	return &AppStateHandler{appStateManager: appStateManager}
+func NewAppStateHandler(appStateManager store.AppStateManager, appStore store.AppStore) *AppStateHandler {
+	return &AppStateHandler{appStateManager: appStateManager, appStore: appStore}
 }
 
 func (h *AppStateHandler) HandleStateStatusGet(c *handler.Context) (*wire.StateStatusGetResponse, error) {
@@ -83,10 +86,17 @@ func (h *AppStateHandler) HandleStateGuildProfileGet(c *handler.Context) (*wire.
 		return nil, err
 	}
 
+	roleIDs := make([]string, len(member.RoleIDs))
+	for i, id := range member.RoleIDs {
+		roleIDs[i] = id.String()
+	}
+
 	return &wire.StateGuildProfileGetResponse{
+		RoleIDs:   roleIDs,
 		Nick:      member.Nick,
 		AvatarURL: member.AvatarURL(discord.GuildID(guildID)),
 		BannerURL: member.BannerURL(discord.GuildID(guildID)),
+		NameStyle: wire.NameStyleToWire(member.NameStyle),
 	}, nil
 }
 
@@ -109,6 +119,19 @@ func (h *AppStateHandler) HandleStateUserUpdate(c *handler.Context, req wire.Sta
 	})
 	if err != nil {
 		return nil, err
+	}
+
+	// So the dashboard shows the new avatar while the bot isn't running. The
+	// gateway would store it on the next USER_UPDATE too.
+	avatar := null.NewString(string(user.Avatar), user.Avatar != "")
+	if !c.App.IsShared() && c.App.DiscordAvatar != avatar {
+		if _, err := h.appStore.UpdateAppDiscordAvatar(c.Context(), c.App.ID, avatar); err != nil {
+			slog.Error(
+				"Failed to store bot avatar",
+				slog.String("app_id", c.App.ID),
+				slog.String("error", err.Error()),
+			)
+		}
 	}
 
 	return wire.StateUserToWire(user), nil
@@ -289,8 +312,8 @@ func (h *AppStateHandler) HandleStateGuildLeave(c *handler.Context) (*wire.State
 }
 
 func (h *AppStateHandler) HandleStateGuildProfileUpdate(c *handler.Context, req wire.StateGuildProfileUpdateRequest) (*wire.StateGuildProfileUpdateResponse, error) {
-	if !c.Features.ServerProfiles {
-		return nil, handler.ErrForbidden("feature_unavailable", "Your plan doesn't include server profiles.")
+	if err := checkServerProfile(c, req); err != nil {
+		return nil, err
 	}
 	if err := checkAnimatedImages(c, req.Avatar, req.Banner); err != nil {
 		return nil, err
@@ -309,17 +332,64 @@ func (h *AppStateHandler) HandleStateGuildProfileUpdate(c *handler.Context, req 
 		return nil, fmt.Errorf("failed to get app state: %w", err)
 	}
 
-	err = util.EditServerProfile(c.Context(), client, discord.GuildID(guildID), provider.ServerProfileData{
+	data := provider.ServerProfileData{
 		Nick:   profileValue(req.Nick),
 		Bio:    profileValue(req.Bio),
 		Avatar: profileValue(req.Avatar),
 		Banner: profileValue(req.Banner),
-	})
+	}
+	if req.NameStyle != nil {
+		// Validate already checked the style.
+		data.NameStyle, _ = req.NameStyle.ToProvider()
+	}
+	if req.Reset {
+		data = provider.ServerProfileData{
+			Nick:      option.NullString,
+			Bio:       option.NullString,
+			Avatar:    option.NullString,
+			Banner:    option.NullString,
+			NameStyle: &provider.NameStyle{},
+		}
+	}
+
+	err = util.EditServerProfile(c.Context(), client, discord.GuildID(guildID), data)
 	if err != nil {
 		return nil, err
 	}
 
 	return &wire.StateGuildProfileUpdateResponse{}, nil
+}
+
+// checkServerProfile returns an error if the app's plan doesn't allow the
+// changes. Apps on the Kite bot get a name, avatar, banner and About Me in
+// their server for free, it's the only look of their own they can have. Name
+// styles stay with the plan.
+func checkServerProfile(c *handler.Context, req wire.StateGuildProfileUpdateRequest) error {
+	if !c.Features.ServerProfiles {
+		if !c.App.IsShared() {
+			return handler.ErrForbidden("feature_unavailable", "Your plan doesn't include server profiles.")
+		}
+		if req.NameStyle != nil && req.NameStyle.Font != "" {
+			return handler.ErrForbidden("feature_unavailable", "Your plan doesn't include name styles.")
+		}
+	}
+	// The Kite bot is verified, so it shouldn't pass for Discord's staff.
+	if c.App.IsShared() && req.Nick != nil && impersonatesDiscord(*req.Nick) {
+		return handler.ErrBadRequest("invalid_nick", "The Kite bot's nickname can't contain Discord.")
+	}
+	return nil
+}
+
+// impersonatesDiscord is whether the name contains Discord, also with other
+// characters between its letters, like "D.i.s.c.o.r.d".
+func impersonatesDiscord(name string) bool {
+	var letters strings.Builder
+	for _, r := range strings.ToLower(name) {
+		if unicode.IsLetter(r) {
+			letters.WriteRune(r)
+		}
+	}
+	return strings.Contains(letters.String(), "discord")
 }
 
 func checkAnimatedImages(c *handler.Context, images ...*string) error {

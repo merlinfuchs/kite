@@ -3,12 +3,21 @@ import { NodeProps } from "@/lib/flow/dataSchema";
 import FlowNodeBase from "./FlowNodeBase";
 import FlowNodeHandle from "./FlowNodeHandle";
 import { optionColor } from "@/lib/flow/nodes";
+import {
+  commandTypeIconName,
+  isContextMenuCommand,
+} from "@/lib/flow/commandTypes";
 
 export default function FlowNodeEntryCommand(props: NodeProps) {
   return (
     <FlowNodeBase
       {...props}
-      title={"/" + (props.data.name || "")}
+      title={
+        isContextMenuCommand(props.data)
+          ? props.data.name || ""
+          : "/" + (props.data.name || "")
+      }
+      icon={commandTypeIconName(props.data)}
       highlight={true}
       showConnectedMarker={false}
     >

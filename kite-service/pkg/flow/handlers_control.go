@@ -199,6 +199,39 @@ func conditionListValues(value thing.Thing, ignoreCase bool) []string {
 	return values
 }
 
+// memberHasPermissions reports whether member holds all bits in required within
+// the current guild, accounting for @everyone, Administrator, and server ownership.
+func memberHasPermissions(ctx *FlowContext, member discord.Member, required discord.Permissions) (bool, error) {
+	guildID := ctx.Data.GuildID()
+	if !guildID.IsValid() {
+		return false, nil
+	}
+
+	roles, err := ctx.Discord.GuildRoles(ctx, guildID)
+	if err != nil {
+		return false, err
+	}
+
+	var permission discord.Permissions
+	everyoneRoleID := discord.RoleID(guildID)
+	for _, role := range roles {
+		// Discord omits the @everyone role (ID == guild ID) from member.RoleIDs.
+		if role.ID == everyoneRoleID || slices.Contains(member.RoleIDs, role.ID) {
+			permission |= role.Permissions
+		}
+	}
+
+	if permission.Has(discord.PermissionAdministrator) || permission&required == required {
+		return true, nil
+	}
+
+	guild, err := ctx.Discord.Guild(ctx, guildID)
+	if err != nil {
+		return false, err
+	}
+	return guild != nil && guild.OwnerID == member.User.ID, nil
+}
+
 func executeControlConditionItemUser(n *CompiledFlowNode, ctx *FlowContext) error {
 	parent := n.FindDirectParentWithType(
 		FlowNodeTypeControlConditionUser,
@@ -243,48 +276,22 @@ func executeControlConditionItemUser(n *CompiledFlowNode, ctx *FlowContext) erro
 			return nil
 		}
 		conditionMet = !slices.Contains(member.RoleIDs, discord.RoleID(itemValue.Int()))
-	case ComparsionModeHasPermission:
+	case ComparsionModeHasPermission, ComparsionModeNotHasPermission:
 		member := baseValue.DiscordMember()
 		if !member.User.ID.IsValid() {
 			// TODO?: fetch member by id from discord?
 			return nil
 		}
 
-		roles, err := ctx.Discord.GuildRoles(ctx, ctx.Data.GuildID())
+		has, err := memberHasPermissions(ctx, member, discord.Permissions(itemValue.Int()))
 		if err != nil {
 			return err
 		}
 
-		var permission discord.Permissions
-		for _, role := range roles {
-			if slices.Contains(member.RoleIDs, role.ID) {
-				permission |= role.Permissions
-			}
+		conditionMet = has
+		if n.Data.ConditionItemMode == ComparsionModeNotHasPermission {
+			conditionMet = !has
 		}
-
-		itemPermissions := discord.Permissions(itemValue.Int())
-		conditionMet = permission&itemPermissions == itemPermissions
-	case ComparsionModeNotHasPermission:
-		member := baseValue.DiscordMember()
-		if !member.User.ID.IsValid() {
-			// TODO?: fetch member by id from discord?
-			return nil
-		}
-
-		roles, err := ctx.Discord.GuildRoles(ctx, ctx.Data.GuildID())
-		if err != nil {
-			return err
-		}
-
-		var permission discord.Permissions
-		for _, role := range roles {
-			if slices.Contains(member.RoleIDs, role.ID) {
-				permission |= role.Permissions
-			}
-		}
-
-		itemPermissions := discord.Permissions(itemValue.Int())
-		conditionMet = permission&itemPermissions != itemPermissions
 	}
 
 	if conditionMet {
@@ -404,6 +411,11 @@ func executeControlSleep(n *CompiledFlowNode, ctx *FlowContext) error {
 		return n.sleepDurable(ctx, duration)
 	}
 
+	if ctx.Test != nil {
+		ctx.Test.AddNote(TestNoteWaitSkipped, fmt.Sprintf("Waited %s, which test runs skip", duration))
+		return n.ExecuteChildren(ctx)
+	}
+
 	deadline, ok := ctx.Deadline()
 	if ok && time.Now().Add(duration).After(deadline) {
 		return &FlowError{
@@ -441,19 +453,33 @@ func (n *CompiledFlowNode) sleepDurable(ctx *FlowContext, duration time.Duration
 		return err
 	}
 
-	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration))
+	return ctx.suspendTimer(n.ID, time.Now().UTC().Add(duration), nil)
 }
 
-// ResumeAfterSleep continues a flow that suspended in the sleep block n. The
-// blocks that led to the sleep don't run again, so errors are handled here
-// like they would have been by them.
+// ResumeAfterSleep continues a flow that suspended in the sleep block n. A
+// block that waits for a message or reaction continues with its timeout
+// branch, as nothing came in time.
 func (n *CompiledFlowNode) ResumeAfterSleep(ctx *FlowContext) error {
+	if n.IsWait() {
+		return n.resume(ctx, func() error {
+			return n.ExecuteChildrenByHandle(ctx, "timeout")
+		})
+	}
+	return n.resume(ctx, func() error {
+		return n.ExecuteChildren(ctx)
+	})
+}
+
+// resume continues a flow that suspended in n with run. The blocks that led
+// to n don't run again, so errors are handled here like they would have been
+// by them.
+func (n *CompiledFlowNode) resume(ctx *FlowContext, run func() error) error {
 	if err := ctx.startOperation(0); err != nil {
 		return traceError(n, err)
 	}
 	defer ctx.endOperation()
 
-	err := n.ExecuteChildren(ctx)
+	err := run()
 
 	// Like normal execution, an error goes to the nearest Error Handler, and
 	// an error in its error branch to the next one.

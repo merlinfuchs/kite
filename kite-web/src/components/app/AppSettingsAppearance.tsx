@@ -83,7 +83,7 @@ export default function AppSettingsAppearance() {
         {
           onSuccess(res) {
             if (res.success) {
-              toast.success("Settings saved!");
+              toast.success("Settings saved.");
             } else {
               if (res.error.code === "validation_failed") {
                 setValidationErrors(form, res.error.data);
@@ -115,7 +115,7 @@ export default function AppSettingsAppearance() {
               className="md:order-last md:w-80 md:self-start"
               name={name || app?.name || ""}
               username={user?.username}
-              avatarUrl={user?.avatar_url}
+              avatarUrl={user?.avatar_url || app?.avatar_url}
               bannerUrl={user?.banner_url}
               about={description}
             />
@@ -202,7 +202,7 @@ function BotImages() {
 
   return (
     <div className="space-y-2">
-      <div className="text-sm font-medium">Avatar & Banner</div>
+      <div className="text-sm font-medium">Avatar & banner</div>
       <div className="flex flex-wrap gap-2">
         <ImageButton
           label="Change avatar"

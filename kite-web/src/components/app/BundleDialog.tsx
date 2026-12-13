@@ -34,6 +34,7 @@ import { referencedParameters } from "@/lib/flow/parameters";
 import { hasCredential, hasServerIds } from "@/lib/flow/bundleCapabilities";
 import { formatParameterValue, parameterDefaults } from "@/lib/flow/templates";
 import { FlowData } from "@/lib/types/flow.gen";
+import { nodeVariableIds } from "@/lib/flow/variableIds";
 import { BundleExportRequest, Message, UserBundle } from "@/lib/types/wire.gen";
 import {
   BundleItemPicker,
@@ -198,7 +199,7 @@ function BundleForm({
           {bundle
             ? `Apps that added the template can update to it. Items you leave out stay in those apps without updates.${
                 newVersionsReviewed(bundle)
-                  ? " Kite reviews it for the marketplace."
+                  ? " Kite reviews it for the Marketplace."
                   : ""
               }`
             : "Choose what's part of it. The message templates and stored variables they use are added. Apps that add it get your new versions as updates."}
@@ -350,7 +351,7 @@ function bundleWarnings(
       "Files attached to message templates aren't part of the template. Apps that add it get the messages without them."
     );
   }
-  if (flows.some((f) => f.nodes.some((n) => n.data?.variable_id))) {
+  if (flows.some((f) => f.nodes.some((n) => nodeVariableIds(n.data).length))) {
     res.push(
       "The values of stored variables aren't part of the template. They start empty in apps that add it."
     );
@@ -416,7 +417,7 @@ function shareableParameters(flows: FlowData[]): ShareableParameter[] {
           key: p.key,
           label: p.label || p.key,
           value: p.value,
-          shown: formatParameterValue(p.type, p.value),
+          shown: formatParameterValue(p, p.value),
         });
       }
     }

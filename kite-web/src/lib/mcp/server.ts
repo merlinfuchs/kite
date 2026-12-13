@@ -7,6 +7,8 @@ import { aiModelTiers } from "../flow/aiModels";
 import { eventFlowContext } from "../flow/bundleExport";
 import { buildFlowCatalog } from "../flow/catalog";
 import { flowContextTypes } from "../flow/context";
+import { codeOperations, codeSignature } from "../integrations/sdk";
+import { codeTypeDeclarations } from "../integrations/sdkDeclarations";
 import { matchesSearch } from "../search";
 import {
   App,
@@ -44,6 +46,7 @@ import {
   text,
 } from "./util";
 import { registerDiscordTools } from "./discord";
+import { registerFlowTestTool } from "./flowTest";
 import { registerTemplateTools } from "./templates";
 import { registerWriteTools } from "./write";
 
@@ -242,6 +245,7 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
           id: variable.id,
           name: variable.name,
           scoped: variable.scoped,
+          max_age_seconds: variable.max_age_seconds || undefined,
         }))
       );
     }
@@ -306,7 +310,7 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
     {
       title: "Get credit usage",
       description:
-        "Gets the credits an app used this month, how many its plan has per month, and the credits used each day and by commands, event listeners and messages. Credits reset at the start of each month in UTC, and an app that uses all of them stops running flows until then. get_blocks says what each block costs, and list_plans what other plans include.",
+        "Gets the credits an app used this month, how many its plan has per month, and the credits used each day and by commands, event listeners, scheduled tasks, webhooks, and messages. Credits reset at the start of each month in UTC, and an app that uses all of them stops running flows until then. get_blocks says what each block costs, and list_plans what other plans include.",
       inputSchema: { app_id: appId },
       annotations: read,
     },
@@ -355,7 +359,8 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
             title: plan.title,
             description: plan.description,
             price_per_month: plan.price,
-            price_per_year: plan.yearly_price,
+            // Plans that can't be bought yearly have no yearly price.
+            price_per_year: plan.yearly_price || undefined,
             credits_per_month: plan.feature_usage_credits_per_month,
             max_servers: plan.feature_max_guilds,
             max_commands: plan.feature_max_commands,
@@ -542,9 +547,84 @@ export function createMcpServer(api: KiteAPI, scopes: string[]) {
     }
   );
 
+  server.registerTool(
+    "search_code_calls",
+    {
+      title: "Search code calls",
+      description:
+        "Searches the calls the code of a Run JavaScript block (action_javascript_run) can make, like discord.getChannel, variables.get or http.request, by words in their name or description. Without words it lists all of them by name only.",
+      inputSchema: {
+        query: z
+          .string()
+          .optional()
+          .describe('Words to search for, like "guild member".'),
+      },
+      annotations: read,
+    },
+    async ({ query }) => {
+      const calls = codeOperations().filter((op) =>
+        matchesSearch(query ?? "", [op.call, op.description])
+      );
+      if (!query?.trim()) {
+        return json(calls.map((op) => op.call));
+      }
+      return json(
+        calls.slice(0, maxSearchResults).map((op) => ({
+          name: op.call,
+          description: op.description,
+        }))
+      );
+    }
+  );
+
+  server.registerTool(
+    "get_code_calls",
+    {
+      title: "Get code calls",
+      description:
+        "Gets calls the code of a Run JavaScript block can make as TypeScript: what each does and costs, and the parameters of the one object it takes. Calls return promises. types declares the Discord objects they take and return, and the discord types those use are the objects of Discord's API with the same name.",
+      inputSchema: {
+        names: z
+          .array(z.string())
+          .min(1)
+          .max(maxBlocks)
+          .describe("The calls, like discord.getGuildMember."),
+      },
+      annotations: read,
+    },
+    async ({ names }) => {
+      const byName = new Map(codeOperations().map((op) => [op.call, op]));
+      const found = [...new Set(names)].flatMap((name) => {
+        const op = byName.get(name);
+        return op ? [op] : [];
+      });
+      const unknown = [...new Set(names)].filter((name) => !byName.has(name));
+      if (!found.length) {
+        throw new Error(
+          `Unknown calls ${unknown.join(
+            ", "
+          )}, use search_code_calls to find them.`
+        );
+      }
+      return json({
+        calls: found.map((op) => ({
+          name: op.call,
+          credits: op.credits,
+          // A method of the namespace, in TypeScript.
+          signature: codeSignature(op),
+        })),
+        types: codeTypeDeclarations(found, false),
+        unknown_calls: unknown.length ? unknown : undefined,
+      });
+    }
+  );
+
   if (canWrite) registerWriteTools(server, caller);
   registerTemplateTools(server, caller, canWrite);
-  if (canReadDiscord) registerDiscordTools(server, caller, canWriteDiscord);
+  if (canReadDiscord) {
+    registerDiscordTools(server, caller, canWriteDiscord);
+    registerFlowTestTool(server, caller);
+  }
 
   return server;
 }

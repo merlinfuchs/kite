@@ -188,15 +188,29 @@ func TestThreadCreateInvitable(t *testing.T) {
 	}
 }
 
-type channelEditTestProvider struct {
+type channelTestProvider struct {
 	provider.MockDiscordProvider
 
-	edit api.ModifyChannelData
+	create   api.CreateChannelData
+	edit     api.ModifyChannelData
+	channels map[discord.ChannelID]*discord.Channel
 }
 
-func (p *channelEditTestProvider) EditChannel(ctx context.Context, channelID discord.ChannelID, data api.ModifyChannelData) error {
+func (p *channelTestProvider) Channel(ctx context.Context, channelID discord.ChannelID) (*discord.Channel, error) {
+	if c, ok := p.channels[channelID]; ok {
+		return c, nil
+	}
+	return nil, provider.ErrNotFound
+}
+
+func (p *channelTestProvider) CreateChannel(ctx context.Context, guildID discord.GuildID, data api.CreateChannelData) (*discord.Channel, error) {
+	p.create = data
+	return &discord.Channel{ID: 7, GuildID: guildID, Name: data.Name}, nil
+}
+
+func (p *channelTestProvider) EditChannel(ctx context.Context, channelID discord.ChannelID, data api.ModifyChannelData) (*discord.Channel, error) {
 	p.edit = data
-	return nil
+	return &discord.Channel{ID: channelID, Name: data.Name}, nil
 }
 
 func TestChannelEditArchiveLock(t *testing.T) {
@@ -207,11 +221,12 @@ func TestChannelEditArchiveLock(t *testing.T) {
 	}{
 		{`{"archived": true, "locked": true}`, []string{`"archived":true`, `"locked":true`}, []string{`"name"`}},
 		{`{"archived": false}`, []string{`"archived":false`}, []string{"locked"}},
-		{`{"name": "t"}`, nil, []string{"archived", "locked"}},
+		{`{"name": "t"}`, nil, []string{"archived", "locked", "applied_tags"}},
 	} {
-		p := &channelEditTestProvider{}
-		_, err := executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{"channel_target": "3", "channel_data": `+tc.channelData+`}`)
+		p := &channelTestProvider{}
+		ctx, err := executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{"channel_target": "3", "channel_data": `+tc.channelData+`}`)
 		require.NoError(t, err)
+		assert.Equal(t, discord.ChannelID(3), ctx.GetNodeState("1").Result.DiscordChannel().ID)
 
 		body, err := json.Marshal(p.edit)
 		require.NoError(t, err)
@@ -221,5 +236,131 @@ func TestChannelEditArchiveLock(t *testing.T) {
 		for _, w := range tc.notWant {
 			assert.NotContains(t, string(body), w)
 		}
+	}
+}
+
+func TestChannelAuditLogReason(t *testing.T) {
+	p := &channelTestProvider{}
+	_, err := executeChannelBlock(t, p, FlowNodeTypeActionChannelCreate, `{"channel_data": {"name": "ticket"}, "audit_log_reason": "opened {{1 + 1}}"}`)
+	require.NoError(t, err)
+	assert.Equal(t, api.AuditLogReason("opened%202"), p.create.AuditLogReason)
+
+	_, err = executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{"channel_target": "3", "channel_data": {"name": "closed"}, "audit_log_reason": "closed {{2 + 2}}"}`)
+	require.NoError(t, err)
+	assert.Equal(t, api.AuditLogReason("closed%204"), p.edit.AuditLogReason)
+
+	tp := &threadTestProvider{}
+	_, err = executeChannelBlock(t, tp, FlowNodeTypeActionThreadCreate, `{"channel_data": {"name": "thread", "parent": "3"}, "audit_log_reason": "started {{3 + 3}}"}`)
+	require.NoError(t, err)
+	assert.Equal(t, api.AuditLogReason("started%206"), tp.thread.AuditLogReason)
+}
+
+func TestChannelEditAppliedTags(t *testing.T) {
+	p := &channelTestProvider{
+		channels: map[discord.ChannelID]*discord.Channel{
+			9: {
+				ID:       9,
+				Type:     discord.GuildPublicThread,
+				ParentID: 3,
+			},
+			3: {
+				ID:   3,
+				Type: discord.GuildForum,
+				AvailableTags: []discord.Tag{
+					{ID: 11, Name: "Bug Report"},
+					{ID: 12, Name: "Resolved"},
+				},
+			},
+			5: {
+				ID:   5,
+				Type: discord.GuildText,
+			},
+			7: {
+				ID:       7,
+				Type:     discord.GuildPublicThread,
+				ParentID: 5,
+			},
+		},
+	}
+
+	_, err := executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{
+		"channel_target": "9",
+		"channel_data": {"archived": true, "locked": true, "applied_tags": "resolved, 11"}
+	}`)
+	require.NoError(t, err)
+	require.NotNil(t, p.edit.AppliedTags)
+	assert.Equal(t, []discord.TagID{12, 11}, *p.edit.AppliedTags)
+
+	// Template evaluating to empty string should leave AppliedTags unset without
+	// failing on a non-post channel.
+	p.edit = api.ModifyChannelData{}
+	_, err = executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{
+		"channel_target": "5",
+		"channel_data": {"name": "general", "applied_tags": "{{''}}"}
+	}`)
+	require.NoError(t, err)
+	assert.Nil(t, p.edit.AppliedTags)
+
+	// Channels and threads that aren't posts have no tags.
+	for _, channel := range []string{"5", "7"} {
+		_, err = executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, `{
+			"channel_target": "`+channel+`",
+			"channel_data": {"applied_tags": "resolved"}
+		}`)
+		require.ErrorContains(t, err, "only forum and media posts have tags, channel "+channel+" isn't one")
+	}
+}
+
+func TestChannelEmptyPositionOmitted(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		position string
+		wantSet  bool
+		wantPos  int
+	}{
+		{name: "empty", position: "", wantSet: false},
+		{name: "blank template", position: "{{ ' ' }}", wantSet: false},
+		{name: "explicit zero", position: "0", wantSet: true, wantPos: 0},
+		{name: "explicit positive", position: "{{ 4 }}", wantSet: true, wantPos: 4},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := map[string]any{
+				"channel_target": "3",
+				"channel_data": map[string]any{
+					"name":     "general",
+					"position": tc.position,
+				},
+			}
+			raw, err := json.Marshal(data)
+			require.NoError(t, err)
+			dataJSON := string(raw)
+
+			p := &channelTestProvider{}
+			_, err = executeChannelBlock(t, p, FlowNodeTypeActionChannelEdit, dataJSON)
+			require.NoError(t, err)
+			if tc.wantSet {
+				require.NotNil(t, p.edit.Position)
+				assert.Equal(t, tc.wantPos, p.edit.Position.Val)
+			} else {
+				assert.Nil(t, p.edit.Position)
+			}
+
+			_, err = executeChannelBlock(t, p, FlowNodeTypeActionChannelCreate, dataJSON)
+			require.NoError(t, err)
+			if tc.wantSet {
+				require.NotNil(t, p.create.Position)
+				assert.Equal(t, tc.wantPos, *p.create.Position)
+			} else {
+				assert.Nil(t, p.create.Position)
+			}
+		})
+	}
+}
+
+func TestChannelInvalidPosition(t *testing.T) {
+	data := `{"channel_target":"3","channel_data":{"name":"general","position":"top"}}`
+	for _, typ := range []FlowNodeType{FlowNodeTypeActionChannelEdit, FlowNodeTypeActionChannelCreate} {
+		_, err := executeChannelBlock(t, &channelTestProvider{}, typ, data)
+		require.ErrorContains(t, err, `position "top" is not a whole number`)
 	}
 }

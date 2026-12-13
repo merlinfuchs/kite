@@ -1,9 +1,15 @@
 package config
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-playground/validator/v10"
+
+	tomlparser "github.com/knadh/koanf/parsers/toml"
+	"github.com/knadh/koanf/providers/rawbytes"
 	"github.com/knadh/koanf/v2"
 )
 
@@ -88,5 +94,118 @@ func TestDebugServerDefaultsToDisabledAndLocal(t *testing.T) {
 	}
 	if cfg.Debug.Host != "127.0.0.1" {
 		t.Errorf("debug.host = %q, want %q", cfg.Debug.Host, "127.0.0.1")
+	}
+}
+
+// Identifying with an intent Discord doesn't know fails, so a typo stops the
+// start instead.
+func TestSharedBotIntentsValidate(t *testing.T) {
+	validate := validator.New(validator.WithRequiredStructEnabled())
+	for intents, ok := range map[string]bool{
+		"":                              true,
+		"message_content":               true,
+		"message_content,guild_members": true,
+		"presence":                      false,
+		"message-content":               false,
+	} {
+		cfg := SharedBotConfig{}
+		if intents != "" {
+			cfg.Intents = strings.Split(intents, ",")
+		}
+		if err := validate.Struct(cfg); (err == nil) != ok {
+			t.Errorf("intents %q: err = %v, want ok %v", intents, err, ok)
+		}
+	}
+}
+
+// The times of a sale can be TOML datetimes or quoted strings, and the sale
+// only runs from its start until its end.
+func TestBillingSaleParse(t *testing.T) {
+	for name, toml := range map[string]string{
+		"datetime": "[billing.sale]\nname = \"Black Week\"\ncode = \"BW\"\npercent = 30\nends_at = 2026-12-01T00:00:00+01:00\n",
+		"string":   "[billing.sale]\nname = \"Black Week\"\ncode = \"BW\"\npercent = 30\nends_at = \"2026-12-01T00:00:00+01:00\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			k, err := defaultBase()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := k.Load(rawbytes.Provider([]byte(toml)), tomlparser.Parser()); err != nil {
+				t.Fatal(err)
+			}
+			var cfg Config
+			if err := k.UnmarshalWithConf("", &cfg, koanf.UnmarshalConf{Tag: "toml"}); err != nil {
+				t.Fatal(err)
+			}
+
+			sale := cfg.Billing.Sale
+			end := time.Date(2026, 11, 30, 23, 0, 0, 0, time.UTC)
+			if !sale.EndsAt.Equal(end) {
+				t.Fatalf("ends_at = %v, want %v", sale.EndsAt, end)
+			}
+			if !sale.Active(end.Add(-time.Second)) {
+				t.Error("sale should run until its end")
+			}
+			if sale.Active(end) {
+				t.Error("sale should be over at its end")
+			}
+			if err := validator.New(validator.WithRequiredStructEnabled()).Struct(sale); err != nil {
+				t.Errorf("valid sale fails validation: %v", err)
+			}
+		})
+	}
+}
+
+func TestBillingPaddleCheckoutValidate(t *testing.T) {
+	now := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	paddle := BillingPaddleConfig{APIKey: "key", ClientToken: "token", WebhookSecret: "secret"}
+	plans := []BillingPlanConfig{
+		{ID: "basic"},
+		{ID: "plus", LemonSqueezyVariantID: "10", LemonSqueezyYearlyVariantID: "11", PaddlePriceID: "pri_1", PaddleYearlyPriceID: "pri_2"},
+	}
+	sale := BillingSaleConfig{Name: "Black Week", Code: "BW", Percent: 30, EndsAt: now.Add(time.Hour)}
+
+	valid := BillingConfig{CheckoutProvider: "paddle", Paddle: paddle, Plans: plans}
+	for name, tt := range map[string]struct {
+		change func(c *BillingConfig)
+		ok     bool
+	}{
+		"complete": {func(c *BillingConfig) {}, true},
+		"on Lemon Squeezy": {func(c *BillingConfig) {
+			c.CheckoutProvider = "lemonsqueezy"
+			c.Paddle = BillingPaddleConfig{}
+			c.Sale = sale
+		}, true},
+		"without a client token":   {func(c *BillingConfig) { c.Paddle.ClientToken = "" }, false},
+		"without a webhook secret": {func(c *BillingConfig) { c.Paddle.WebhookSecret = "" }, false},
+		"without a yearly price": {func(c *BillingConfig) {
+			c.Plans = []BillingPlanConfig{{ID: "plus", LemonSqueezyVariantID: "10", LemonSqueezyYearlyVariantID: "11", PaddlePriceID: "pri_1"}}
+		}, false},
+		"with a sale without a discount": {func(c *BillingConfig) { c.Sale = sale }, false},
+		"with a sale and a discount": {func(c *BillingConfig) {
+			c.Sale = sale
+			c.Sale.PaddleDiscountID = "dsc_1"
+		}, true},
+		"after the sale": {func(c *BillingConfig) {
+			c.Sale = sale
+			c.Sale.EndsAt = now.Add(-time.Hour)
+		}, true},
+	} {
+		cfg := valid
+		cfg.Plans = slices.Clone(plans)
+		tt.change(&cfg)
+		if err := cfg.validate(now); (err == nil) != tt.ok {
+			t.Errorf("%s: err = %v, want ok %v", name, err, tt.ok)
+		}
+	}
+}
+
+func TestBillingSaleWithoutCode(t *testing.T) {
+	cfg := unmarshalDefaults(t)
+	if cfg.Billing.Sale.Active(time.Now()) {
+		t.Error("the default config has no sale")
+	}
+	if err := validator.New(validator.WithRequiredStructEnabled()).Struct(BillingSaleConfig{Code: "BW"}); err == nil {
+		t.Error("a sale with a code but no percent or end should fail validation")
 	}
 }

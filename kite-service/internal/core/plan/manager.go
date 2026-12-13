@@ -14,6 +14,8 @@ type PlanManagerConfig struct {
 	DiscordBotToken      string
 	DiscordGuildID       string
 	DiscordCreatorRoleID string
+
+	CreditAddon model.CreditAddon
 }
 
 type PlanManager struct {
@@ -48,6 +50,28 @@ func (m *PlanManager) Plans() []model.Plan {
 	return m.plans
 }
 
+// CreditAddon is the extra credits sold on top of plans.
+func (m *PlanManager) CreditAddon() model.CreditAddon {
+	return m.config.CreditAddon
+}
+
+// CreditAddonPlans are the plans the credit add-on is sold with.
+func (m *PlanManager) CreditAddonPlans() []model.Plan {
+	var plans []model.Plan
+	for _, plan := range m.plans {
+		if m.config.CreditAddon.SoldWith(&plan) {
+			plans = append(plans, plan)
+		}
+	}
+	return plans
+}
+
+// CreditAddonFromConfig converts the configured credit add-on into a model,
+// shared like PlansFromConfig.
+func CreditAddonFromConfig(configured config.BillingCreditAddonConfig) model.CreditAddon {
+	return model.CreditAddon(configured)
+}
+
 // PlansFromConfig converts the configured plans into models. It is shared so
 // that every entry point builds the same plan set from the same config.
 func PlansFromConfig(configured []config.BillingPlanConfig) []model.Plan {
@@ -63,16 +87,37 @@ func PlansFromConfig(configured []config.BillingPlanConfig) []model.Plan {
 	return plans
 }
 
+func (m *PlanManager) PlanByID(id string) *model.Plan {
+	return m.planBy(func(p model.Plan) string { return p.ID }, id)
+}
+
 func (m *PlanManager) PlanByLemonSqueezyProductID(productID string) *model.Plan {
 	return m.planBy(func(p model.Plan) string { return p.LemonSqueezyProductID }, productID)
 }
 
-// PlanByLemonSqueezyVariantID finds the plan by its monthly or yearly variant.
-func (m *PlanManager) PlanByLemonSqueezyVariantID(variantID string) *model.Plan {
-	if plan := m.planBy(func(p model.Plan) string { return p.LemonSqueezyVariantID }, variantID); plan != nil {
-		return plan
+func (m *PlanManager) PlanByPaddleProductID(productID string) *model.Plan {
+	return m.planBy(func(p model.Plan) string { return p.PaddleProductID }, productID)
+}
+
+// PlanByPaddlePriceID finds the plan sold by the Paddle price and whether
+// that's its yearly price, nil if no plan is.
+func (m *PlanManager) PlanByPaddlePriceID(priceID string) (*model.Plan, bool) {
+	if plan := m.planBy(func(p model.Plan) string { return p.PaddlePriceID }, priceID); plan != nil {
+		return plan, false
 	}
-	return m.planBy(func(p model.Plan) string { return p.LemonSqueezyYearlyVariantID }, variantID)
+	return m.planBy(func(p model.Plan) string { return p.PaddleYearlyPriceID }, priceID), true
+}
+
+// PlanBySubscription finds the plan of the subscription's product, nil if
+// the product isn't a plan.
+func (m *PlanManager) PlanBySubscription(sub *model.Subscription) *model.Plan {
+	switch sub.Source {
+	case model.SubscriptionSourcePaddle:
+		return m.PlanByPaddleProductID(sub.PaddleProductID.String)
+	case model.SubscriptionSourceLemonSqueezy:
+		return m.PlanByLemonSqueezyProductID(sub.LemonsqueezyProductID.String)
+	}
+	return nil
 }
 
 func (m *PlanManager) planBy(field func(model.Plan) string, value string) *model.Plan {
@@ -131,7 +176,7 @@ func (m *PlanManager) AppFeaturesForApps(ctx context.Context, appIDs []string) (
 }
 
 // featuresFromEntitlements merges the default plan with every plan the given
-// entitlements grant.
+// entitlements grant, plus the extra credits they add.
 func (m *PlanManager) featuresFromEntitlements(entitlements []*model.Entitlement) model.Features {
 	var features model.Features
 	for _, plan := range m.plans {
@@ -146,6 +191,12 @@ func (m *PlanManager) featuresFromEntitlements(entitlements []*model.Entitlement
 				break
 			}
 		}
+	}
+
+	// Added after merging, which takes the largest of each limit and would
+	// drop them next to a plan with more credits.
+	for _, entitlement := range entitlements {
+		features.UsageCreditsPerMonth += entitlement.ExtraCredits
 	}
 
 	return features

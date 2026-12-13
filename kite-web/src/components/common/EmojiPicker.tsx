@@ -23,9 +23,15 @@ export type PickerEmoji =
 interface Props {
   onEmojiSelect: (emoji: PickerEmoji) => void;
   children: ReactNode;
+  // Leaves out the app and server emojis.
+  nativeOnly?: boolean;
 }
 
-export default function EmojiPicker({ onEmojiSelect, children }: Props) {
+export default function EmojiPicker({
+  onEmojiSelect,
+  children,
+  nativeOnly,
+}: Props) {
   const [open, setOpen] = useState(false);
 
   const appEmojis = useAppEmojis();
@@ -33,11 +39,12 @@ export default function EmojiPicker({ onEmojiSelect, children }: Props) {
 
   const customEmojis = useMemo(() => {
     const categories: any[] = [];
+    if (nativeOnly) return categories;
 
     if (appEmojis?.length) {
       categories.push({
         id: "custom",
-        name: "App Emojis",
+        name: "App emojis",
         icon: { svg: appIcon },
         emojis: appEmojis.map((emoji) => ({
           id: emoji!.id,
@@ -72,14 +79,14 @@ export default function EmojiPicker({ onEmojiSelect, children }: Props) {
     if (guildEmojis.length) {
       categories.push({
         id: "servers",
-        name: "Server Emojis",
+        name: "Server emojis",
         icon: { svg: serverIcon },
         emojis: guildEmojis,
       });
     }
 
     return categories;
-  }, [appEmojis, serverEmojis]);
+  }, [appEmojis, serverEmojis, nativeOnly]);
 
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
@@ -108,8 +115,7 @@ export default function EmojiPicker({ onEmojiSelect, children }: Props) {
           custom={customEmojis}
           categories={[
             "frequent",
-            "custom",
-            "servers",
+            ...(nativeOnly ? [] : ["custom", "servers"]),
             "people",
             "nature",
             "foods",

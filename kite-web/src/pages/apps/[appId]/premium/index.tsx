@@ -4,6 +4,7 @@ import { Separator } from "@/components/ui/separator";
 import env from "@/lib/env/client";
 import AppSubscriptionList from "@/components/app/AppSubscriptionList";
 import AppPricingList from "@/components/app/AppPricingList";
+import AppCreditAddon from "@/components/app/AppCreditAddon";
 
 const breadcrumbs = [
   {
@@ -23,13 +24,15 @@ export default function AppPremiumPage() {
             target="_blank"
             className="text-primary hover:underline"
           >
-            Learn More
+            Learn more
           </a>
         </p>
       </div>
       <Separator className="my-8 xl:mb-20" />
 
       <AppPricingList />
+
+      <AppCreditAddon />
 
       <AppSubscriptionList />
     </AppLayout>

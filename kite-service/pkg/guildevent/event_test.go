@@ -8,7 +8,7 @@ import (
 )
 
 func TestNewKnowsEveryEvent(t *testing.T) {
-	for _, e := range []Event{&MessageDelete{}, &AutoModAction{}} {
+	for _, e := range []Event{&MessageDelete{}, &BoostRemove{}, &AutoModAction{}} {
 		got := New(e.EventType())
 		if got == nil || got.EventType() != e.EventType() {
 			t.Errorf("New(%q) = %T", e.EventType(), got)

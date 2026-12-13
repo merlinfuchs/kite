@@ -20,6 +20,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api/client";
 import {
   saveErrorMessage,
   useEditorSession,
@@ -123,9 +124,9 @@ function AppMessagePageInner() {
                 flows: Object.keys(flowSources).length,
               });
               setHasUnsavedChanges(false);
-              toast.success("Message saved!", {
+              toast.success("Message saved.", {
                 description: hasInstances
-                  ? "Messages you already sent keep the old version until you update them in the Send Message dialog."
+                  ? "Messages you already sent keep the old version until you update them in the Send message dialog."
                   : undefined,
               });
               options?.onSuccess?.();
@@ -137,6 +138,9 @@ function AppMessagePageInner() {
               if (res.error.code === "item_outdated") base.current = null;
               toast.error(saveErrorMessage("message", res.error));
             }
+          },
+          onError(err) {
+            toast.error(`Failed to update message: ${errorMessage(err)}`);
           },
           onSettled() {
             setIsSaving(false);
@@ -224,7 +228,7 @@ function AppMessagePageInner() {
   return (
     <div className="flex min-h-[100dvh] w-full flex-col">
       <Head>
-        <title>Manage Message | Kite</title>
+        <title>Manage message | Kite</title>
       </Head>
       <div className="h-[100dvh] w-full flex flex-col">
         <div className="flex-none">

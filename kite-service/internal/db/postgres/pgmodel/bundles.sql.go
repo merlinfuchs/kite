@@ -125,9 +125,10 @@ func (q *Queries) DeleteOldBundleVersions(ctx context.Context, arg DeleteOldBund
 
 const getBundleCurrentVersion = `-- name: GetBundleCurrentVersion :one
 SELECT
-    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup,
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
     bundle_versions.content,
-    (SELECT count(*) FROM bundle_installs WHERE bundle_installs.bundle_id = bundles.id)::int AS install_count,
+    COALESCE(bundle_install_counts.total, 0)::int AS install_count,
+    COALESCE(bundle_install_counts.active, 0)::int AS active_install_count,
     (SELECT count(*) FROM bundle_stars WHERE bundle_stars.bundle_id = bundles.id)::int AS star_count,
     EXISTS (
         SELECT 1 FROM bundle_reviews
@@ -146,6 +147,7 @@ FROM bundles
 LEFT JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
 JOIN bundle_versions ON bundle_versions.bundle_id = bundles.id
     AND bundle_versions.version = COALESCE(bundles.approved_version, bundles.version)
+LEFT JOIN bundle_install_counts ON bundle_install_counts.bundle_id = bundles.id
 WHERE bundles.id = $1
 `
 
@@ -153,6 +155,7 @@ type GetBundleCurrentVersionRow struct {
 	Bundle             Bundle
 	Content            []byte
 	InstallCount       int32
+	ActiveInstallCount int32
 	StarCount          int32
 	InReview           bool
 	ListingName        pgtype.Text
@@ -188,8 +191,11 @@ func (q *Queries) GetBundleCurrentVersion(ctx context.Context, id string) (GetBu
 		&i.Bundle.Category,
 		&i.Bundle.About,
 		&i.Bundle.Setup,
+		&i.Bundle.StaffPickedAt,
+		&i.Bundle.Featurable,
 		&i.Content,
 		&i.InstallCount,
+		&i.ActiveInstallCount,
 		&i.StarCount,
 		&i.InReview,
 		&i.ListingName,
@@ -207,7 +213,7 @@ func (q *Queries) GetBundleCurrentVersion(ctx context.Context, id string) (GetBu
 
 const getBundleSummaries = `-- name: GetBundleSummaries :many
 SELECT
-    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup,
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
     bundle_listings.icon AS listing_icon,
     users.display_name AS owner_display_name,
     users.discord_id AS owner_discord_id,
@@ -255,6 +261,8 @@ func (q *Queries) GetBundleSummaries(ctx context.Context, ids []string) ([]GetBu
 			&i.Bundle.Category,
 			&i.Bundle.About,
 			&i.Bundle.Setup,
+			&i.Bundle.StaffPickedAt,
+			&i.Bundle.Featurable,
 			&i.ListingIcon,
 			&i.OwnerDisplayName,
 			&i.OwnerDiscordID,
@@ -269,6 +277,22 @@ func (q *Queries) GetBundleSummaries(ctx context.Context, ids []string) ([]GetBu
 		return nil, err
 	}
 	return items, nil
+}
+
+const getBundleVersionContent = `-- name: GetBundleVersionContent :one
+SELECT content FROM bundle_versions WHERE bundle_id = $1 AND version = $2
+`
+
+type GetBundleVersionContentParams struct {
+	BundleID string
+	Version  int32
+}
+
+func (q *Queries) GetBundleVersionContent(ctx context.Context, arg GetBundleVersionContentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getBundleVersionContent, arg.BundleID, arg.Version)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
 }
 
 const getBundleVersionNotes = `-- name: GetBundleVersionNotes :many
@@ -305,9 +329,10 @@ func (q *Queries) GetBundleVersionNotes(ctx context.Context, bundleID string) ([
 
 const getBundlesByOwner = `-- name: GetBundlesByOwner :many
 SELECT
-    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup,
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
     (bundle_listings.bundle_id IS NOT NULL)::bool AS listed,
-    (SELECT count(*) FROM bundle_installs WHERE bundle_installs.bundle_id = bundles.id)::int AS install_count,
+    COALESCE(bundle_install_counts.total, 0)::int AS install_count,
+    COALESCE(bundle_install_counts.active, 0)::int AS active_install_count,
     (
         jsonb_array_length(COALESCE(bundle_versions.content->'commands', '[]'))
         + jsonb_array_length(COALESCE(bundle_versions.content->'event_listeners', '[]'))
@@ -317,19 +342,21 @@ SELECT
 FROM bundles
 JOIN bundle_versions ON bundle_versions.bundle_id = bundles.id AND bundle_versions.version = bundles.version
 LEFT JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
+LEFT JOIN bundle_install_counts ON bundle_install_counts.bundle_id = bundles.id
 WHERE bundles.owner_user_id = $1
 ORDER BY bundles.created_at DESC, bundles.id
 `
 
 type GetBundlesByOwnerRow struct {
-	Bundle       Bundle
-	Listed       bool
-	InstallCount int32
-	ItemCount    int32
+	Bundle             Bundle
+	Listed             bool
+	InstallCount       int32
+	ActiveInstallCount int32
+	ItemCount          int32
 }
 
 // Without the content, only how many items the newest version has, and how
-// many apps added it.
+// many apps of others added it.
 func (q *Queries) GetBundlesByOwner(ctx context.Context, ownerUserID pgtype.Text) ([]GetBundlesByOwnerRow, error) {
 	rows, err := q.db.Query(ctx, getBundlesByOwner, ownerUserID)
 	if err != nil {
@@ -355,8 +382,11 @@ func (q *Queries) GetBundlesByOwner(ctx context.Context, ownerUserID pgtype.Text
 			&i.Bundle.Category,
 			&i.Bundle.About,
 			&i.Bundle.Setup,
+			&i.Bundle.StaffPickedAt,
+			&i.Bundle.Featurable,
 			&i.Listed,
 			&i.InstallCount,
+			&i.ActiveInstallCount,
 			&i.ItemCount,
 		); err != nil {
 			return nil, err
@@ -412,29 +442,96 @@ func (q *Queries) GetCreatorDiscordIDs(ctx context.Context, minInstallers int32)
 	return items, nil
 }
 
+const getCreatorStats = `-- name: GetCreatorStats :many
+SELECT
+    bundles.owner_user_id::text AS user_id,
+    min(bundles.created_at)::timestamp AS first_listed_at,
+    (
+        SELECT count(DISTINCT apps.owner_user_id)
+        FROM bundles AS owned
+        JOIN bundle_listings AS owned_listings ON owned_listings.bundle_id = owned.id
+        JOIN bundle_installs ON bundle_installs.bundle_id = owned.id
+        JOIN apps ON apps.id = bundle_installs.app_id
+        WHERE owned.owner_user_id = bundles.owner_user_id
+            AND owned.removed_at IS NULL
+            AND apps.owner_user_id != owned.owner_user_id
+    )::int AS installer_count,
+    (
+        SELECT count(*)
+        FROM bundles AS owned
+        JOIN bundle_listings AS owned_listings ON owned_listings.bundle_id = owned.id
+        JOIN bundle_stars ON bundle_stars.bundle_id = owned.id
+        WHERE owned.owner_user_id = bundles.owner_user_id
+            AND owned.removed_at IS NULL
+            AND bundle_stars.user_id != owned.owner_user_id
+    )::int AS star_count
+FROM bundles
+JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
+WHERE bundles.owner_user_id = ANY($1::text[]) AND bundles.removed_at IS NULL
+GROUP BY bundles.owner_user_id
+`
+
+type GetCreatorStatsRow struct {
+	UserID         string
+	FirstListedAt  pgtype.Timestamp
+	InstallerCount int32
+	StarCount      int32
+}
+
+// How long the users have had a bundle listed in the marketplace, by when the
+// oldest of their listed bundles was made, how many other users added any of
+// them and how many stars they got. Users without a listed bundle aren't in it.
+func (q *Queries) GetCreatorStats(ctx context.Context, userIds []string) ([]GetCreatorStatsRow, error) {
+	rows, err := q.db.Query(ctx, getCreatorStats, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetCreatorStatsRow
+	for rows.Next() {
+		var i GetCreatorStatsRow
+		if err := rows.Scan(
+			&i.UserID,
+			&i.FirstListedAt,
+			&i.InstallerCount,
+			&i.StarCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getListedUserBundles = `-- name: GetListedUserBundles :many
 SELECT
-    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup,
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
     bundle_listings.bundle_id, bundle_listings.icon, bundle_listings.category, bundle_listings.about, bundle_listings.faq, bundle_listings.setup, bundle_listings.position, bundle_listings.updated_at, bundle_listings.name, bundle_listings.description,
     bundle_versions.content,
     users.id, users.email, users.display_name, users.discord_id, users.discord_username, users.discord_avatar, users.created_at, users.updated_at,
-    (SELECT count(*) FROM bundle_installs WHERE bundle_installs.bundle_id = bundles.id)::int AS install_count,
+    COALESCE(bundle_install_counts.total, 0)::int AS install_count,
+    COALESCE(bundle_install_counts.active, 0)::int AS active_install_count,
     (SELECT count(*) FROM bundle_stars WHERE bundle_stars.bundle_id = bundles.id)::int AS star_count
 FROM bundles
 JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
 JOIN bundle_versions ON bundle_versions.bundle_id = bundles.id AND bundle_versions.version = bundles.approved_version
 JOIN users ON users.id = bundles.owner_user_id
+LEFT JOIN bundle_install_counts ON bundle_install_counts.bundle_id = bundles.id
 WHERE bundles.removed_at IS NULL
 ORDER BY bundles.created_at DESC, bundles.id
 `
 
 type GetListedUserBundlesRow struct {
-	Bundle        Bundle
-	BundleListing BundleListing
-	Content       []byte
-	User          User
-	InstallCount  int32
-	StarCount     int32
+	Bundle             Bundle
+	BundleListing      BundleListing
+	Content            []byte
+	User               User
+	InstallCount       int32
+	ActiveInstallCount int32
+	StarCount          int32
 }
 
 // Users' bundles listed in the marketplace, with their approved version and
@@ -465,6 +562,8 @@ func (q *Queries) GetListedUserBundles(ctx context.Context) ([]GetListedUserBund
 			&i.Bundle.Category,
 			&i.Bundle.About,
 			&i.Bundle.Setup,
+			&i.Bundle.StaffPickedAt,
+			&i.Bundle.Featurable,
 			&i.BundleListing.BundleID,
 			&i.BundleListing.Icon,
 			&i.BundleListing.Category,
@@ -485,6 +584,7 @@ func (q *Queries) GetListedUserBundles(ctx context.Context) ([]GetListedUserBund
 			&i.User.CreatedAt,
 			&i.User.UpdatedAt,
 			&i.InstallCount,
+			&i.ActiveInstallCount,
 			&i.StarCount,
 		); err != nil {
 			return nil, err
@@ -507,11 +607,12 @@ SELECT
     bundle_listings.category
 FROM bundles
 JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
+LEFT JOIN bundle_install_counts ON bundle_install_counts.bundle_id = bundles.id
 WHERE bundles.owner_user_id IS NULL OR (bundles.approved_version > 0 AND bundles.removed_at IS NULL)
 ORDER BY
     bundles.owner_user_id IS NOT NULL,
     CASE WHEN bundles.owner_user_id IS NULL THEN bundle_listings.position END,
-    (SELECT count(*) FROM bundle_installs WHERE bundle_installs.bundle_id = bundles.id) DESC,
+    COALESCE(bundle_install_counts.total, 0) DESC,
     bundles.id
 LIMIT $1
 `
@@ -597,24 +698,27 @@ func (q *Queries) GetOfficialBundleVersionNotes(ctx context.Context) ([]GetOffic
 
 const getOfficialBundlesCurrentVersion = `-- name: GetOfficialBundlesCurrentVersion :many
 SELECT
-    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup,
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
     bundle_listings.bundle_id, bundle_listings.icon, bundle_listings.category, bundle_listings.about, bundle_listings.faq, bundle_listings.setup, bundle_listings.position, bundle_listings.updated_at, bundle_listings.name, bundle_listings.description,
     bundle_versions.content,
-    (SELECT count(*) FROM bundle_installs WHERE bundle_installs.bundle_id = bundles.id)::int AS install_count,
+    COALESCE(bundle_install_counts.total, 0)::int AS install_count,
+    COALESCE(bundle_install_counts.active, 0)::int AS active_install_count,
     (SELECT count(*) FROM bundle_stars WHERE bundle_stars.bundle_id = bundles.id)::int AS star_count
 FROM bundles
 JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
 JOIN bundle_versions ON bundle_versions.bundle_id = bundles.id AND bundle_versions.version = bundles.version
+LEFT JOIN bundle_install_counts ON bundle_install_counts.bundle_id = bundles.id
 WHERE bundles.owner_user_id IS NULL
 ORDER BY bundle_listings.position, bundles.id
 `
 
 type GetOfficialBundlesCurrentVersionRow struct {
-	Bundle        Bundle
-	BundleListing BundleListing
-	Content       []byte
-	InstallCount  int32
-	StarCount     int32
+	Bundle             Bundle
+	BundleListing      BundleListing
+	Content            []byte
+	InstallCount       int32
+	ActiveInstallCount int32
+	StarCount          int32
 }
 
 func (q *Queries) GetOfficialBundlesCurrentVersion(ctx context.Context) ([]GetOfficialBundlesCurrentVersionRow, error) {
@@ -642,6 +746,8 @@ func (q *Queries) GetOfficialBundlesCurrentVersion(ctx context.Context) ([]GetOf
 			&i.Bundle.Category,
 			&i.Bundle.About,
 			&i.Bundle.Setup,
+			&i.Bundle.StaffPickedAt,
+			&i.Bundle.Featurable,
 			&i.BundleListing.BundleID,
 			&i.BundleListing.Icon,
 			&i.BundleListing.Category,
@@ -654,7 +760,78 @@ func (q *Queries) GetOfficialBundlesCurrentVersion(ctx context.Context) ([]GetOf
 			&i.BundleListing.Description,
 			&i.Content,
 			&i.InstallCount,
+			&i.ActiveInstallCount,
 			&i.StarCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getUncheckedFeaturableBundles = `-- name: GetUncheckedFeaturableBundles :many
+SELECT
+    bundles.id, bundles.name, bundles.description, bundles.owner_user_id, bundles.version, bundles.created_at, bundles.updated_at, bundles.source_app_id, bundles.approved_version, bundles.removed_at, bundles.removed_reason, bundles.icon, bundles.category, bundles.about, bundles.setup, bundles.staff_picked_at, bundles.featurable,
+    bundle_listings.bundle_id, bundle_listings.icon, bundle_listings.category, bundle_listings.about, bundle_listings.faq, bundle_listings.setup, bundle_listings.position, bundle_listings.updated_at, bundle_listings.name, bundle_listings.description,
+    bundle_versions.content
+FROM bundles
+JOIN bundle_listings ON bundle_listings.bundle_id = bundles.id
+JOIN bundle_versions ON bundle_versions.bundle_id = bundles.id AND bundle_versions.version = bundles.approved_version
+WHERE bundles.owner_user_id IS NOT NULL AND bundles.removed_at IS NULL AND bundles.featurable IS NULL
+ORDER BY bundles.id
+LIMIT $1
+`
+
+type GetUncheckedFeaturableBundlesRow struct {
+	Bundle        Bundle
+	BundleListing BundleListing
+	Content       []byte
+}
+
+// Users' bundles listed in the marketplace that the Featured check didn't
+// check yet, with their approved version.
+func (q *Queries) GetUncheckedFeaturableBundles(ctx context.Context, limit int32) ([]GetUncheckedFeaturableBundlesRow, error) {
+	rows, err := q.db.Query(ctx, getUncheckedFeaturableBundles, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetUncheckedFeaturableBundlesRow
+	for rows.Next() {
+		var i GetUncheckedFeaturableBundlesRow
+		if err := rows.Scan(
+			&i.Bundle.ID,
+			&i.Bundle.Name,
+			&i.Bundle.Description,
+			&i.Bundle.OwnerUserID,
+			&i.Bundle.Version,
+			&i.Bundle.CreatedAt,
+			&i.Bundle.UpdatedAt,
+			&i.Bundle.SourceAppID,
+			&i.Bundle.ApprovedVersion,
+			&i.Bundle.RemovedAt,
+			&i.Bundle.RemovedReason,
+			&i.Bundle.Icon,
+			&i.Bundle.Category,
+			&i.Bundle.About,
+			&i.Bundle.Setup,
+			&i.Bundle.StaffPickedAt,
+			&i.Bundle.Featurable,
+			&i.BundleListing.BundleID,
+			&i.BundleListing.Icon,
+			&i.BundleListing.Category,
+			&i.BundleListing.About,
+			&i.BundleListing.Faq,
+			&i.BundleListing.Setup,
+			&i.BundleListing.Position,
+			&i.BundleListing.UpdatedAt,
+			&i.BundleListing.Name,
+			&i.BundleListing.Description,
+			&i.Content,
 		); err != nil {
 			return nil, err
 		}
@@ -678,7 +855,7 @@ func (q *Queries) LockBundleOwner(ctx context.Context, ownerUserID string) error
 }
 
 const setBundleApprovedVersion = `-- name: SetBundleApprovedVersion :exec
-UPDATE bundles SET approved_version = $1 WHERE id = $2
+UPDATE bundles SET approved_version = $1, featurable = NULL WHERE id = $2
 `
 
 type SetBundleApprovedVersionParams struct {
@@ -686,9 +863,47 @@ type SetBundleApprovedVersionParams struct {
 	ID              string
 }
 
+// The Featured check runs again on what was approved.
 func (q *Queries) SetBundleApprovedVersion(ctx context.Context, arg SetBundleApprovedVersionParams) error {
 	_, err := q.db.Exec(ctx, setBundleApprovedVersion, arg.ApprovedVersion, arg.ID)
 	return err
+}
+
+const setBundleFeaturable = `-- name: SetBundleFeaturable :exec
+UPDATE bundles SET featurable = $1
+WHERE id = $2 AND approved_version = $3
+`
+
+type SetBundleFeaturableParams struct {
+	Featurable      pgtype.Bool
+	ID              string
+	ApprovedVersion pgtype.Int4
+}
+
+// Only if the version is still the approved one, so a check of an older one
+// doesn't count for a newer one.
+func (q *Queries) SetBundleFeaturable(ctx context.Context, arg SetBundleFeaturableParams) error {
+	_, err := q.db.Exec(ctx, setBundleFeaturable, arg.Featurable, arg.ID, arg.ApprovedVersion)
+	return err
+}
+
+const setBundleStaffPickedAt = `-- name: SetBundleStaffPickedAt :execrows
+UPDATE bundles SET staff_picked_at = $1
+WHERE id = $2 AND owner_user_id IS NOT NULL AND removed_at IS NULL
+`
+
+type SetBundleStaffPickedAtParams struct {
+	StaffPickedAt pgtype.Timestamp
+	ID            string
+}
+
+// Only users' bundles that weren't taken down can be picked.
+func (q *Queries) SetBundleStaffPickedAt(ctx context.Context, arg SetBundleStaffPickedAtParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setBundleStaffPickedAt, arg.StaffPickedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setBundleVersionNotes = `-- name: SetBundleVersionNotes :exec
@@ -748,7 +963,7 @@ UPDATE bundles SET
     version = $1,
     updated_at = $2
 WHERE id = $3 AND version = $4
-RETURNING id, name, description, owner_user_id, version, created_at, updated_at, source_app_id, approved_version, removed_at, removed_reason, icon, category, about, setup
+RETURNING id, name, description, owner_user_id, version, created_at, updated_at, source_app_id, approved_version, removed_at, removed_reason, icon, category, about, setup, staff_picked_at, featurable
 `
 
 type UpdateBundleVersionParams struct {
@@ -784,6 +999,8 @@ func (q *Queries) UpdateBundleVersion(ctx context.Context, arg UpdateBundleVersi
 		&i.Category,
 		&i.About,
 		&i.Setup,
+		&i.StaffPickedAt,
+		&i.Featurable,
 	)
 	return i, err
 }

@@ -82,7 +82,12 @@ func Export(name string, items ExportItems, shared []string) (*Bundle, error) {
 		})
 	}
 	for _, v := range items.Variables {
-		b.Variables = append(b.Variables, Variable{ID: v.ID, Name: v.Name, Scoped: v.Scoped})
+		b.Variables = append(b.Variables, Variable{
+			ID:            v.ID,
+			Name:          v.Name,
+			Scoped:        v.Scoped,
+			MaxAgeSeconds: v.MaxAgeSeconds,
+		})
 	}
 
 	return b, nil
@@ -102,9 +107,12 @@ func (b *Bundle) addParameter(p flow.FlowParameter, shared bool) {
 			Description: p.Description,
 			Type:        p.Type,
 			Required:    p.Required,
+			Options:     slices.Clone(p.Options),
 		})
 	}
-	if bp := &b.Parameters[i]; shared && bp.Default == "" && !bp.Type.Picked() && strings.TrimSpace(p.Value) != "" {
+	// A flow can have other dropdown options than the first one with the key,
+	// so its value has to fit the parameter of the bundle.
+	if bp := &b.Parameters[i]; shared && bp.Default == "" && !bp.Type.Picked() && strings.TrimSpace(p.Value) != "" && bp.flowParameter().CheckValue(p.Value) == nil {
 		bp.Default = p.Value
 	}
 }

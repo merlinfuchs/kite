@@ -19,6 +19,7 @@ import (
 	"github.com/diamondburned/arikawa/v3/utils/json/option"
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/kitecloud/kite/kite-service/pkg/eval"
+	"github.com/kitecloud/kite/kite-service/pkg/js"
 	"github.com/kitecloud/kite/kite-service/pkg/message"
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
 	"github.com/kitecloud/kite/kite-service/pkg/schedule"
@@ -73,6 +74,16 @@ func (d FlowData) WithCommandName(name string) FlowData {
 	return d
 }
 
+// CommandType is the type in Discord of the flow's command.
+func (d FlowData) CommandType() discord.CommandType {
+	for _, node := range d.Nodes {
+		if node.Type == FlowNodeTypeEntryCommand {
+			return node.Data.CommandType.Discord()
+		}
+	}
+	return discord.ChatInputCommand
+}
+
 func (d FlowData) Validate() error {
 	return validation.ValidateStruct(&d,
 		validation.Field(&d.Nodes),
@@ -110,24 +121,41 @@ const (
 	FlowParameterTypeTextarea FlowParameterType = "textarea"
 	FlowParameterTypeChannel  FlowParameterType = "channel"
 	FlowParameterTypeRole     FlowParameterType = "role"
+	// A channel category, like the one tickets are created in.
+	FlowParameterTypeCategory FlowParameterType = "category"
+	// A forum or media channel, like the one Create forum post posts in.
+	FlowParameterTypeForum FlowParameterType = "forum"
 	// Yes or no, picked from a menu. The value is true or false.
 	FlowParameterTypeBoolean FlowParameterType = "boolean"
+	// A value picked from a list of options.
+	FlowParameterTypeDropdown FlowParameterType = "dropdown"
 )
 
-// Picked is whether the value is picked from a server, as the ID of a channel
-// or role.
+// MaxParameterOptions is how many options a dropdown parameter can have, as
+// many as a Discord select menu.
+const MaxParameterOptions = 25
+
+type FlowParameterOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Picked is whether the value is picked from a server, as the ID of a channel,
+// category, forum or role.
 func (t FlowParameterType) Picked() bool {
-	return t == FlowParameterTypeChannel || t == FlowParameterTypeRole
+	return t == FlowParameterTypeChannel || t == FlowParameterTypeCategory || t == FlowParameterTypeForum || t == FlowParameterTypeRole
 }
 
 // FlowParameter is a value the blocks of a flow use as {{params.<key>}}.
 type FlowParameter struct {
-	Key         string            `json:"key"`
-	Label       string            `json:"label,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Type        FlowParameterType `json:"type"`
-	Required    bool              `json:"required,omitempty"`
-	// Value is the ID of the channel or role for those types.
+	Key         string                `json:"key"`
+	Label       string                `json:"label,omitempty"`
+	Description string                `json:"description,omitempty"`
+	Type        FlowParameterType     `json:"type"`
+	Required    bool                  `json:"required,omitempty"`
+	Options     []FlowParameterOption `json:"options,omitempty"`
+	// Value is the selected option, boolean, or channel/category/role ID,
+	// depending on the type.
 	Value string `json:"value"`
 }
 
@@ -141,8 +169,39 @@ func (p FlowParameter) Validate() error {
 			FlowParameterTypeTextarea,
 			FlowParameterTypeChannel,
 			FlowParameterTypeRole,
+			FlowParameterTypeCategory,
+			FlowParameterTypeForum,
 			FlowParameterTypeBoolean,
+			FlowParameterTypeDropdown,
 		)),
+		validation.Field(&p.Options, validation.By(func(any) error {
+			if p.Type != FlowParameterTypeDropdown {
+				if len(p.Options) > 0 {
+					return errors.New("options are only allowed for a dropdown")
+				}
+				return nil
+			}
+			if len(p.Options) == 0 {
+				return errors.New("a dropdown must have at least one option")
+			}
+			if len(p.Options) > MaxParameterOptions {
+				return fmt.Errorf("a dropdown can have at most %d options", MaxParameterOptions)
+			}
+			seen := make(map[string]bool, len(p.Options))
+			for _, option := range p.Options {
+				if strings.TrimSpace(option.Label) == "" || strings.TrimSpace(option.Value) == "" {
+					return errors.New("dropdown option labels and values can't be blank")
+				}
+				if utf8.RuneCountInString(option.Label) > 100 || utf8.RuneCountInString(option.Value) > 100 {
+					return errors.New("dropdown option labels and values can't be longer than 100 characters")
+				}
+				if seen[option.Value] {
+					return errors.New("dropdown option values must be unique")
+				}
+				seen[option.Value] = true
+			}
+			return nil
+		})),
 		validation.Field(&p.Value, validation.Length(0, 4000), validation.By(func(any) error {
 			return p.CheckValue(p.Value)
 		})),
@@ -202,6 +261,9 @@ const (
 	FlowNodeTypeActionGuildGet              FlowNodeType = "action_guild_get"
 	FlowNodeTypeActionMessageGet            FlowNodeType = "action_message_get"
 	FlowNodeTypeActionRobloxUserGet         FlowNodeType = "action_roblox_user_get"
+	FlowNodeTypeActionBloxlinkUserGet       FlowNodeType = "action_bloxlink_user_get"
+	FlowNodeTypeActionBloxlinkMemberList    FlowNodeType = "action_bloxlink_member_list"
+	FlowNodeTypeActionBloxlinkUserUpdate    FlowNodeType = "action_bloxlink_user_update"
 	FlowNodeTypeActionHTTPRequest           FlowNodeType = "action_http_request"
 	FlowNodeTypeActionDiscordAPIRequest     FlowNodeType = "action_discord_api_request"
 	FlowNodeTypeActionAIChatCompletion      FlowNodeType = "action_ai_chat_completion"
@@ -209,12 +271,14 @@ const (
 	FlowNodeTypeActionAIScore               FlowNodeType = "action_ai_score"
 	FlowNodeTypeActionAITranslate           FlowNodeType = "action_ai_translate"
 	FlowNodeTypeActionExpressionEvaluate    FlowNodeType = "action_expression_evaluate"
+	FlowNodeTypeActionJavaScriptRun         FlowNodeType = "action_javascript_run"
 	FlowNodeTypeActionRandomGenerate        FlowNodeType = "action_random_generate"
 	FlowNodeTypeActionValueLookup           FlowNodeType = "action_value_lookup"
 	FlowNodeTypeActionLog                   FlowNodeType = "action_log"
 	FlowNodeTypeActionVariableSet           FlowNodeType = "action_variable_set"
 	FlowNodeTypeActionVariableDelete        FlowNodeType = "action_variable_delete"
 	FlowNodeTypeActionVariableGet           FlowNodeType = "action_variable_get"
+	FlowNodeTypeActionVariableList          FlowNodeType = "action_variable_list"
 	FlowNodeTypeActionVoiceChannelJoin      FlowNodeType = "action_voice_channel_join"
 	FlowNodeTypeActionVoiceChannelLeave     FlowNodeType = "action_voice_channel_leave"
 	FlowNodeTypeActionVoiceAudioPlay        FlowNodeType = "action_voice_audio_play"
@@ -248,6 +312,13 @@ const (
 	FlowNodeTypeControlAICheck               FlowNodeType = "control_ai_check"
 
 	FlowNodeTypeSuspendResponseModal FlowNodeType = "suspend_response_modal"
+	FlowNodeTypeSuspendWaitMessage   FlowNodeType = "suspend_wait_message"
+	FlowNodeTypeSuspendWaitReaction  FlowNodeType = "suspend_wait_reaction"
+
+	// Roblox group blocks
+	FlowNodeTypeActionRobloxGroupMemberGet          FlowNodeType = "action_roblox_group_member_get"
+	FlowNodeTypeActionRobloxGroupMemberRoleEdit     FlowNodeType = "action_roblox_group_member_role_edit"
+	FlowNodeTypeActionRobloxGroupJoinRequestRespond FlowNodeType = "action_roblox_group_join_request_respond"
 )
 
 // EventTypeScheduleCron is the event type of listeners that run on a cron
@@ -306,7 +377,8 @@ type FlowNodeData struct {
 	TemporaryName string `json:"temporary_name,omitempty"`
 
 	// Command Entry
-	CommandArgumentOrder []string `json:"command_argument_order,omitempty"`
+	CommandType          CommandType `json:"command_type,omitempty"`
+	CommandArgumentOrder []string    `json:"command_argument_order,omitempty"`
 
 	// Command Argument
 	CommandArgumentType      CommandArgumentType         `json:"command_argument_type,omitempty"`
@@ -383,15 +455,27 @@ type FlowNodeData struct {
 	RoleTarget string    `json:"role_target,omitempty"`
 	RoleData   *RoleData `json:"role_data,omitempty"`
 
-	// Roblox User Get
+	// Roblox User Get, and the user of the Roblox group blocks
 	RobloxUserTarget string           `json:"roblox_user_target,omitempty"`
 	RobloxLookupMode RobloxLookupType `json:"roblox_lookup_mode,omitempty"`
+
+	// Roblox Group Member Get, Role Edit, Join Request Respond
+	RobloxGroupID           string                  `json:"roblox_group_id,omitempty"`
+	RobloxGroupRole         string                  `json:"roblox_group_role,omitempty"`
+	RobloxGroupRoleMode     RobloxGroupRoleMode     `json:"roblox_group_role_mode,omitempty"`
+	RobloxJoinRequestAction RobloxJoinRequestAction `json:"roblox_join_request_action,omitempty"`
 
 	// Variable Set, Delete
 	VariableID        string                     `json:"variable_id,omitempty"`
 	VariableScope     string                     `json:"variable_scope,omitempty"`
 	VariableValue     string                     `json:"variable_value,omitempty"`
 	VariableOperation provider.VariableOperation `json:"variable_operation,omitempty"`
+
+	// Variable List
+	VariableSort        provider.VariableListSort `json:"variable_sort,omitempty"`
+	VariableScopePrefix string                    `json:"variable_scope_prefix,omitempty"`
+	VariableLimit       string                    `json:"variable_limit,omitempty"`
+	VariableSkip        string                    `json:"variable_skip,omitempty"`
 
 	// HTTP Request
 	HTTPRequestData *HTTPRequestData `json:"http_request_data,omitempty"`
@@ -444,10 +528,13 @@ type FlowNodeData struct {
 	EventScheduleCron string `json:"event_schedule_cron,omitempty"`
 
 	// Event Filter
-	EventFilterTarget     EventFilterTarget `json:"event_filter_target,omitempty"`
-	EventFilterMode       ComparsionMode    `json:"event_filter_mode,omitempty"`
-	EventFilterValue      string            `json:"event_filter_value,omitempty"`
-	EventFilterIgnoreCase bool              `json:"event_filter_ignore_case,omitempty"`
+	EventFilterTarget EventFilterTarget `json:"event_filter_target,omitempty"`
+	EventFilterMode   ComparsionMode    `json:"event_filter_mode,omitempty"`
+	EventFilterValue  string            `json:"event_filter_value,omitempty"`
+	// More values to compare against. The event passes if it matches any of
+	// the values, or with not equal if it matches none of them.
+	EventFilterValues     []string `json:"event_filter_values,omitempty"`
+	EventFilterIgnoreCase bool     `json:"event_filter_ignore_case,omitempty"`
 
 	// Log
 	LogLevel   provider.LogLevel `json:"log_level,omitempty"`
@@ -455,6 +542,9 @@ type FlowNodeData struct {
 
 	// Expression Evaluate
 	Expression string `json:"expression,omitempty"`
+
+	// Run JavaScript
+	JavaScriptData *JavaScriptData `json:"javascript_data,omitempty"`
 
 	// Value Lookup
 	LookupValue      string         `json:"lookup_value,omitempty"`
@@ -473,6 +563,11 @@ type FlowNodeData struct {
 	LoopCount string `json:"loop_count,omitempty"`
 	// Sleep
 	SleepDurationSeconds string `json:"sleep_duration_seconds,omitempty"`
+
+	// Wait for message, Wait for reaction
+	WaitFrom           WaitFrom     `json:"wait_from,omitempty"`
+	WaitLocation       WaitLocation `json:"wait_location,omitempty"`
+	WaitTimeoutSeconds string       `json:"wait_timeout_seconds,omitempty"`
 }
 
 // flowNodeDataFields maps the JSON names of FlowNodeData's fields to their
@@ -606,11 +701,20 @@ func (d FlowNodeData) Validate(nodeType FlowNodeType) error {
 		// Command Entry
 		validation.Field(&d.Name, validation.When(nodeType == FlowNodeTypeEntryCommand,
 			validation.Required,
+			notBlank,
 			validation.Length(1, 32),
-			validation.Match(commandNameRe).
-				Error("must be lowercase without special characters and up to two spaces"),
+			validation.When(
+				d.CommandType.Discord() == discord.ChatInputCommand,
+				validation.Match(commandNameRe).
+					Error("must be lowercase without special characters and up to two spaces"),
+			),
 		)),
-		validation.Field(&d.Description, validation.When(nodeType == FlowNodeTypeEntryCommand,
+		validation.Field(&d.CommandType, validation.When(nodeType == FlowNodeTypeEntryCommand,
+			validation.In("", CommandTypeChatInput, CommandTypeUser, CommandTypeMessage),
+		)),
+		validation.Field(&d.Description, validation.When(
+			nodeType == FlowNodeTypeEntryCommand &&
+				d.CommandType.Discord() == discord.ChatInputCommand,
 			validation.Required,
 			notBlank,
 			validation.Length(1, 100),
@@ -698,6 +802,12 @@ func (d FlowNodeData) Validate(nodeType FlowNodeType) error {
 			validation.Required,
 		)),
 
+		// Run JavaScript
+		validation.Field(&d.JavaScriptData, validation.When(
+			nodeType == FlowNodeTypeActionJavaScriptRun,
+			validation.Required,
+		)),
+
 		// Expression Evaluate
 		// Bounded for every node type rather than just entry nodes: an oversized
 		// expression is a resource-exhaustion risk at execution time, not just a
@@ -716,6 +826,13 @@ func (d FlowNodeData) Validate(nodeType FlowNodeType) error {
 		)),
 		validation.Field(&d.LookupRows, validation.Length(0, maxLookupRows)),
 		validation.Field(&d.LookupDefault, validation.Length(0, maxLookupTextLength)),
+
+		// Variable List
+		// An empty sort means VariableListSortValueDesc, the default the
+		// editor shows.
+		validation.Field(&d.VariableSort, validation.When(nodeType == FlowNodeTypeActionVariableList,
+			validation.In(anys(provider.VariableListSorts)...),
+		)),
 
 		// Command Cooldown
 		// An empty scope means CooldownScopeUser, the default the editor shows.
@@ -830,11 +947,54 @@ const (
 	CommandContextTypePrivateChannel CommandContextType = "private_channel"
 )
 
+type CommandType string
+
+const (
+	CommandTypeChatInput CommandType = "chat_input"
+	CommandTypeUser      CommandType = "user"
+	CommandTypeMessage   CommandType = "message"
+)
+
+// Discord is the type of the command in Discord. Commands saved before there
+// were types have none and are slash commands.
+func (t CommandType) Discord() discord.CommandType {
+	switch t {
+	case CommandTypeUser:
+		return discord.UserCommand
+	case CommandTypeMessage:
+		return discord.MessageCommand
+	default:
+		return discord.ChatInputCommand
+	}
+}
+
 type CommandDisabledIntegrationType string
 
 const (
 	CommandDisabledIntegrationTypeGuildInstall CommandDisabledIntegrationType = "guild_install"
 	CommandDisabledIntegrationTypeUserInstall  CommandDisabledIntegrationType = "user_install"
+)
+
+// WaitFrom is whose message or reaction a wait block waits for.
+type WaitFrom string
+
+const (
+	// WaitFromUser waits for the user in user_target, or the user the flow
+	// runs for. It's the default.
+	WaitFromUser WaitFrom = "user"
+	// WaitFromAnyone waits for anyone but bots.
+	WaitFromAnyone WaitFrom = "anyone"
+)
+
+// WaitLocation is where a wait block waits.
+type WaitLocation string
+
+const (
+	// WaitLocationChannel waits in channel_target, or the channel the flow
+	// runs in. It's the default.
+	WaitLocationChannel WaitLocation = "channel"
+	// WaitLocationDM waits in the DMs of the user with the bot.
+	WaitLocationDM WaitLocation = "dm"
 )
 
 type EventFilterTarget string
@@ -851,7 +1011,8 @@ const (
 	EventFilterTypeMessageMentionsBot   EventFilterTarget = "message_mentions_bot"
 	EventFilterTypeUserIsBot            EventFilterTarget = "user_is_bot"
 	// The action of an audit log entry, see auditlog.Action.
-	EventFilterTypeAuditLogAction EventFilterTarget = "audit_log_action"
+	EventFilterTypeAuditLogAction   EventFilterTarget = "audit_log_action"
+	EventFilterTypeVoiceStateAction EventFilterTarget = "voice_state_action"
 	// The action AutoMod took, see guildevent.AutoModAction.ActionName.
 	EventFilterTypeAutoModAction EventFilterTarget = "automod_action"
 )
@@ -872,6 +1033,22 @@ type RobloxLookupType string
 const (
 	RobloxLookupTypeID   RobloxLookupType = "id"
 	RobloxLookupTypeName RobloxLookupType = "username"
+)
+
+type RobloxGroupRoleMode string
+
+const (
+	// The member has only this role afterwards.
+	RobloxGroupRoleModeSet    RobloxGroupRoleMode = "set"
+	RobloxGroupRoleModeAdd    RobloxGroupRoleMode = "add"
+	RobloxGroupRoleModeRemove RobloxGroupRoleMode = "remove"
+)
+
+type RobloxJoinRequestAction string
+
+const (
+	RobloxJoinRequestActionAccept  RobloxJoinRequestAction = "accept"
+	RobloxJoinRequestActionDecline RobloxJoinRequestAction = "decline"
 )
 
 // maxLookupRows is the most rows a lookup block can have. Every row's key is
@@ -917,9 +1094,20 @@ type ServerProfileData struct {
 	AvatarURL *string `json:"avatar_url,omitempty"`
 	BannerURL *string `json:"banner_url,omitempty"`
 	Bio       *string `json:"bio,omitempty"`
+	// NameStyle changes the style of the bot's name, the bot's own has none.
+	NameStyle *NameStyleData `json:"name_style,omitempty"`
 	// Reset resets the whole profile to the bot's own, the other fields are
 	// ignored then.
 	Reset bool `json:"reset,omitempty"`
+}
+
+type NameStyleData struct {
+	// Font and Effect are keys of provider.NameStyleFonts and
+	// provider.NameStyleEffects.
+	Font   string `json:"font"`
+	Effect string `json:"effect"`
+	// Colors are hex colors like #5865F2 or numbers, with placeholders.
+	Colors []string `json:"colors"`
 }
 
 type ChannelData struct {
@@ -993,7 +1181,15 @@ func (d *ChannelData) ToCreateChannelData(ctx context.Context, evalCtx eval.Cont
 	if err != nil {
 		return res, err
 	}
-	res.Position = option.NewInt(int(position.Int()))
+	// An empty position keeps the channel where it is, 0 would move it to the
+	// top.
+	if raw := strings.TrimSpace(position.String()); raw != "" {
+		pos, err := strconv.Atoi(raw)
+		if err != nil {
+			return res, fmt.Errorf("position %q is not a whole number", raw)
+		}
+		res.Position = option.NewInt(pos)
+	}
 
 	if channelTypeSupportsRateLimitPerUser(res.Type) {
 		seconds, ok, err := d.EvalRateLimitPerUser(ctx, evalCtx)
@@ -1290,6 +1486,105 @@ type AIDecisionData struct {
 	Levels []string `json:"levels,omitempty"`
 }
 
+type JavaScriptData struct {
+	// The body of a function with the parameter input. Placeholders in it
+	// aren't evaluated, they would let anyone who can put text in them run
+	// code. Values go in through inputs.
+	Code   string            `json:"code,omitempty"`
+	Inputs []JavaScriptInput `json:"inputs,omitempty"`
+	// The stored variables the code can use, by the names it uses for them.
+	Variables []JavaScriptVariable `json:"variables,omitempty"`
+}
+
+// MaxJavaScriptVariables is how many stored variables a Run JavaScript block
+// can use.
+const MaxJavaScriptVariables = 10
+
+// JavaScriptVariable is a stored variable the code uses as name, like
+// variables.get({name: "xp"}). The name stays the same when the variable is
+// renamed, or gets another ID when a template is added.
+type JavaScriptVariable struct {
+	Name       string `json:"name"`
+	VariableID string `json:"variable_id,omitempty"`
+}
+
+type JavaScriptInput struct {
+	// Property of input in the code.
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
+}
+
+func (d JavaScriptData) Validate() error {
+	return validation.ValidateStruct(&d,
+		validation.Field(&d.Code, validation.Required, validation.Length(1, js.MaxCodeLength)),
+		validation.Field(&d.Inputs, validation.Length(0, js.MaxInputs), validation.By(func(value any) error {
+			names := map[string]bool{}
+			for _, input := range value.([]JavaScriptInput) {
+				if !ParameterKeyPattern.MatchString(input.Name) || len(input.Name) > 32 {
+					return fmt.Errorf("input name %q must start with a letter or _ and have up to 32 letters, digits and _", input.Name)
+				}
+				if names[input.Name] {
+					return fmt.Errorf("input name %q is used twice", input.Name)
+				}
+				names[input.Name] = true
+			}
+			return nil
+		})),
+		validation.Field(&d.Variables, validation.Length(0, MaxJavaScriptVariables), validation.By(func(value any) error {
+			names := map[string]bool{}
+			for _, v := range value.([]JavaScriptVariable) {
+				if !ParameterKeyPattern.MatchString(v.Name) || len(v.Name) > 32 {
+					return fmt.Errorf("variable name %q must start with a letter or _ and have up to 32 letters, digits and _", v.Name)
+				}
+				if names[v.Name] {
+					return fmt.Errorf("variable name %q is used twice", v.Name)
+				}
+				names[v.Name] = true
+			}
+			return nil
+		})),
+	)
+}
+
+// VariableIDs are the IDs of the stored variables the block uses: its
+// variable_id, and those of a Run JavaScript block's variables.
+func (d FlowNodeData) VariableIDs() []string {
+	var ids []string
+	if d.VariableID != "" {
+		ids = append(ids, d.VariableID)
+	}
+	if d.JavaScriptData != nil {
+		for _, v := range d.JavaScriptData.Variables {
+			if v.VariableID != "" {
+				ids = append(ids, v.VariableID)
+			}
+		}
+	}
+	return ids
+}
+
+// RemapVariableIDs replaces each ID of VariableIDs with what f returns for
+// it, like when a template's variables get the IDs of the app's.
+func (d *FlowNodeData) RemapVariableIDs(f func(id string) (string, error)) error {
+	var err error
+	if d.VariableID != "" {
+		if d.VariableID, err = f(d.VariableID); err != nil {
+			return err
+		}
+	}
+	if d.JavaScriptData != nil {
+		for i, v := range d.JavaScriptData.Variables {
+			if v.VariableID == "" {
+				continue
+			}
+			if d.JavaScriptData.Variables[i].VariableID, err = f(v.VariableID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 type AITranslateData struct {
 	Text string `json:"text,omitempty"`
 	// A code of aiTranslateLanguages, or a placeholder that becomes one.
@@ -1376,7 +1671,9 @@ type aiModelTier struct {
 	aiModelCost
 }
 
-// Credits for a plain completion versus one with web search.
+// Credits for a plain completion versus one with web search. A search costs
+// $0.001 through OpenRouter, or $0.01 with OpenAI's own search, plus about
+// 3,000 tokens of results.
 type aiModelCost struct {
 	Chat   int
 	Search int
@@ -1384,7 +1681,7 @@ type aiModelCost struct {
 
 // aiMaxWebSearches bounds what one web search block costs, since every search
 // is billed per call. The tiers' Search credits assume it.
-const aiMaxWebSearches = 2
+const aiMaxWebSearches = 1
 
 // aiDefaultOutputTokens and aiMaxOutputTokens cap reasoning and answer
 // together. Reasoning isn't given extra room on top: the model spends whatever
@@ -1424,19 +1721,19 @@ var aiModelTiers = map[string]aiModelTier{
 		Model:           "gpt-6-luna",
 		ReasoningEffort: "none",
 		MaxInputLength:  64000,
-		aiModelCost:     aiModelCost{Chat: 5, Search: 25},
+		aiModelCost:     aiModelCost{Chat: 5, Search: 250},
 	},
 	AIModelMedium: {
 		Model:           "gpt-6-luna",
 		ReasoningEffort: "low",
 		MaxInputLength:  64000,
-		aiModelCost:     aiModelCost{Chat: 20, Search: 100},
+		aiModelCost:     aiModelCost{Chat: 20, Search: 300},
 	},
 	AIModelLarge: {
-		Model:           "gpt-6-sol",
+		Model:           "gpt-6.1-terra",
 		ReasoningEffort: "none",
 		MaxInputLength:  8000,
-		aiModelCost:     aiModelCost{Chat: 100, Search: 500},
+		aiModelCost:     aiModelCost{Chat: 100, Search: 600},
 	},
 }
 
@@ -1559,4 +1856,13 @@ func channelTypeSupportsRateLimitPerUser(t discord.ChannelType) bool {
 // limit for the given channel type.
 func channelTypeSupportsVoice(t discord.ChannelType) bool {
 	return t == discord.GuildVoice || t == discord.GuildStageVoice
+}
+
+// anys is values for validation.In.
+func anys[T any](values []T) []any {
+	res := make([]any, len(values))
+	for i, v := range values {
+		res[i] = v
+	}
+	return res
 }

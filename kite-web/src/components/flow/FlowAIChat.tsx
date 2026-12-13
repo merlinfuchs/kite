@@ -238,7 +238,9 @@ export default memo(function FlowAIChat({
     async (content: string) => {
       const messages: FlowAIChatMessage[] = [
         ...entries
-          .filter((e) => !e.failed)
+          // A failed prompt isn't sent again, so a refused one doesn't get
+          // the prompts after it refused too.
+          .filter((e, i) => !e.failed && !entries[i + 1]?.failed)
           .map(({ role, content }) => ({ role, content })),
         { role: "user", content },
       ];
@@ -283,6 +285,7 @@ export default memo(function FlowAIChat({
             setAIChangedNodeIds(changedNodeIds);
           },
           send: (req, signal) => sendChat({ req, signal }),
+          format: usage?.format === "code" ? "code" : "edits",
           signal: abort.current?.signal,
         });
         track("flow_ai_prompt_answered", {
@@ -363,6 +366,7 @@ export default memo(function FlowAIChat({
       resolve,
       checkPending,
       store,
+      usage?.format,
     ]
   );
 
@@ -488,7 +492,7 @@ export default memo(function FlowAIChat({
               }}
               placeholder={
                 limit === 0
-                  ? "Your plan doesn't include the flow AI."
+                  ? "Your plan doesn't include Flow AI."
                   : "Ask a question or for a change..."
               }
               maxLength={4000}

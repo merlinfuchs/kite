@@ -16,13 +16,18 @@ export const capabilityGroups = [
     ],
   },
   {
-    label: "Deletes messages, reactions, channels or roles",
+    label: "Server-mutes, deafens or moves members in voice",
+    types: ["action_member_voice_edit"],
+  },
+  {
+    label: "Deletes messages, reactions, channels, roles or invites",
     types: [
       "action_message_delete",
       "action_message_bulk_delete",
       "action_message_reaction_delete",
       "action_channel_delete",
       "action_role_delete",
+      "action_invite_delete",
     ],
   },
   {
@@ -35,11 +40,23 @@ export const capabilityGroups = [
       "action_member_role_add",
       "action_member_role_remove",
       "action_member_edit",
+      "action_bloxlink_user_update",
       "action_role_create",
       "action_role_edit",
       "action_channel_create",
       "action_channel_edit",
     ],
+  },
+  {
+    label: "Changes roles in your Roblox group or answers join requests",
+    types: [
+      "action_roblox_group_member_role_edit",
+      "action_roblox_group_join_request_respond",
+    ],
+  },
+  {
+    label: "Changes your server's name and settings",
+    types: ["action_guild_edit"],
   },
   {
     label: "Creates invites to your server",
@@ -66,6 +83,11 @@ export const capabilityGroups = [
     types: ["action_discord_api_request"],
   },
   {
+    label:
+      "Runs code that can change things in Discord, use AI, and send requests to other websites",
+    types: ["action_javascript_run"],
+  },
+  {
     label: "Uses AI, which costs more credits",
     types: [
       "action_ai_chat_completion",
@@ -81,6 +103,8 @@ export const capabilityGroups = [
 // harmlessTypes are the action and control blocks that don't need to be
 // pointed out. Every one of them is in a group or here, a test checks it.
 export const harmlessTypes = [
+  "action_bloxlink_member_list",
+  "action_bloxlink_user_get",
   "action_channel_get",
   "action_cookie_api_captcha_create",
   "action_cookie_api_captcha_get",
@@ -105,13 +129,16 @@ export const harmlessTypes = [
   "action_message_reaction_create",
   "action_message_unpin",
   "action_poll_create",
+  "action_poll_end",
   "action_random_generate",
   "action_response_create",
   "action_response_defer",
   "action_response_delete",
   "action_response_edit",
+  "action_roblox_group_member_get",
   "action_roblox_user_get",
   "action_role_get",
+  "action_soundboard_sound_play",
   "action_thread_create",
   "action_thread_member_add",
   "action_thread_member_remove",
@@ -120,6 +147,7 @@ export const harmlessTypes = [
   "action_value_lookup",
   "action_variable_delete",
   "action_variable_get",
+  "action_variable_list",
   "action_variable_set",
   "action_voice_audio_play",
   "action_voice_audio_stop",

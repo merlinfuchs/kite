@@ -11,6 +11,9 @@ SELECT * FROM entitlements
 WHERE app_id = ANY(@app_ids::text[]) AND (ends_at IS NULL OR ends_at > @ends_at)
 ORDER BY created_at DESC;
 
+-- name: GetSubscriptionAppIDs :many
+SELECT app_id FROM entitlements WHERE subscription_id = $1 ORDER BY created_at DESC;
+
 -- name: UpsertSubscriptionEntitlement :one
 INSERT INTO entitlements (
     id,
@@ -20,13 +23,15 @@ INSERT INTO entitlements (
     plan_id,
     created_at,
     updated_at,
-    ends_at
+    ends_at,
+    extra_credits
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
 ON CONFLICT (subscription_id, app_id) DO UPDATE SET 
     plan_id = EXCLUDED.plan_id,
     updated_at = EXCLUDED.updated_at,
-    ends_at = EXCLUDED.ends_at
+    ends_at = EXCLUDED.ends_at,
+    extra_credits = EXCLUDED.extra_credits
 RETURNING *;
 
 -- Updates every entitlement held by the subscription. :exec, not :one, because
@@ -36,5 +41,6 @@ RETURNING *;
 UPDATE entitlements SET
     plan_id = $2,
     updated_at = $3,
-    ends_at = $4
+    ends_at = $4,
+    extra_credits = $5
 WHERE subscription_id = $1;

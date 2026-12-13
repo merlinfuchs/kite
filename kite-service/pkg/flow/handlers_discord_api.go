@@ -6,9 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
-	"github.com/kitecloud/kite/kite-service/pkg/provider"
 )
 
 func init() {
@@ -26,7 +24,7 @@ func executeActionDiscordAPIRequest(n *CompiledFlowNode, ctx *FlowContext) error
 		}
 	}
 
-	op, ok := discordAPIOperations[data.Operation]
+	op, ok := operations["discord"][data.Operation]
 	if !ok {
 		return fmt.Errorf("unknown Discord API endpoint: %s", data.Operation)
 	}
@@ -48,7 +46,7 @@ func executeActionDiscordAPIRequest(n *CompiledFlowNode, ctx *FlowContext) error
 		return err
 	}
 
-	path, err := discordAPIPath(op, pathParams, query, interactionPathParams(interaction))
+	path, err := operationPath(op, pathParams, query, interactionPathParams(interaction))
 	if err != nil {
 		return err
 	}
@@ -65,7 +63,7 @@ func executeActionDiscordAPIRequest(n *CompiledFlowNode, ctx *FlowContext) error
 		}
 	}
 
-	auditLogReason, err := ctx.EvalTemplate(n.Data.AuditLogReason)
+	auditLogReason, err := evalAuditLogReason(n, ctx)
 	if err != nil {
 		return err
 	}
@@ -76,12 +74,7 @@ func executeActionDiscordAPIRequest(n *CompiledFlowNode, ctx *FlowContext) error
 		}
 	}
 
-	resBody, err := ctx.Discord.APIRequest(ctx, provider.DiscordAPIRequest{
-		Method: op.Method,
-		Path:   path,
-		Body:   body,
-		Reason: api.AuditLogReason(auditLogReason.String()),
-	})
+	resBody, err := ctx.sendOperation(op, path, body, auditLogReason)
 	if err != nil {
 		return err
 	}

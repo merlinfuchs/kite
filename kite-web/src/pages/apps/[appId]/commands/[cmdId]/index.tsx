@@ -10,6 +10,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api/client";
 import { isNoteNode } from "@/lib/flow/notes";
 
 export default function AppCommandPage() {
@@ -66,14 +67,14 @@ export default function AppCommandPage() {
         track("command_saved", {
           blocks: data.nodes.filter((n) => !isNoteNode(n)).length,
         });
-        toast.success("Command saved!");
+        toast.success("Command saved.");
         base.current = res.data.version;
         if (changeCount.current === savedChangeCount) {
           setHasUnsavedChanges(false);
         }
         return true;
       } catch (err) {
-        toast.error(`Failed to update command: ${err}`);
+        toast.error(`Failed to update command: ${errorMessage(err)}`);
         return false;
       }
     },
@@ -98,7 +99,7 @@ export default function AppCommandPage() {
   return (
     <div className="flex min-h-[100dvh] w-full flex-col">
       <Head>
-        <title>Manage Command | Kite</title>
+        <title>Manage command | Kite</title>
       </Head>
       {cmd && (
         <FlowPage

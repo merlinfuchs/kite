@@ -30,8 +30,8 @@ export default function BaseLayout({
 }) {
   const router = useRouter();
 
-  const pageTitle = title ?? "Free Discord Bot Maker, No Coding Required";
-  const fullTitle = `Kite | ${pageTitle}`;
+  const pageTitle = title ?? "Free Discord bot maker, no coding required";
+  const fullTitle = `${pageTitle} | Kite`;
   const fullDescription =
     description ||
     "Make your own Discord bot for free with Kite. Build slash commands, buttons and events in a visual editor, no coding required. Hosted 24/7.";

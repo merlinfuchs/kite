@@ -95,16 +95,29 @@ func (h *BundleInstallHandler) HandleBundleImport(c *handler.Context, req wire.B
 		}
 	}
 
-	sel, err := selectItems(b, keys, params, "invalid_bundle_import")
+	return h.importItems(c, b, keys, params, ids, false, "invalid_bundle_import")
+}
+
+// importItems creates the items of the bundle with the keys, without linking
+// them to it, and returns what it created. ids are the messages and variables
+// of the bundle the app has already. code is the error code of items or
+// parameters that can't be added.
+func (h *BundleInstallHandler) importItems(c *handler.Context, b *bundle.Bundle, keys []string, params map[string]string, ids bundleIDs, keepIDs bool, code string) (*wire.BundleImportResponse, error) {
+	sel, err := selectItems(b, keys, params, code)
 	if err != nil {
 		return nil, err
 	}
 
-	created, items, err := h.prepareContents(c, sel, ids, null.String{})
+	created, items, err := h.prepareContents(c, sel, ids, null.String{}, keepIDs)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.bundleInstallStore.ImportBundleContents(c.Context(), created); err != nil {
+	if keepIDs {
+		err = h.bundleInstallStore.RestoreBundleContents(c.Context(), created, c.Session.UserID)
+	} else {
+		err = h.bundleInstallStore.ImportBundleContents(c.Context(), created)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("failed to import bundle: %w", err)
 	}
 
@@ -176,14 +189,17 @@ func addUsed(items *bundle.ExportItems, messages []*model.Message, variables []*
 					addMessageFlows(messages[k])
 				}
 			}
-			if id := node.Data.VariableID; id != "" && !slices.ContainsFunc(items.Variables, func(v *model.Variable) bool { return v.ID == id }) {
+			_ = node.Data.RemapVariableIDs(func(id string) (string, error) {
+				if slices.ContainsFunc(items.Variables, func(v *model.Variable) bool { return v.ID == id }) {
+					return id, nil
+				}
 				k := slices.IndexFunc(variables, func(v *model.Variable) bool { return v.ID == id })
 				if k == -1 {
-					node.Data.VariableID = ""
-				} else {
-					items.Variables = append(items.Variables, variables[k])
+					return "", nil
 				}
-			}
+				items.Variables = append(items.Variables, variables[k])
+				return id, nil
+			})
 		}
 	}
 }

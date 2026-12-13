@@ -14,7 +14,7 @@ const config: Config = {
   // For GitHub pages deployment, it is often '/<projectName>/'
   baseUrl: "/",
   // Pages are written as page.html and served without a trailing slash,
-  // which nginx redirects away, so links and canonical URLs match.
+  // which Caddy redirects away, so links and canonical URLs match.
   trailingSlash: false,
 
   // GitHub pages deployment config.
@@ -64,6 +64,8 @@ const config: Config = {
   themeConfig: {
     // Replace with your project's social card
     image: "img/logo.png",
+    // The color of link previews on Discord, like kite.onl.
+    metadata: [{ name: "theme-color", content: "#f97316" }],
     navbar: {
       title: "Kite",
       logo: {
@@ -101,7 +103,7 @@ const config: Config = {
               to: "/",
             },
             {
-              label: "Getting Started",
+              label: "Getting started",
               to: "/guides/getting-started",
             },
           ],
@@ -144,6 +146,7 @@ const config: Config = {
   plugins: [
     "./src/plugins/webpack-config.js",
     "./src/plugins/tailwind-config.js",
+    "./src/plugins/link-previews.js",
   ],
 };
 

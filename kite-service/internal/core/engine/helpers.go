@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/kitecloud/kite/kite-service/pkg/flow"
 	"github.com/kitecloud/kite/kite-service/pkg/plugin"
 	"github.com/kitecloud/kite/kite-service/pkg/provider"
+	"github.com/kitecloud/kite/kite-service/pkg/thing"
 	"github.com/openai/openai-go/v2"
 	"gopkg.in/guregu/null.v4"
 )
@@ -45,11 +47,16 @@ type Env struct {
 	HttpClient           *http.Client
 	OpenaiClient         *openai.Client
 	OpenRouterAPIKey     string
-	TokenCrypt           *util.SymmetricCrypt
-	CooldownProvider     provider.CooldownProvider
+	// OpenRouterClient is OpenRouter's API, if there's a key.
+	OpenRouterClient *openai.Client
+	TokenCrypt       *util.SymmetricCrypt
+	CooldownProvider provider.CooldownProvider
 	// Voice keeps the voice connections that play audio. Without it, flows
 	// can't play audio.
 	Voice *VoiceManager
+	// Waits knows which apps have flows that wait for a message or reaction.
+	// Without it, those flows only time out.
+	Waits *WaitTracker
 }
 
 type entityLinks struct {
@@ -58,11 +65,21 @@ type entityLinks struct {
 	MessageID         null.String
 	MessageInstanceID null.Int
 	FlowSourceID      null.String // For message templates that have multiple flows
+	// EventSource tells Discord event listeners, scheduled tasks and webhooks
+	// apart for usage records. They are all event listeners otherwise. The
+	// zero value counts as Discord.
+	EventSource model.EventSource
 }
 
 func (l entityLinks) usageRecordType() model.UsageRecordType {
 	switch {
 	case l.EventListenerID.Valid:
+		switch l.EventSource {
+		case model.EventSourceWebhook:
+			return model.UsageRecordTypeWebhookFlowExecution
+		case model.EventSourceSchedule:
+			return model.UsageRecordTypeScheduleFlowExecution
+		}
 		return model.UsageRecordTypeEventListenerFlowExecution
 	case l.MessageID.Valid:
 		return model.UsageRecordTypeMessageFlowExecution
@@ -71,10 +88,24 @@ func (l entityLinks) usageRecordType() model.UsageRecordType {
 	}
 }
 
+// FlowProviders returns the providers flows of the app run with, for test
+// runs to wrap.
+func (s Env) FlowProviders(appID string, session *state.State) flow.FlowProviders {
+	return s.flowProviders(appID, session, entityLinks{})
+}
+
+// discordProvider is the app's Discord provider. Shared apps can't change the
+// Kite bot's status or voice.
+func (s Env) discordProvider(appID string, session *state.State) *DiscordProvider {
+	p := NewDiscordProvider(appID, s.AppStore, s.FeatureProvider, s.BlockRateLimiter, s.WebhookCache, session, s.Voice)
+	p.shared = s.Config.SharedApps
+	return p
+}
+
 func (s Env) flowProviders(appID string, session *state.State, links entityLinks) flow.FlowProviders {
 	var aiProvider provider.AIProvider = &provider.MockAIProvider{}
 	if s.OpenaiClient != nil {
-		aiProvider = NewAIProvider(s.OpenaiClient)
+		aiProvider = NewAIProvider(appID, s.OpenaiClient, s.OpenRouterClient)
 	}
 
 	var decisionProvider provider.DecisionProvider = noDecisionProvider{}
@@ -88,7 +119,7 @@ func (s Env) flowProviders(appID string, session *state.State, links entityLinks
 	}
 
 	return flow.FlowProviders{
-		Discord: NewDiscordProvider(appID, s.AppStore, s.FeatureProvider, s.BlockRateLimiter, s.WebhookCache, session, s.Voice),
+		Discord: s.discordProvider(appID, session),
 		Roblox:  NewRobloxProvider(s.HttpClient),
 		Log: NewLogProvider(
 			appID,
@@ -101,15 +132,26 @@ func (s Env) flowProviders(appID string, session *state.State, links entityLinks
 		MessageTemplate: NewMessageTemplateProvider(appID, s.MessageStore, s.MessageInstanceStore),
 		Variable:        NewVariableProvider(appID, s.VariableStore, s.VariableValueStore),
 		Cooldown:        cooldownProvider,
-		ResumePoint: NewResumePointProvider(
-			s.ResumePointStore,
-			s.TokenCrypt,
-			appID,
-			links,
-		),
-		Secret:      NewSecretProvider(appID, s.AppSecretStore, s.TokenCrypt),
-		Integration: NewIntegrationProvider(appID, s.AppSecretStore, s.AppIntegrationStore, s.TokenCrypt),
+		ResumePoint:     s.resumePointProvider(appID, links),
+		Secret:          NewSecretProvider(appID, s.AppSecretStore, s.TokenCrypt),
+		Integration:     NewIntegrationProvider(appID, s.AppSecretStore, s.AppIntegrationStore, s.TokenCrypt),
 	}
+}
+
+func (s Env) resumePointProvider(appID string, links entityLinks) *ResumePointProvider {
+	p := NewResumePointProvider(
+		s.ResumePointStore,
+		s.TokenCrypt,
+		appID,
+		links,
+	)
+	p.waits = s.Waits
+	return p
+}
+
+// FlowContextData is the trigger of a flow, for test runs.
+func FlowContextData(event gateway.Event) flow.FlowContextData {
+	return flowContextData(event)
 }
 
 func flowContextData(event gateway.Event) flow.FlowContextData {
@@ -128,8 +170,20 @@ func (s Env) flowContext(
 	state *flow.FlowContextState,
 	node *flow.CompiledFlowNode,
 ) *flow.FlowContext {
-	providers := s.flowProviders(appID, session, links)
+	return s.FlowContextWithProviders(ctx, appID, session, data, s.flowProviders(appID, session, links), state, node)
+}
 
+// FlowContextWithProviders is flowContext with other providers, like the ones
+// of test runs.
+func (s Env) FlowContextWithProviders(
+	ctx context.Context,
+	appID string,
+	session *state.State,
+	data flow.FlowContextData,
+	providers flow.FlowProviders,
+	state *flow.FlowContextState,
+	node *flow.CompiledFlowNode,
+) *flow.FlowContext {
 	var evalCtx eval.Context
 	if i := data.Interaction(); i != nil {
 		evalCtx = eval.NewContextFromInteraction(i, session)
@@ -163,7 +217,7 @@ func (s Env) flowContext(
 
 	fCtx := flow.NewContext(
 		ctx,
-		30*time.Second,
+		flow.Timeout,
 		data,
 		providers,
 		flow.FlowContextLimits{
@@ -231,7 +285,9 @@ func (s Env) executeFlowEvent(
 }
 
 // executeFlowAfterSleep continues a flow after the durable sleep in node. event
-// is the interaction or event the flow ran with before it suspended.
+// is the interaction or event the flow ran with before it suspended. reply is
+// the message or reaction a flow that waits for one continues with, nil when
+// it continues after a sleep or because the wait timed out.
 func (s Env) executeFlowAfterSleep(
 	ctx context.Context,
 	appID string,
@@ -240,6 +296,7 @@ func (s Env) executeFlowAfterSleep(
 	event gateway.Event,
 	links entityLinks,
 	state *flow.FlowContextState,
+	reply *thing.Thing,
 ) {
 	defer s.recoverPanic(appID, links)
 
@@ -255,6 +312,10 @@ func (s Env) executeFlowAfterSleep(
 		fCtx.Discord.MarkInteractionResponded(interaction.ID)
 	}
 
+	if reply != nil {
+		s.finishFlowRun(appID, links, fCtx, node.ResumeWithReply(fCtx, *reply), "Failed to execute flow after wait")
+		return
+	}
 	s.finishFlowRun(appID, links, fCtx, node.ResumeAfterSleep(fCtx), "Failed to execute flow after sleep")
 }
 
@@ -301,7 +362,9 @@ func (s Env) storeLogEntry(entry model.LogEntry) {
 
 	// Create log entry which will be displayed in the dashboard
 	err := s.LogStore.CreateLogEntry(ctx, entry)
-	if err != nil {
+	// Deleted while it ran, like an event listener removed in the meantime,
+	// so there's nowhere to show the entry.
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		slog.With("error", err).With("app_id", entry.AppID).Error("Failed to create log entry from engine")
 	}
 }

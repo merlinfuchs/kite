@@ -19,6 +19,8 @@ export interface LandingPageContent {
   sections: {
     heading: string;
     body?: string;
+    // A link below the body, like to the template the section is about.
+    link?: { label: string; href: string };
     // Points with an href link to a page that tells more, like a guide.
     points?: { title: string; description: string; href?: string }[];
   }[];
@@ -36,7 +38,7 @@ function CommandList({
   return (
     <div className="rounded-xl border bg-card p-2 shadow-sm">
       <div className="px-3 pt-2 pb-1 text-xs font-semibold uppercase text-muted-foreground">
-        Your Bot
+        Your bot
       </div>
       {points.map((point, i) => (
         <div
@@ -71,7 +73,7 @@ export default function LandingPage({
           <p className="text-xl text-muted-foreground mt-6">{content.intro}</p>
           <div className="mt-8 flex flex-col md:flex-row justify-center lg:justify-start gap-4">
             <Button className="md:w-48" asChild>
-              <Link href="/apps">Get Started for Free</Link>
+              <Link href="/apps">Get started for free</Link>
             </Button>
             {content.secondaryAction && (
               <Button variant="outline" className="md:w-48" asChild>
@@ -96,6 +98,15 @@ export default function LandingPage({
               <p className="text-lg text-muted-foreground mt-4 max-w-2xl">
                 {section.body}
               </p>
+            )}
+            {section.link && (
+              <Link
+                href={section.link.href}
+                className="inline-flex items-center gap-1 mt-4 font-medium text-primary hover:underline"
+              >
+                {section.link.label}
+                <ArrowRightIcon className="w-4 h-4" />
+              </Link>
             )}
           </>
         );

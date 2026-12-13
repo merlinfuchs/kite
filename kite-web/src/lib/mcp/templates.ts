@@ -124,6 +124,7 @@ export function registerTemplateTools(
           description: p.description,
           type: p.type,
           required: p.required,
+          options: p.options,
           default: p.default,
         })),
         commands: template.commands.map((c) => ({
@@ -209,7 +210,7 @@ export function registerTemplateTools(
           .record(z.string(), z.string())
           .default({})
           .describe(
-            "Values of the parameters by their key. Channels and roles are their IDs, yes/no ones (type boolean) are true or false."
+            "Values of the parameters by their key. Channels and roles are their IDs, yes/no ones (type boolean) are true or false, and dropdowns are the value of one of their options."
           ),
         server_id: z
           .string()

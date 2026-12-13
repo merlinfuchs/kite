@@ -1,4 +1,5 @@
 import { readdirSync } from "node:fs";
+import { nodeVariableIds } from "./variableIds";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { messageSchema } from "../message/schema";
@@ -6,7 +7,11 @@ import { getTemplates, templateFiles } from "./templateFiles";
 import { parameterKeys, referencedParameters } from "./parameters";
 import {
   featuredTemplates,
+  formatParameterValue,
+  maxParameterOptions,
+  parameterValueFits,
   Template,
+  templateParameterSchema,
   templateFileSchema,
   TemplateFile,
 } from "./templates";
@@ -62,6 +67,9 @@ describe("templates", () => {
       about: t.about,
       faq: t.faq,
       setup: t.setup ?? [],
+      ...(t.shared_bot ? { shared_bot: true } : {}),
+      ...(t.shared_bot_about ? { shared_bot_about: t.shared_bot_about } : {}),
+      ...(t.intents ? { intents: t.intents } : {}),
       parameters: t.parameters,
       commands: t.commands,
       event_listeners: t.event_listeners,
@@ -79,6 +87,77 @@ describe("templates", () => {
       const res = templateFileSchema.safeParse(file);
       expect(res.error?.issues, (file as TemplateFile).id).toBeUndefined();
     }
+  });
+
+  it("validates dropdown parameter options and defaults", () => {
+    const parameter = {
+      key: "choice",
+      label: "Choice",
+      description: "Pick one",
+      type: "dropdown",
+      required: true,
+      options: [
+        { label: "First choice", value: "first" },
+        { label: "Second choice", value: "second" },
+      ],
+    };
+
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        default: "first",
+      }).success
+    ).toBe(true);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [
+          { label: "First choice", value: "same" },
+          { label: "Second choice", value: "same" },
+        ],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        default: "missing",
+      }).success
+    ).toBe(false);
+    // The service compares values as they are, so they aren't trimmed.
+    expect(
+      templateParameterSchema.parse({
+        ...parameter,
+        options: [{ label: "Fast", value: "fast " }],
+        default: "fast ",
+      }).options
+    ).toEqual([{ label: "Fast", value: "fast " }]);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: [{ label: "Blank", value: "  " }],
+      }).success
+    ).toBe(false);
+    expect(
+      templateParameterSchema.safeParse({
+        ...parameter,
+        options: Array.from({ length: maxParameterOptions + 1 }, (_, i) => ({
+          label: `Option ${i}`,
+          value: `${i}`,
+        })),
+      }).success
+    ).toBe(false);
+
+    // Values are shown as their label, and a removed option doesn't fit.
+    expect(formatParameterValue(parameter, "second")).toBe("Second choice");
+    expect(parameterValueFits(parameter, "second")).toBe(true);
+    expect(parameterValueFits(parameter, "removed")).toBe(false);
+    expect(parameterValueFits(parameter, "")).toBe(true);
   });
 
   // Apps see the notes when they update, so every new version needs some.
@@ -173,9 +252,7 @@ describe("templates", () => {
       const ids = (file.variables ?? []).map((v) => v.id);
       const used = new Set(
         templateFlows(file).flatMap((flow) =>
-          flow.nodes.flatMap((n) =>
-            typeof n.data.variable_id === "string" ? [n.data.variable_id] : []
-          )
+          flow.nodes.flatMap((n) => nodeVariableIds(n.data))
         )
       );
       expect(
@@ -228,33 +305,48 @@ describe("marketplace", () => {
     }
   });
 
-  it("features two of Kite's templates and one of a user", () => {
+  it("features staff picks and featurable templates of users, one per creator", () => {
     const official = getTemplates();
-    const user = (id: string, installs: number): Template => ({
+    const user = (
+      id: string,
+      picked: Partial<Template> = { featurable: true },
+      creator = id
+    ): Template => ({
       ...official[0]!,
       id,
-      installs,
       listed: true,
+      ...picked,
       author: {
         kind: "user",
-        discordId: id,
-        name: id,
-        username: id,
+        discordId: creator,
+        name: creator,
+        username: creator,
         avatarUrl: "",
       },
     });
-    const templates = [...official, user("tried", 5), user("new", 1)];
+    const templates = [
+      ...official.map((t) => ({ ...t, featurable: true })),
+      user("a"),
+      user("b", { staffPick: true }),
+      user("c"),
+      user("c2", { featurable: true }, "c"),
+      user("d"),
+      user("plain", {}),
+      user("unlisted", { featurable: true, listed: false }),
+    ];
 
     const featured = featuredTemplates(templates, 20000);
-    expect(featured.map((t) => t.author.kind)).toEqual([
-      "kite",
-      "user",
-      "kite",
-    ]);
-    expect(featured[1]!.id).toBe("tried");
+    expect(featured).toHaveLength(3);
+    expect(featured.every((t) => t.author.kind === "user")).toBe(true);
+    expect(featured.map((t) => t.id)).not.toContain("plain");
+    expect(featured.map((t) => t.id)).not.toContain("unlisted");
+    const creators = featured.map((t) =>
+      t.author.kind === "user" ? t.author.discordId : ""
+    );
+    expect(new Set(creators).size).toBe(3);
     expect(featuredTemplates(templates, 20000)).toEqual(featured);
     const days = new Set(
-      [20000, 20001, 20002].map((day) =>
+      [20000, 20001, 20002, 20003].map((day) =>
         featuredTemplates(templates, day)
           .map((t) => t.id)
           .join()
@@ -262,11 +354,9 @@ describe("marketplace", () => {
     );
     expect(days.size).toBeGreaterThan(1);
 
-    // Only Kite's while no user's has enough installs.
-    expect(
-      featuredTemplates([...official, user("new", 1)], 20000).map(
-        (t) => t.author.kind
-      )
-    ).toEqual(["kite", "kite", "kite"]);
+    // Nothing is featured while no user's was picked or found good enough.
+    expect(featuredTemplates([...official, user("plain", {})], 20000)).toEqual(
+      []
+    );
   });
 });

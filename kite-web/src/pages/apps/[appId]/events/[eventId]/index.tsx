@@ -10,6 +10,7 @@ import Head from "next/head";
 import { useRouter } from "next/router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/api/client";
 import { LogEntryListDrawer } from "@/components/app/LogEntryListDrawer";
 import { capitalize, eventSourceName } from "@/lib/flow/eventTypes";
 import { isNoteNode } from "@/lib/flow/notes";
@@ -74,7 +75,7 @@ export default function AppEventListenerPage() {
         toast.success(
           `${capitalize(
             name.singular
-          )} saved! It may take up to a minute for all changes to take effect.`
+          )} saved. It may take up to a minute for all changes to take effect.`
         );
         base.current = res.data.version;
         if (changeCount.current === savedChangeCount) {
@@ -82,7 +83,7 @@ export default function AppEventListenerPage() {
         }
         return true;
       } catch (err) {
-        toast.error(`Failed to update ${name.singular}: ${err}`);
+        toast.error(`Failed to update ${name.singular}: ${errorMessage(err)}`);
         return false;
       }
     },

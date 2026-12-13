@@ -55,8 +55,10 @@ import { discordEntryCommand } from "./discordEntryCommand";
 import { discordEntryComponentButton } from "./discordEntryComponentButton";
 import { discordEntryEvent } from "./discordEntryEvent";
 import { discordForumPostCreate } from "./discordForumPostCreate";
+import { discordGuildEdit } from "./discordGuildEdit";
 import { discordGuildGet } from "./discordGuildGet";
 import { discordInviteCreate } from "./discordInviteCreate";
+import { discordInviteDelete } from "./discordInviteDelete";
 import { discordMemberBan } from "./discordMemberBan";
 import { discordMemberEdit } from "./discordMemberEdit";
 import { discordMemberGet } from "./discordMemberGet";
@@ -65,6 +67,7 @@ import { discordMemberRoleAdd } from "./discordMemberRoleAdd";
 import { discordMemberRoleRemove } from "./discordMemberRoleRemove";
 import { discordMemberTimeout } from "./discordMemberTimeout";
 import { discordMemberUnban } from "./discordMemberUnban";
+import { discordMemberVoiceEdit } from "./discordMemberVoiceEdit";
 import { discordMessageBulkDelete } from "./discordMessageBulkDelete";
 import { discordMessageCreate } from "./discordMessageCreate";
 import { discordPersonaMessageCreate } from "./discordPersonaMessageCreate";
@@ -84,6 +87,7 @@ import { discordOptionCommandCooldown } from "./discordOptionCommandCooldown";
 import { discordOptionCommandPermissions } from "./discordOptionCommandPermissions";
 import { discordOptionEventFilter } from "./discordOptionEventFilter";
 import { discordPollCreate } from "./discordPollCreate";
+import { discordPollEnd } from "./discordPollEnd";
 import { discordPrivateMessageCreate } from "./discordPrivateMessageCreate";
 import { discordResponseCreate } from "./discordResponseCreate";
 import { discordResponseDefer } from "./discordResponseDefer";
@@ -97,6 +101,8 @@ import { discordServerLeave } from "./discordServerLeave";
 import { discordServerProfileEdit } from "./discordServerProfileEdit";
 import { discordStatusSet } from "./discordStatusSet";
 import { discordSuspendResponseModal } from "./discordSuspendResponseModal";
+import { discordSuspendWaitMessage } from "./discordSuspendWaitMessage";
+import { discordSuspendWaitReaction } from "./discordSuspendWaitReaction";
 import { discordThreadCreate } from "./discordThreadCreate";
 import { discordThreadMemberAdd } from "./discordThreadMemberAdd";
 import { discordThreadMemberRemove } from "./discordThreadMemberRemove";
@@ -106,18 +112,29 @@ import { discordVoiceChannelJoin } from "./discordVoiceChannelJoin";
 import { discordVoiceChannelLeave } from "./discordVoiceChannelLeave";
 import { discordVoiceAudioPlay } from "./discordVoiceAudioPlay";
 import { discordVoiceAudioStop } from "./discordVoiceAudioStop";
+import { discordSoundboardSoundPlay } from "./discordSoundboardSoundPlay";
 import { erlcCommandRun } from "./erlcCommandRun";
 import { erlcServerGet } from "./erlcServerGet";
 import { expressionEvaluate } from "./expressionEvaluate";
 import { httpRequest } from "./httpRequest";
+import { javascriptRun } from "./javascriptRun";
 import { log } from "./log";
 import { randomGenerate } from "./randomGenerate";
 import { robloxUserGet } from "./robloxUserGet";
+import { bloxlinkUserGet } from "./bloxlinkUserGet";
+import { bloxlinkMemberList } from "./bloxlinkMemberList";
+import { bloxlinkUserUpdate } from "./bloxlinkUserUpdate";
+import { robloxGroupMemberGet } from "./robloxGroupMemberGet";
+import { robloxGroupMemberRoleEdit } from "./robloxGroupMemberRoleEdit";
+import { robloxGroupJoinRequestRespond } from "./robloxGroupJoinRequestRespond";
 import { valueLookup } from "./valueLookup";
 import { variableDelete } from "./variableDelete";
 import { variableGet } from "./variableGet";
+import { variableList } from "./variableList";
 import { variableSet } from "./variableSet";
 import { webhookResponseCreate } from "./webhookResponseCreate";
+import { integrationApis } from "../integrations/apis";
+import { ApiOperation } from "../integrations/api";
 
 // Every block, in the order of the block explorer, then the blocks that aren't
 // in it, like entries and the branches of conditions. The flow AI's catalog
@@ -149,6 +166,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordMessageUnpin,
   discordMessagePublish,
   discordPollCreate,
+  discordPollEnd,
   discordMessageList,
   discordMessageBulkDelete,
   discordMemberBan,
@@ -165,6 +183,7 @@ export const blockDefinitions: BlockDefinition[] = [
   discordRoleEdit,
   discordRoleDelete,
   discordGuildGet,
+  discordGuildEdit,
   discordChannelCreate,
   discordChannelEdit,
   discordChannelDelete,
@@ -174,17 +193,27 @@ export const blockDefinitions: BlockDefinition[] = [
   discordThreadMemberAdd,
   discordThreadMemberRemove,
   discordInviteCreate,
+  discordInviteDelete,
   discordVoiceChannelJoin,
   discordVoiceChannelLeave,
+  discordMemberVoiceEdit,
   discordVoiceAudioPlay,
   discordVoiceAudioStop,
+  discordSoundboardSoundPlay,
   discordStatusSet,
   discordServerProfileEdit,
   discordServerLeave,
   variableSet,
   variableDelete,
   variableGet,
+  variableList,
   robloxUserGet,
+  bloxlinkUserGet,
+  bloxlinkMemberList,
+  bloxlinkUserUpdate,
+  robloxGroupMemberGet,
+  robloxGroupMemberRoleEdit,
+  robloxGroupJoinRequestRespond,
   cookieApiTranscriptCreate,
   cookieApiCardCreate,
   cookieApiQrCodeCreate,
@@ -202,6 +231,7 @@ export const blockDefinitions: BlockDefinition[] = [
   httpRequest,
   discordApiRequest,
   expressionEvaluate,
+  javascriptRun,
   randomGenerate,
   valueLookup,
   log,
@@ -215,6 +245,8 @@ export const blockDefinitions: BlockDefinition[] = [
   controlLoopExit,
   controlErrorHandler,
   controlSleep,
+  discordSuspendWaitMessage,
+  discordSuspendWaitReaction,
   controlFlowEnd,
   discordEntryCommand,
   discordEntryEvent,
@@ -227,7 +259,75 @@ export const blockDefinitions: BlockDefinition[] = [
   controlConditionItemElse,
   controlLoopEach,
   controlLoopEnd,
-];
+].map(withOperation);
+
+// Request blocks get what the spec knows from their operation in the
+// integration's api.json: their credits, the same as a call of it from code,
+// and where each field goes, its type and whether it's required.
+function withOperation(block: BlockDefinition): BlockDefinition {
+  const op = blockOperation(block);
+  if (block.run.kind !== "request" || !op) return block;
+  if (block.credits !== undefined) {
+    throw new Error(`${block.type} gets its credits from its operation`);
+  }
+  return {
+    ...block,
+    credits: op.credits,
+    fields: block.fields?.map((field) => withParam(block, op, field)),
+  };
+}
+
+function withParam(
+  block: BlockDefinition,
+  op: ApiOperation,
+  field: BlockField
+): BlockField {
+  const fail = (message: string) => {
+    throw new Error(`${block.type}.${field.name} ${message}`);
+  };
+  if (field.in) fail("gets where it goes from its operation");
+
+  // A JSON object's properties are those of the body.
+  if (field.type === "json_object") return { ...field, in: "body" };
+
+  const name = field.target ?? field.name;
+  const locations = [
+    ["path", op.path_params],
+    ["query", op.query_params],
+    ["body", op.body_params ?? []],
+  ] as const;
+  const [location, param] =
+    locations
+      .map(
+        ([location, params]) =>
+          [location, params.find((p) => p.name === name)] as const
+      )
+      .find(([, param]) => param) ?? [];
+  // Bodies that are lists or unions don't list their parameters.
+  if (!location && !(op.has_body && !op.body_params)) {
+    fail(`has no parameter ${name} in ${op.id}`);
+  }
+  const paramTypes = ["snowflake", "integer", "boolean", "string"];
+  if (!field.type && !paramTypes.includes(param?.type ?? "")) {
+    fail(`needs a type, ${name} is ${param?.type ?? "unknown"}`);
+  }
+
+  return {
+    ...field,
+    in: location ?? "body",
+    type: field.type ?? (param!.type as BlockFieldType),
+    required: field.required || (!!param?.required && !field.fallback),
+  };
+}
+
+// The operation a request block sends, from its integration's api.json.
+export function blockOperation(block: BlockDefinition | undefined) {
+  if (block?.run.kind !== "request") return undefined;
+  const { integration, operation } = block.run;
+  return integrationApis[integration]?.operations.find(
+    (o) => o.id === operation
+  );
+}
 
 const definitionsByType = new Map(blockDefinitions.map((b) => [b.type, b]));
 
@@ -270,6 +370,7 @@ const formats: Record<BlockFieldType, [RegExp, string] | null> = {
   emoji: null,
   seconds: [decimalRegex, "Must be a number of seconds"],
   seconds_until: [decimalRegex, "Must be a number of seconds"],
+  invite_code: null,
   json_object: null,
 };
 

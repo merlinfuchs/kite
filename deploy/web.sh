@@ -29,7 +29,7 @@ cd "$ROOT/kite-web"
 pnpm install --frozen-lockfile
 rm -rf .next
 pnpm run build
-# nginx serves public/ from the server's directory, so it changes with the build.
+# Caddy serves public/ from the server's directory, so it changes with the build.
 # The build already has public/logo.svg for the preview images, so the files
 # are copied into it instead of public/ being copied into it as a folder.
 cp -R public/. .next/standalone/public
@@ -67,7 +67,7 @@ wait "$snapshot_pid" || true
 # build. The previous build stays in WEB_SERVER_DIR.prev for --rollback.
 ssh -t "$DEPLOY_HOST" "set -e
   $REMOTE_SUDO
-  # The server runs as a user of its own and nginx reads public/ from it.
+  # The server runs as a user of its own and Caddy reads public/ from it.
   chmod -R go+rX '$WEB_SERVER_DIR.new'
   rm -rf '$WEB_SERVER_DIR.prev'
   if [ -n '$installed' ]; then \$S systemctl stop kite-web; fi

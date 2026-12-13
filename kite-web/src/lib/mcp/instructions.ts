@@ -8,7 +8,7 @@ import {
 
 const intro = `This server reads and builds Discord bots made with Kite, a no-code Discord bot builder. Each bot is an app. An app's commands, event listeners and message templates run flows: graphs of blocks with one entry block that starts them, like a slash command, a Discord event, a schedule, a request to a webhook URL, or a click on a button or select menu. Options configure the entry, and actions and controls run after it along the connections.
 
-Start with list_apps, then list the app's commands, event listeners or messages, and get one to see its flow. A message has a flow for each of its buttons and select menus. Use search_blocks and get_blocks to learn what a block does and what its settings mean, list_logs to see what happened when a flow ran, like errors, and get_usage for the credits the app used. IDs in a block's settings refer to the app's things: variable_id to list_variables, message_template_id to list_messages, and channel and role IDs to list_channels and list_roles. Discord calls servers guilds, so server IDs are guild IDs.`;
+Start with list_apps, then list the app's commands, event listeners or messages, and get one to see its flow. A message has a flow for each of its buttons and select menus. Use search_blocks and get_blocks to learn what a block does and what its settings mean, search_code_calls and get_code_calls for what the code of a Run JavaScript block can call, list_logs to see what happened when a flow ran, like errors, and get_usage for the credits the app used. IDs in a block's settings refer to the app's things: variable_id to list_variables, message_template_id to list_messages, and channel and role IDs to list_channels and list_roles. Discord calls servers guilds, so server IDs are guild IDs.`;
 
 const buildGuide = `To build, create commands and event listeners with their flow in one call, or change existing flows with edit_flow. Call get_flow_guide once before your first edit, it explains edits, placeholders, buttons and the rules for flows. Look up every block type you use with get_blocks first, all in one call, to set its settings exactly as its data_schema says. Changes are saved and live right away, and commands show up in Discord within a minute. If an edit or the flow it results in has problems, nothing is saved and the problems are returned: fix them and send all edits again. The user can restore earlier versions in Kite. Only delete or disable things the user asked you to, and ask before replacing a flow they built.`;
 
@@ -32,6 +32,8 @@ const discordGuide = (canWrite: boolean) =>
       : "reading a server's members. The API token can only read from Discord"
   }. Find endpoints with search_discord_api.`;
 
+const testGuide = `Test flows with test_flow after building or changing them, instead of asking the user to try them in Discord. It runs a flow with a fake trigger and changes nothing: reads from Discord are real, and it returns the blocks that ran with what they would have changed, and why Discord would reject it.`;
+
 // The instructions an MCP client gets when it connects, for what the token
 // can do. Claude Code cuts them off after 4096 characters, so how to build
 // flows is in flowGuide instead.
@@ -44,6 +46,7 @@ export function mcpInstructions(
     intro,
     canWrite ? buildGuide : readOnlyGuide,
     canReadDiscord ? discordGuide(canWriteDiscord) : "",
+    canReadDiscord ? testGuide : "",
     templatesGuide(canWrite),
     serializedFlowGuide,
     blocksGuide,

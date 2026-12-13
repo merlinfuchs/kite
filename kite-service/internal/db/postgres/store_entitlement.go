@@ -24,6 +24,10 @@ func (c *Client) Entitlements(ctx context.Context, appID string) ([]*model.Entit
 	return entitlements, nil
 }
 
+func (c *Client) SubscriptionAppIDs(ctx context.Context, subscriptionID string) ([]string, error) {
+	return c.Q.GetSubscriptionAppIDs(ctx, pgtype.Text{String: subscriptionID, Valid: true})
+}
+
 func (c *Client) ActiveEntitlementsForApps(ctx context.Context, appIDs []string, now time.Time) (map[string][]*model.Entitlement, error) {
 	rows, err := c.Q.GetActiveEntitlementsForApps(ctx, pgmodel.GetActiveEntitlementsForAppsParams{
 		AppIds: appIDs,
@@ -70,6 +74,7 @@ func (c *Client) UpsertSubscriptionEntitlement(ctx context.Context, entitlement 
 		CreatedAt:      pgtype.Timestamp{Time: entitlement.CreatedAt, Valid: true},
 		UpdatedAt:      pgtype.Timestamp{Time: entitlement.UpdatedAt, Valid: true},
 		EndsAt:         pgtype.Timestamp{Time: entitlement.EndsAt.Time, Valid: entitlement.EndsAt.Valid},
+		ExtraCredits:   int32(entitlement.ExtraCredits),
 	})
 	if err != nil {
 		return nil, err
@@ -84,6 +89,7 @@ func (c *Client) UpdateSubscriptionEntitlement(ctx context.Context, entitlement 
 		PlanID:         entitlement.PlanID,
 		UpdatedAt:      pgtype.Timestamp{Time: entitlement.UpdatedAt, Valid: true},
 		EndsAt:         pgtype.Timestamp{Time: entitlement.EndsAt.Time, Valid: entitlement.EndsAt.Valid},
+		ExtraCredits:   int32(entitlement.ExtraCredits),
 	})
 }
 
@@ -97,5 +103,6 @@ func rowToEntitlement(row pgmodel.Entitlement) *model.Entitlement {
 		CreatedAt:      row.CreatedAt.Time,
 		UpdatedAt:      row.UpdatedAt.Time,
 		EndsAt:         null.NewTime(row.EndsAt.Time, row.EndsAt.Valid),
+		ExtraCredits:   int(row.ExtraCredits),
 	}
 }

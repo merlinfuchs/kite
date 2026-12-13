@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/api/handler"
@@ -18,10 +19,16 @@ import (
 type BundleHandler struct {
 	bundleStore store.BundleStore
 	userStore   store.UserStore
+	badges      BadgeSource
 }
 
-func NewBundleHandler(bundleStore store.BundleStore, userStore store.UserStore) *BundleHandler {
-	return &BundleHandler{bundleStore: bundleStore, userStore: userStore}
+// BadgeSource works out the badges of users, see plan.PlanManager.
+type BadgeSource interface {
+	UserBadgesWithStats(ctx context.Context, userIDs []string) (map[string][]model.UserBadge, []*model.CreatorStats, error)
+}
+
+func NewBundleHandler(bundleStore store.BundleStore, userStore store.UserStore, badges BadgeSource) *BundleHandler {
+	return &BundleHandler{bundleStore: bundleStore, userStore: userStore, badges: badges}
 }
 
 // HandleBundleList lists the bundles of the marketplace, the official ones
@@ -39,11 +46,28 @@ func (h *BundleHandler) HandleBundleList(c *handler.Context) (*wire.BundleListRe
 		return nil, err
 	}
 
+	var ownerIDs []string
+	for _, b := range list {
+		if b.Owner != nil && !slices.Contains(ownerIDs, b.Owner.ID) {
+			ownerIDs = append(ownerIDs, b.Owner.ID)
+		}
+	}
+	badges, stats, err := h.badges.UserBadgesWithStats(c.Context(), ownerIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get badges: %w", err)
+	}
+	installerCounts := make(map[string]int, len(stats))
+	for _, s := range stats {
+		installerCounts[s.UserID] = s.InstallerCount
+	}
+
 	res := make([]*wire.Bundle, len(list))
 	for i, b := range list {
 		res[i] = wire.BundleToWire(b)
 		if b.Owner != nil {
 			res[i].Owner = wire.BundleOwnerToWire(b.Owner)
+			res[i].Owner.Badges = wire.UserBadgesToWire(badges[b.Owner.ID])
+			res[i].Owner.InstallerCount = installerCounts[b.Owner.ID]
 			res[i].Yours = b.OwnedBy(userID)
 		}
 	}
@@ -93,6 +117,14 @@ func (h *BundleHandler) HandleBundleGet(c *handler.Context) (*wire.BundleGetResp
 		return nil, handler.ErrNotFound("unknown_bundle", "template not found")
 	}
 
+	// The owner can load the newest version, which apps don't get before Kite
+	// approves it.
+	if c.Query("version") == "latest" && b.OwnedBy(userID) {
+		if err := bundle.LoadLatest(c.Context(), h.bundleStore, b); err != nil {
+			return nil, err
+		}
+	}
+
 	res := wire.BundleToWire(b)
 	res.Yours = b.OwnedBy(userID)
 	if b.OwnerUserID.Valid {
@@ -113,7 +145,7 @@ func (h *BundleHandler) HandleBundleStar(c *handler.Context) (*wire.BundleStarRe
 		return nil, err
 	}
 	if !b.Listed {
-		return nil, handler.ErrBadRequest("bundle_not_starrable", "only templates in the marketplace can be starred")
+		return nil, handler.ErrBadRequest("bundle_not_starrable", "only templates in the Marketplace can be starred")
 	}
 	if b.OwnedBy(c.Session.UserID) {
 		return nil, handler.ErrBadRequest("bundle_not_starrable", "you can't star your own templates")

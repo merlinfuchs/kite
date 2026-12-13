@@ -54,6 +54,8 @@ func murmurHash2_32(data []byte, seed uint32) uint32 {
 // CluserForKey returns a shard in [0, shardCount) using NGINX split_clients-compatible hashing.
 // For dynamic shard count, it maps the 32-bit hash into N equal ranges.
 // This avoids modulo bias and aligns with how split_clients percentages partition the hash space.
+// The Caddy plugin in deploy/caddy, which routes API requests to the cluster that runs the app,
+// has a copy of it. Change both or neither.
 func CluserForKey(key string, clusterCount int) int {
 	if clusterCount == 0 {
 		return 0

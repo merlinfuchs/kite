@@ -181,7 +181,7 @@ func (g *Gateway) startGateway(session *state.State, ctx context.Context) {
 		g.eventHandler.HandleEvent(g.appID, session, e)
 	})
 
-	trackDerivedEvents(session, func(e gateway.Event) {
+	TrackDerivedEvents(session, func(e gateway.Event) {
 		if g.paused() {
 			return
 		}
@@ -207,6 +207,13 @@ func (g *Gateway) startGateway(session *state.State, ctx context.Context) {
 			g.readyGuilds.Store(int64(len(e.Guilds)))
 		}
 		g.mu.Unlock()
+
+		g.storeAvatar(e.User)
+	})
+
+	// Changes made in the Developer Portal come as USER_UPDATE.
+	session.AddHandler(func(e *gateway.UserUpdateEvent) {
+		g.storeAvatar(e.User)
 	})
 
 	if err := session.Connect(ctx); err != nil && ctx.Err() == nil {
@@ -279,6 +286,11 @@ func (g *Gateway) appRequirements(ctx context.Context) (model.AppGatewayRequirem
 		PluginEventTypes:    g.pluginRegistry.EventTypesForResources(row.PluginResources),
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
+		WaitsForMessages:    row.WaitsForMessages,
+		WaitsForReactions:   row.WaitsForReactions,
+
+		WaitsInChannelsForMessages:  row.WaitsInChannelsForMessages,
+		WaitsInChannelsForReactions: row.WaitsInChannelsForReactions,
 	}, nil
 }
 

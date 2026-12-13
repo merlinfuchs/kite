@@ -12,7 +12,7 @@ import (
 )
 
 const getActiveEntitlements = `-- name: GetActiveEntitlements :many
-SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at FROM entitlements WHERE app_id = $1 AND (ends_at IS NULL OR ends_at > $2) ORDER BY created_at DESC
+SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at, extra_credits FROM entitlements WHERE app_id = $1 AND (ends_at IS NULL OR ends_at > $2) ORDER BY created_at DESC
 `
 
 type GetActiveEntitlementsParams struct {
@@ -38,6 +38,7 @@ func (q *Queries) GetActiveEntitlements(ctx context.Context, arg GetActiveEntitl
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndsAt,
+			&i.ExtraCredits,
 		); err != nil {
 			return nil, err
 		}
@@ -50,7 +51,7 @@ func (q *Queries) GetActiveEntitlements(ctx context.Context, arg GetActiveEntitl
 }
 
 const getActiveEntitlementsForApps = `-- name: GetActiveEntitlementsForApps :many
-SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at FROM entitlements
+SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at, extra_credits FROM entitlements
 WHERE app_id = ANY($1::text[]) AND (ends_at IS NULL OR ends_at > $2)
 ORDER BY created_at DESC
 `
@@ -80,6 +81,7 @@ func (q *Queries) GetActiveEntitlementsForApps(ctx context.Context, arg GetActiv
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndsAt,
+			&i.ExtraCredits,
 		); err != nil {
 			return nil, err
 		}
@@ -92,7 +94,7 @@ func (q *Queries) GetActiveEntitlementsForApps(ctx context.Context, arg GetActiv
 }
 
 const getEntitlements = `-- name: GetEntitlements :many
-SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at FROM entitlements WHERE app_id = $1 ORDER BY created_at DESC
+SELECT id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at, extra_credits FROM entitlements WHERE app_id = $1 ORDER BY created_at DESC
 `
 
 func (q *Queries) GetEntitlements(ctx context.Context, appID string) ([]Entitlement, error) {
@@ -113,6 +115,7 @@ func (q *Queries) GetEntitlements(ctx context.Context, appID string) ([]Entitlem
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.EndsAt,
+			&i.ExtraCredits,
 		); err != nil {
 			return nil, err
 		}
@@ -124,11 +127,36 @@ func (q *Queries) GetEntitlements(ctx context.Context, appID string) ([]Entitlem
 	return items, nil
 }
 
+const getSubscriptionAppIDs = `-- name: GetSubscriptionAppIDs :many
+SELECT app_id FROM entitlements WHERE subscription_id = $1 ORDER BY created_at DESC
+`
+
+func (q *Queries) GetSubscriptionAppIDs(ctx context.Context, subscriptionID pgtype.Text) ([]string, error) {
+	rows, err := q.db.Query(ctx, getSubscriptionAppIDs, subscriptionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var app_id string
+		if err := rows.Scan(&app_id); err != nil {
+			return nil, err
+		}
+		items = append(items, app_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateSubscriptionEntitlement = `-- name: UpdateSubscriptionEntitlement :exec
 UPDATE entitlements SET
     plan_id = $2,
     updated_at = $3,
-    ends_at = $4
+    ends_at = $4,
+    extra_credits = $5
 WHERE subscription_id = $1
 `
 
@@ -137,6 +165,7 @@ type UpdateSubscriptionEntitlementParams struct {
 	PlanID         string
 	UpdatedAt      pgtype.Timestamp
 	EndsAt         pgtype.Timestamp
+	ExtraCredits   int32
 }
 
 // Updates every entitlement held by the subscription. :exec, not :one, because
@@ -148,6 +177,7 @@ func (q *Queries) UpdateSubscriptionEntitlement(ctx context.Context, arg UpdateS
 		arg.PlanID,
 		arg.UpdatedAt,
 		arg.EndsAt,
+		arg.ExtraCredits,
 	)
 	return err
 }
@@ -161,14 +191,16 @@ INSERT INTO entitlements (
     plan_id,
     created_at,
     updated_at,
-    ends_at
+    ends_at,
+    extra_credits
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8) 
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) 
 ON CONFLICT (subscription_id, app_id) DO UPDATE SET 
     plan_id = EXCLUDED.plan_id,
     updated_at = EXCLUDED.updated_at,
-    ends_at = EXCLUDED.ends_at
-RETURNING id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at
+    ends_at = EXCLUDED.ends_at,
+    extra_credits = EXCLUDED.extra_credits
+RETURNING id, type, subscription_id, app_id, plan_id, created_at, updated_at, ends_at, extra_credits
 `
 
 type UpsertSubscriptionEntitlementParams struct {
@@ -180,6 +212,7 @@ type UpsertSubscriptionEntitlementParams struct {
 	CreatedAt      pgtype.Timestamp
 	UpdatedAt      pgtype.Timestamp
 	EndsAt         pgtype.Timestamp
+	ExtraCredits   int32
 }
 
 func (q *Queries) UpsertSubscriptionEntitlement(ctx context.Context, arg UpsertSubscriptionEntitlementParams) (Entitlement, error) {
@@ -192,6 +225,7 @@ func (q *Queries) UpsertSubscriptionEntitlement(ctx context.Context, arg UpsertS
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.EndsAt,
+		arg.ExtraCredits,
 	)
 	var i Entitlement
 	err := row.Scan(
@@ -203,6 +237,7 @@ func (q *Queries) UpsertSubscriptionEntitlement(ctx context.Context, arg UpsertS
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EndsAt,
+		&i.ExtraCredits,
 	)
 	return i, err
 }

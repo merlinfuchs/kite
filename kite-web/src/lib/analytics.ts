@@ -6,6 +6,12 @@ export type AnalyticsEvent =
   // Discord.
   | "sign_up"
   | "app_create_opened"
+  // Which bot the app runs on, the Kite bot or a custom one.
+  | "app_create_kind"
+  // Back from Discord after adding the Kite bot with an install link.
+  | "kite_bot_added"
+  | "kite_bot_look_changed"
+  | "app_switched_to_custom"
   | "app_create_step"
   | "app_create_failed"
   | "app_create_portal_opened"
@@ -49,12 +55,17 @@ export type AnalyticsEvent =
   | "flow_exported"
   | "bundle_imported"
   | "app_deleted"
+  | "dashboard_install_clicked"
   // Premium.
   | "upsell_shown"
   | "upsell_clicked"
   | "checkout_started"
   | "checkout_completed"
-  | "plan_switched";
+  | "plan_switched"
+  | "credit_addon_changed"
+  // Moving a Lemon Squeezy subscription to Paddle.
+  | "subscription_move_started"
+  | "subscription_moved";
 
 type Properties = Record<string, string | number | boolean>;
 
@@ -67,10 +78,18 @@ export const appPageParams: Record<string, string> = {
   variables: "[variableId]",
 };
 
+// Pages whose query is a secret, like the token of a link to move a
+// subscription, which works without logging in.
+const secretQueryPages = ["/billing/move"];
+
 // With IDs every app would have its own pages in OpenPanel. The app is in the
 // groups of each event instead. Pages outside of apps, like templates, keep
 // them.
 export function withoutIds(url: string, origin: string) {
+  if (url.startsWith(origin)) {
+    const path = url.slice(origin.length).split(/[?#]/)[0];
+    if (secretQueryPages.includes(path)) return origin + path;
+  }
   if (!url.startsWith(`${origin}/apps/`)) return url;
 
   // Without the query and hash, which can have IDs too.
@@ -104,12 +123,14 @@ async function createOpenPanel(clientId: string) {
             properties[key] = withoutIds(properties[key], location.origin);
           }
         }
+        // The ref of the current app isn't the user's, see setAppRef.
+        if (event.type === "identify") delete properties.ref;
       }
       return true;
     },
   });
 
-  // The SDK posts everything to apiUrl + "/track", which blockers match. nginx
+  // The SDK posts everything to apiUrl + "/track", which blockers match. Caddy
   // proxies /ops itself to OpenPanel's track endpoint.
   const fetch = op.api.fetch.bind(op.api);
   op.api.fetch = (path, data, options) =>
@@ -137,6 +158,12 @@ export function setAppGroup(appId: string | undefined, identified: boolean) {
     op.groups = appId ? [appId] : [];
     if (appId && identified) op.setGroup(appId);
   });
+}
+
+// setAppRef adds where the current app came from, like "xenon", to every
+// following event, so funnels can be split by it. Undefined removes it.
+export function setAppRef(ref: string | undefined) {
+  openPanel?.then((op) => op.setGlobalProperties({ ref }));
 }
 
 export function updateAppGroup(

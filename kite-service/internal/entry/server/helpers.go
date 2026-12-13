@@ -9,6 +9,8 @@ import (
 	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/utils/httputil"
 	"github.com/kitecloud/kite/kite-service/internal/config"
+	"github.com/kitecloud/kite/kite-service/internal/core/engine"
+	"github.com/kitecloud/kite/kite-service/pkg/provider"
 )
 
 func patchDiscordProxyURL(cfg *config.Config) {
@@ -107,6 +109,19 @@ func warnUnverifiedBillingWebhook(cfg *config.Config) {
 	)
 }
 
+// warnUnverifiedPaddleWebhook reports that /v1/billing/webhook rejects all
+// events of Paddle because it's configured without a webhook secret.
+func warnUnverifiedPaddleWebhook(cfg *config.Config) {
+	if cfg.Billing.Paddle.APIKey == "" || cfg.Billing.Paddle.WebhookSecret != "" {
+		return
+	}
+
+	slog.Warn(
+		"No billing.paddle.webhook_secret configured: /v1/billing/webhook " +
+			"will reject all events from Paddle.",
+	)
+}
+
 // engineHTTPTimeout bounds an outbound flow request end to end.
 //
 // The request is already tied to the flow context, whose deadline is shorter
@@ -147,4 +162,14 @@ func warnNoEgressProxy() {
 			"network. Set engine.http_proxy_url to an egress proxy that " +
 			"rejects internal address ranges.",
 	)
+}
+
+// flowAIDecisions is the decision model that checks Flow AI prompts, or nil
+// without an OpenRouter key. The calls are Kite's own, so they skip the
+// egress proxy of flow requests.
+func flowAIDecisions(cfg *config.Config) provider.DecisionProvider {
+	if cfg.OpenRouter.APIKey == "" {
+		return nil
+	}
+	return engine.NewDecisionProvider(http.DefaultClient, cfg.OpenRouter.APIKey)
 }
