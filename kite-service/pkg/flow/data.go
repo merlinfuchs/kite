@@ -443,6 +443,7 @@ type FlowNodeData struct {
 
 	// Voice Audio Play
 	AudioAssetID    string `json:"audio_asset_id,omitempty"`
+	AudioURL        string `json:"audio_url,omitempty"`
 	AudioLeaveAfter bool   `json:"audio_leave_after,omitempty"`
 
 	// Status Set

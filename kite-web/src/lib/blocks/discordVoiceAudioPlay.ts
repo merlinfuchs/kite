@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { numericOrPlaceholder } from "../flow/dataSchema";
-import { BlockDefinition } from "./types";
+import { numericOrPlaceholder, templated } from "../flow/dataSchema";
+import { BlockDefinition, SettingsSchema } from "./types";
 
 export const discordVoiceAudioPlay: BlockDefinition = {
   type: "action_voice_audio_play",
   id_prefix: "audio",
   title: "Play audio",
-  description: "Bot plays an uploaded sound in a voice channel",
+  description:
+    "Bot plays an uploaded sound or an audio file from a placeholder in a voice channel",
   icon: "volume-2",
   category: "Voice",
   requires: ["discord"],
@@ -26,10 +27,17 @@ export const discordVoiceAudioPlay: BlockDefinition = {
       name: "audio_asset_id",
       schema: z
         .string()
-        .min(1, "Upload a sound to play")
+        .optional()
         .describe(
-          "ID of the sound to play. Sounds are uploaded in the block's settings in the editor, up to 2 minutes long and 8 MB."
+          "ID of the sound to play. Sounds are uploaded in the block's settings in the editor, up to 2 minutes long and 8 MB. Leave it out to use audio_url instead."
         ),
+    },
+    {
+      name: "audio_url",
+      schema: templated(
+        z.string(),
+        "URL of an audio file to play instead of an uploaded sound, like {{arg('file')}} of an attachment argument. It's downloaded and converted when the block runs, and can be up to 2 minutes long and 8 MB."
+      ).optional(),
     },
     {
       name: "audio_leave_after",
@@ -41,5 +49,15 @@ export const discordVoiceAudioPlay: BlockDefinition = {
         ),
     },
   ],
+  refine: (schema: SettingsSchema) =>
+    schema.superRefine((data, ctx) => {
+      if (!data.audio_asset_id && !data.audio_url?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Upload a sound to play or use a placeholder",
+          path: ["audio_asset_id"],
+        });
+      }
+    }),
   run: { kind: "custom" },
 };

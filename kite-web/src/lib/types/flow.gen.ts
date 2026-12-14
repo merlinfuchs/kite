@@ -285,6 +285,7 @@ export interface FlowNodeData {
    * Voice Audio Play
    */
   audio_asset_id?: string;
+  audio_url?: string;
   audio_leave_after?: boolean;
   /**
    * Status Set

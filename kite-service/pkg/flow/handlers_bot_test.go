@@ -3,6 +3,8 @@ package flow
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -36,6 +38,26 @@ func (p *audioTestDiscordProvider) StopAudio(ctx context.Context, guildID discor
 }
 
 func executeAudioBlock(t *testing.T, d *audioTestDiscordProvider, nodeType FlowNodeType, dataJSON string) error {
+	return executeAudioBlockWith(t, d, nil, nodeType, dataJSON)
+}
+
+// audioTestHTTPProvider sends requests with the default client, to a test
+// server.
+type audioTestHTTPProvider struct{}
+
+func (audioTestHTTPProvider) HTTPRequest(ctx context.Context, req *http.Request) (*http.Response, error) {
+	return http.DefaultClient.Do(req)
+}
+
+func (audioTestHTTPProvider) HTTPRequestWithoutRedirects(ctx context.Context, req *http.Request) (*http.Response, error) {
+	return http.DefaultClient.Do(req)
+}
+
+func executeAudioBlockWithHTTP(t *testing.T, d *audioTestDiscordProvider, nodeType FlowNodeType, dataJSON string) error {
+	return executeAudioBlockWith(t, d, audioTestHTTPProvider{}, nodeType, dataJSON)
+}
+
+func executeAudioBlockWith(t *testing.T, d *audioTestDiscordProvider, h provider.HTTPProvider, nodeType FlowNodeType, dataJSON string) error {
 	var data FlowNodeData
 	require.NoError(t, json.Unmarshal([]byte(dataJSON), &data))
 
@@ -49,6 +71,7 @@ func executeAudioBlock(t *testing.T, d *audioTestDiscordProvider, nodeType FlowN
 		FlowProviders{
 			Discord: d,
 			Log:     &provider.MockLogProvider{},
+			HTTP:    h,
 		}, FlowContextLimits{
 			MaxStackDepth: 10,
 			MaxOperations: 1000,
@@ -91,6 +114,45 @@ func TestVoiceAudioPlay(t *testing.T) {
 	}, *d.played)
 }
 
+func TestVoiceAudioPlayURL(t *testing.T) {
+	audio := []byte("OggS audio")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(audio)
+	}))
+	t.Cleanup(srv.Close)
+
+	d := newAudioTestProvider()
+	err := executeAudioBlockWithHTTP(t, d, FlowNodeTypeActionVoiceAudioPlay, `{
+		"channel_target": "3",
+		"audio_url": "  `+srv.URL+`/sound.mp3  "
+	}`)
+	require.NoError(t, err)
+
+	require.NotNil(t, d.played)
+	assert.Equal(t, provider.PlayAudioOpts{
+		GuildID:   7,
+		ChannelID: 3,
+		URL:       srv.URL + "/sound.mp3",
+		Audio:     audio,
+	}, *d.played)
+}
+
+func TestVoiceAudioPlayURLTooLarge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(make([]byte, maxAudioDownloadSize+1))
+	}))
+	t.Cleanup(srv.Close)
+
+	d := newAudioTestProvider()
+	err := executeAudioBlockWithHTTP(t, d, FlowNodeTypeActionVoiceAudioPlay, `{
+		"channel_target": "3",
+		"audio_url": "`+srv.URL+`"
+	}`)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "larger than 8 MB")
+	assert.Nil(t, d.played, "nothing is played")
+}
+
 func TestVoiceAudioPlayErrors(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -118,6 +180,11 @@ func TestVoiceAudioPlayErrors(t *testing.T) {
 			name: "no sound",
 			data: `{"channel_target": "3"}`,
 			err:  "upload a sound",
+		},
+		{
+			name: "placeholder isn't a URL",
+			data: `{"channel_target": "3", "audio_url": "not a url"}`,
+			err:  "must be a URL",
 		},
 	}
 

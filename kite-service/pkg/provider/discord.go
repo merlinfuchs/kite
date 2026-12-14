@@ -74,6 +74,12 @@ type PlayAudioOpts struct {
 	ChannelID discord.ChannelID
 	// AssetID is the ID of the asset of the uploaded sound.
 	AssetID string
+	// URL is where Audio was downloaded from, set instead of AssetID when
+	// the sound comes from a placeholder.
+	URL string
+	// Audio is the downloaded audio file, converted before it's played. It's
+	// empty in test runs, which don't download it.
+	Audio []byte `json:"-"`
 	// LeaveAfter makes the bot leave the voice channel once the sound ended.
 	LeaveAfter bool
 }
