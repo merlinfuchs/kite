@@ -80,7 +80,7 @@ export function llmsTxt(data: LlmsTxtData) {
     "",
     "- No credit card and no time limit.",
     "- Online 24/7, whether the bot is used or not. Kite never turns a bot off for inactivity.",
-    "- Up to 10 bots per account, each with its own plan and limits.",
+    "- Up to 10 bots per account on the free plan, and up to 50 in total when the others have a paid plan. Each bot has its own plan and limits.",
     '- Shows "Powered by Kite.onl" as its status until you set your own, which is free.'
   );
   if (free) lines.push(`- ${capitalize(planLimits(free))}.`);

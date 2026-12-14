@@ -11,7 +11,9 @@ import { useRouter } from "next/router";
 // Why adding the Kite bot didn't give the server an app, from the service.
 const installErrors: Record<string, string> = {
   app_limit:
-    "You already have 10 apps, the most an account can have. Delete one, then add the Kite bot again.",
+    "You already have the most apps an account can have. Delete one, then add the Kite bot again.",
+  free_app_limit:
+    "You already have the most apps you can have on the free plan. Get a plan for one of them or delete one, then add the Kite bot again.",
   banned: "Kite banned your account, so you can't add apps.",
 };
 

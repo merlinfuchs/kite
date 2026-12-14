@@ -18,9 +18,10 @@ import (
 )
 
 type AppHandler struct {
-	appStore       store.AppStore
-	userStore      store.UserStore
-	maxAppsPerUser int
+	appStore           store.AppStore
+	userStore          store.UserStore
+	maxAppsPerUser     int
+	maxFreeAppsPerUser int
 
 	tokenCrypt *util.SymmetricCrypt
 	// appStateManager reaches the Kite bot for apps on it.
@@ -31,14 +32,16 @@ func NewAppHandler(
 	appStore store.AppStore,
 	userStore store.UserStore,
 	maxAppsPerUser int,
+	maxFreeAppsPerUser int,
 	tokenCrypt *util.SymmetricCrypt,
 	appStateManager store.AppStateManager,
 ) *AppHandler {
 	return &AppHandler{
-		appStore:       appStore,
-		userStore:      userStore,
-		maxAppsPerUser: maxAppsPerUser,
-		tokenCrypt:     tokenCrypt,
+		appStore:           appStore,
+		userStore:          userStore,
+		maxAppsPerUser:     maxAppsPerUser,
+		maxFreeAppsPerUser: maxFreeAppsPerUser,
+		tokenCrypt:         tokenCrypt,
 
 		appStateManager: appStateManager,
 	}
@@ -67,7 +70,7 @@ func (h *AppHandler) HandleAppGet(c *handler.Context) (*wire.AppGetResponse, err
 }
 
 func (h *AppHandler) HandleAppCreate(c *handler.Context, req wire.AppCreateRequest) (*wire.AppCreateResponse, error) {
-	appCount, err := h.appStore.CountAppsByUser(c.Context(), c.Session.UserID)
+	appCounts, err := h.appStore.CountAppsByUser(c.Context(), c.Session.UserID, "", time.Now().UTC())
 	if err != nil {
 		slog.Error(
 			"Failed to count apps",
@@ -77,8 +80,12 @@ func (h *AppHandler) HandleAppCreate(c *handler.Context, req wire.AppCreateReque
 		return nil, fmt.Errorf("failed to count apps: %w", err)
 	}
 
-	if appCount >= h.maxAppsPerUser {
-		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("maximum number of apps (%d) reached", h.maxAppsPerUser))
+	// A new app has no plan yet, so it's free.
+	if appCounts.Total >= h.maxAppsPerUser {
+		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps. Delete one first.", h.maxAppsPerUser))
+	}
+	if appCounts.Free >= h.maxFreeAppsPerUser {
+		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps on the free plan. Get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
 	}
 
 	appInfo, err := h.getDiscordAppInfo(c.Context(), req.DiscordToken)
@@ -256,12 +263,17 @@ func (h *AppHandler) HandleAppSwitchToCustom(c *handler.Context, req wire.AppSwi
 		return nil, err
 	}
 	if c.App.OwnerUserID != c.Session.UserID {
-		appCount, err := h.appStore.CountAppsByUser(c.Context(), c.Session.UserID)
+		// Counted with this app, which only adds to the free ones if it has
+		// no plan, so the counts may reach the limits but not pass them.
+		appCounts, err := h.appStore.CountAppsByUser(c.Context(), c.Session.UserID, c.App.ID, time.Now().UTC())
 		if err != nil {
 			return nil, fmt.Errorf("failed to count apps: %w", err)
 		}
-		if appCount >= h.maxAppsPerUser {
-			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You already have the maximum number of apps (%d). Switching makes this app yours, so delete one of your apps first.", h.maxAppsPerUser))
+		if appCounts.Total > h.maxAppsPerUser {
+			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps. Switching makes this app yours, so delete one of your apps first.", h.maxAppsPerUser))
+		}
+		if appCounts.Free > h.maxFreeAppsPerUser {
+			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps on the free plan. Switching makes this app yours, so get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
 		}
 	}
 

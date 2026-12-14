@@ -142,3 +142,37 @@ VALUES ('avatar_shared', 'Server', 'avatar_owner', 'avatar_owner', 'shared', 'av
 	require.NoError(t, err)
 	assert.False(t, shared.DiscordAvatar.Valid)
 }
+
+// Apps with an active plan only count toward the total, and an app the user is
+// about to own counts as well.
+func TestCountAppsByUser(t *testing.T) {
+	c := testDB(t)
+	ctx := context.Background()
+	_, err := c.DB.Exec(ctx, `
+INSERT INTO users (id, email, display_name, discord_id, discord_username, created_at, updated_at) VALUES
+('count_user', 'count@example.com', 'Count', 'count_user', 'count', now(), now()),
+('count_other', 'count_other@example.com', 'Other', 'count_other', 'count_other', now(), now())
+ON CONFLICT DO NOTHING;
+DELETE FROM apps WHERE owner_user_id IN ('count_user', 'count_other');
+INSERT INTO apps (id, name, owner_user_id, creator_user_id, bot_type, discord_guild_id, created_at, updated_at) VALUES
+('count_free', 'Free', 'count_user', 'count_user', 'shared', 'count_guild_1', now(), now()),
+('count_paid', 'Paid', 'count_user', 'count_user', 'shared', 'count_guild_2', now(), now()),
+('count_ended', 'Ended', 'count_user', 'count_user', 'shared', 'count_guild_3', now(), now()),
+('count_others', 'Others', 'count_other', 'count_other', 'shared', 'count_guild_4', now(), now());
+INSERT INTO entitlements (id, type, app_id, plan_id, created_at, updated_at, ends_at) VALUES
+('count_ent_paid', 'manual', 'count_paid', 'plus', now(), now(), now() + interval '1 day'),
+('count_ent_ended', 'manual', 'count_ended', 'plus', now(), now(), now() - interval '1 day');`)
+	require.NoError(t, err)
+
+	counts, err := c.CountAppsByUser(ctx, "count_user", "", time.Now().UTC())
+	require.NoError(t, err)
+	assert.Equal(t, model.AppCounts{Total: 3, Free: 2}, counts)
+
+	counts, err = c.CountAppsByUser(ctx, "count_user", "count_others", time.Now().UTC())
+	require.NoError(t, err)
+	assert.Equal(t, model.AppCounts{Total: 4, Free: 3}, counts)
+
+	counts, err = c.CountAppsByUser(ctx, "count_user", "count_paid", time.Now().UTC())
+	require.NoError(t, err)
+	assert.Equal(t, model.AppCounts{Total: 3, Free: 2}, counts)
+}

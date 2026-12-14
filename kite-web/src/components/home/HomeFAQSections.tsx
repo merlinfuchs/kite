@@ -56,7 +56,8 @@ export const FAQList: FAQProps[] = [
   },
   {
     question: "Can I create multiple bots?",
-    answer: "Yes. You can create up to 10 bots with Kite.",
+    answer:
+      "Yes. You can have up to 10 bots on the free plan. Bots with a paid plan don't count toward that. You can have up to 50 bots in total.",
   },
 ];
 

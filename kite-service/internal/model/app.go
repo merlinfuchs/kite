@@ -9,6 +9,12 @@ import (
 	"gopkg.in/guregu/null.v4"
 )
 
+type AppCounts struct {
+	Total int
+	// Free counts the apps without an active paid plan.
+	Free int
+}
+
 type App struct {
 	ID             string
 	Name           string

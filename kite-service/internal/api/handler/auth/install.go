@@ -29,8 +29,9 @@ type InstallConfig struct {
 	// Bot is nil without a Kite bot, which turns adding it off.
 	Bot *sharedbot.Bot
 	// ClientSecret is the OAuth2 secret of the Kite bot's application.
-	ClientSecret   string
-	MaxAppsPerUser int
+	ClientSecret       string
+	MaxAppsPerUser     int
+	MaxFreeAppsPerUser int
 }
 
 // setupCookie keeps what the setup page in the dashboard should start with,
@@ -205,13 +206,16 @@ func (h *AuthHandler) sharedApp(ctx context.Context, user *model.User, guildID s
 	app, err = h.appStore.SharedAppByGuild(ctx, guildID)
 	if errors.Is(err, store.ErrNotFound) {
 		// Not :=, so err ends up as the one of creating the app below.
-		var count int
-		count, err = h.appStore.CountAppsByUser(ctx, user.ID)
+		var counts model.AppCounts
+		counts, err = h.appStore.CountAppsByUser(ctx, user.ID, "", now)
 		if err != nil {
 			return nil, false, "", fmt.Errorf("failed to count apps: %w", err)
 		}
-		if count >= h.install.MaxAppsPerUser {
+		if counts.Total >= h.install.MaxAppsPerUser {
 			return nil, false, "app_limit", nil
+		}
+		if counts.Free >= h.install.MaxFreeAppsPerUser {
+			return nil, false, "free_app_limit", nil
 		}
 
 		if guildName == "" {

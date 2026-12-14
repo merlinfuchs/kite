@@ -11,7 +11,8 @@ strict_cookies = true
 public_base_url = "http://localhost:3000"
 
 [user_limits]
-max_apps_per_user = 10
+max_apps_per_user = 50
+max_free_apps_per_user = 10
 max_asset_size = 8_000_000
 max_asset_storage_per_app = 500_000_000
 max_bundles_per_user = 100

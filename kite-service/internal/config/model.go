@@ -235,7 +235,10 @@ type DebugConfig struct {
 }
 
 type UserLimitsConfig struct {
+	// MaxAppsPerUser counts every app a user owns, MaxFreeAppsPerUser only the
+	// ones without a paid plan.
 	MaxAppsPerUser        int `toml:"max_apps_per_user"`
+	MaxFreeAppsPerUser    int `toml:"max_free_apps_per_user"`
 	MaxAssetSize          int `toml:"max_asset_size"`
 	MaxAssetStoragePerApp int `toml:"max_asset_storage_per_app"`
 	MaxBundlesPerUser     int `toml:"max_bundles_per_user"`

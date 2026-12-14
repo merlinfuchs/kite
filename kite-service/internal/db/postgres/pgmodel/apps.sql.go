@@ -12,14 +12,34 @@ import (
 )
 
 const countAppsByOwner = `-- name: CountAppsByOwner :one
-SELECT COUNT(*) FROM apps WHERE owner_user_id = $1
+SELECT
+    COUNT(*) AS total,
+    COUNT(*) FILTER (WHERE NOT EXISTS (
+        SELECT 1 FROM entitlements e
+        WHERE e.app_id = a.id AND (e.ends_at IS NULL OR e.ends_at > $1)
+    )) AS free
+FROM apps a
+WHERE a.owner_user_id = $2 OR a.id = $3
 `
 
-func (q *Queries) CountAppsByOwner(ctx context.Context, ownerUserID string) (int64, error) {
-	row := q.db.QueryRow(ctx, countAppsByOwner, ownerUserID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type CountAppsByOwnerParams struct {
+	Now         pgtype.Timestamp
+	OwnerUserID string
+	WithAppID   string
+}
+
+type CountAppsByOwnerRow struct {
+	Total int64
+	Free  int64
+}
+
+// Free apps are the ones without an active entitlement, which are all for paid
+// plans. with_app_id counts an app the user is about to own as well.
+func (q *Queries) CountAppsByOwner(ctx context.Context, arg CountAppsByOwnerParams) (CountAppsByOwnerRow, error) {
+	row := q.db.QueryRow(ctx, countAppsByOwner, arg.Now, arg.OwnerUserID, arg.WithAppID)
+	var i CountAppsByOwnerRow
+	err := row.Scan(&i.Total, &i.Free)
+	return i, err
 }
 
 const createApp = `-- name: CreateApp :one
