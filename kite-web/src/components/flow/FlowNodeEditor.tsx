@@ -3503,7 +3503,7 @@ function MessageTemplateInput({ data, updateData, errors }: InputProps) {
   );
 }
 
-function MessageDataInput({ data, updateData, errors }: InputProps) {
+function MessageDataInput({ type, data, updateData, errors }: InputProps) {
   const readOnly = useContext(FlowReadOnlyContext);
 
   if (data.message_template_id) {
@@ -3547,6 +3547,9 @@ function MessageDataInput({ data, updateData, errors }: InputProps) {
             updateData({ message_data: v });
           }}
           message={data.message_data || {}}
+          editsMessage={
+            type === "action_message_edit" || type === "action_response_edit"
+          }
         >
           <Button className="w-full">Edit message</Button>
         </MessageEditorDialog>

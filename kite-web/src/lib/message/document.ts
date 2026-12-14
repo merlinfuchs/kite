@@ -5,6 +5,7 @@ import { immer } from "zustand/middleware/immer";
 import { getUniqueId } from "@/lib/utils";
 import {
   COMPONENTS_V2_FLAG,
+  SUPPRESS_NOTIFICATIONS_FLAG,
   MAX_COMPONENTS_V2,
   hasComponentsV2Flag,
   type EmbedAuthor,
@@ -469,11 +470,16 @@ export const createDocumentStore = (
           // The two modes cannot hold each other's content, so the toggle
           // replaces the message and only carries over what flows are wired to.
           setComponentsV2: (enabled) => {
-            const rows = interactiveRows(toMessage(get()).message.components);
+            const { message } = toMessage(get());
+            const rows = interactiveRows(message.components);
+            // Sending silently has nothing to do with the format.
+            const silent = (message.flags ?? 0) & SUPPRESS_NOTIFICATIONS_FLAG;
+            const empty = enabled ? emptyComponentsV2Message : emptyMessage;
             set(
               fromMessage(
                 parseMessageData({
-                  ...(enabled ? emptyComponentsV2Message : emptyMessage),
+                  ...empty,
+                  flags: (empty.flags ?? 0) | silent || undefined,
                   components: rows,
                 })
               )

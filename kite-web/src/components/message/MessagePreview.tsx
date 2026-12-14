@@ -1,5 +1,11 @@
 import { useMemo } from "react";
-import { hasComponentsV2Flag, Message } from "@/lib/message/schema";
+import { BellOffIcon } from "lucide-react";
+import {
+  hasComponentsV2Flag,
+  Message,
+  SUPPRESS_EMBEDS_FLAG,
+  SUPPRESS_NOTIFICATIONS_FLAG,
+} from "@/lib/message/schema";
 import { formatDiscordTimestamp } from "@/lib/message/timestamp";
 import { cn } from "@/lib/utils";
 import { useAppStateUserQuery, useAssetQueries } from "@/lib/api/queries";
@@ -26,6 +32,9 @@ export default function MessagePreview({
 }) {
   // A components v2 message carries its content in the components instead.
   const componentsV2 = hasComponentsV2Flag(msg.flags);
+
+  const silent = ((msg.flags ?? 0) & SUPPRESS_NOTIFICATIONS_FLAG) !== 0;
+  const hideEmbeds = ((msg.flags ?? 0) & SUPPRESS_EMBEDS_FLAG) !== 0;
 
   const appId = useAppId();
 
@@ -71,6 +80,12 @@ export default function MessagePreview({
               <span className="discord-message-timestamp pl-1">
                 {formatDiscordTimestamp(new Date())}
               </span>
+              {silent && (
+                <BellOffIcon
+                  className="inline h-3.5 w-3.5 ml-1 opacity-60"
+                  aria-label="Sent silently"
+                />
+              )}
               {componentsV2 ? (
                 <div className="discord-message-compact-indent">
                   <MessagePreviewComponents components={msg.components} />
@@ -84,9 +99,10 @@ export default function MessagePreview({
                   )}
 
                   <div className="discord-message-compact-indent">
-                    {msg.embeds.map((embed) => (
-                      <MessagePreviewEmbed key={embed.id} embed={embed} />
-                    ))}
+                    {!hideEmbeds &&
+                      msg.embeds.map((embed) => (
+                        <MessagePreviewEmbed key={embed.id} embed={embed} />
+                      ))}
 
                     {loadedAssets.length > 0 && (
                       <div className="discord-attachments">

@@ -136,6 +136,12 @@ func (h *MessageHandler) HandleMessageInstanceUpdate(c *handler.Context) (*wire.
 	data := messageData.ToEditMessageData(message.ConvertOptions{
 		SentAt: sentAt,
 	})
+	// The sent message is made to match the template, so embeds hidden before
+	// show again unless the template still hides them. Edits otherwise leave
+	// the flags out when none are set.
+	if data.Flags == nil {
+		data.Flags = new(discord.MessageFlags)
+	}
 	data.Attachments = &[]discord.Attachment{}
 	data.Files, err = h.attachmentsToFiles(c.Context(), c.Message.Data.Attachments)
 	if err != nil {

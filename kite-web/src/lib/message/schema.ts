@@ -378,6 +378,10 @@ export const actionRowSchema = z.object({
 export type MessageComponentActionRow = z.infer<typeof actionRowSchema>;
 
 export const COMPONENTS_V2_FLAG = FlagIsComponentsV2;
+// Hides all embeds, link previews and the message's own ones alike.
+export const SUPPRESS_EMBEDS_FLAG = 1 << 2;
+// Sends the message without push and desktop notifications.
+export const SUPPRESS_NOTIFICATIONS_FLAG = 1 << 12;
 
 export function hasComponentsV2Flag(flags: number | undefined): boolean {
   return ((flags ?? 0) & COMPONENTS_V2_FLAG) !== 0;
