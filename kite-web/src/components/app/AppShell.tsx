@@ -36,9 +36,8 @@ export function useAppOrLeave() {
 export default function AppShell({ children }: { children: ReactNode }) {
   useAppOrLeave();
 
-  // TODO: remember open state of sidebar on desktop
   return (
-    <SidebarProvider className="bg-muted/30">
+    <SidebarProvider className="bg-muted/30" restoreOpen>
       <AppSidebar />
       <SidebarInset className="bg-transparent min-h-[100dvh] min-w-0 max-w-[1500px] mx-auto pb-20 md:pb-0">
         {children}
