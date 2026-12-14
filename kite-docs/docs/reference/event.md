@@ -141,6 +141,8 @@ A scheduled run has no user, server, or channel. Blocks that act on a server, li
 
 If Kite was down when a run was due, it catches up on the latest missed run if it's at most 5 minutes late. Older runs are skipped. A run is also skipped if the previous run of the same listener is still going.
 
+To try a scheduled task without waiting for its schedule, choose **Run now** in the menu of the task on the **Scheduled tasks** page. The task has to be enabled and your app online. It runs like a scheduled run and uses credits the same way, with `{{schedule.time}}` set to when you ran it. It doesn't change when the schedule runs next. The list also shows when each enabled task runs next.
+
 ### Restrictions
 
 - Scheduled tasks have their own limit, 5 by default.

@@ -12,6 +12,7 @@ const EventType ws.EventType = "KITE_SCHEDULE"
 // so it can go through the same execution path as Discord events.
 type Event struct {
 	// Time is the occurrence the run was scheduled for, not when it started.
+	// For a run a user started outside of the schedule, it's when they did.
 	Time time.Time `json:"time"`
 }
 

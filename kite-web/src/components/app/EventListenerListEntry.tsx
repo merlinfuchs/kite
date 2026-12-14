@@ -1,6 +1,7 @@
 import { withoutParameterValues } from "@/lib/flow/parameters";
 import {
   useEventListenerDeleteMutation,
+  useEventListenerRunMutation,
   useEventListenerUpdateEnabledMutation,
 } from "@/lib/api/mutations";
 import { useAppId } from "@/lib/hooks/params";
@@ -16,11 +17,12 @@ import {
   Trash2Icon,
   Share2Icon,
   LinkIcon,
+  PlayIcon,
   WebhookIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import ConfirmDialog from "../common/ConfirmDialog";
 import BundleInstallBadge from "./BundleInstallBadge";
@@ -50,7 +52,7 @@ import {
   eventSourceName,
   schedulePresets,
 } from "@/lib/flow/eventTypes";
-import { describeSchedule } from "@/lib/flow/schedule";
+import { describeSchedule, getSchedulePreview } from "@/lib/flow/schedule";
 import { useMoveToFolder } from "./ItemFolders";
 
 export default function EventListenerListEntry({
@@ -74,6 +76,16 @@ export default function EventListenerListEntry({
   const scheduleCron = listener.flow_source.nodes.find(
     (n) => n.type === "entry_event"
   )?.data.event_schedule_cron;
+
+  // Only enabled tasks run. The preview can't parse every expression the
+  // server accepts, like @every, which then shows no next run.
+  const nextRun = useMemo(
+    () =>
+      isSchedule && listener.enabled && scheduleCron
+        ? getSchedulePreview(scheduleCron)?.nextRuns[0]
+        : undefined,
+    [isSchedule, listener.enabled, scheduleCron]
+  );
 
   const isWebhook = listener.source === "webhook";
   const webhookUrl = getWebhookUrl(listener);
@@ -106,6 +118,29 @@ export default function EventListenerListEntry({
   }, [webhookUrl]);
 
   const deleteMutation = useEventListenerDeleteMutation(appId, listener.id);
+  const runMutation = useEventListenerRunMutation(appId, listener.id);
+
+  const runNow = useCallback(() => {
+    if (!listener.enabled) {
+      toast.error(`Enable the ${name.singular} to run it.`);
+      return;
+    }
+    runMutation.mutate(undefined, {
+      onSuccess(res) {
+        if (res.success) {
+          toast.success(
+            `${capitalize(
+              name.singular
+            )} started. Check the logs to see how it went.`
+          );
+        } else {
+          toast.error(
+            `Failed to run ${name.singular}: ${res.error.message} (${res.error.code})`
+          );
+        }
+      },
+    });
+  }, [runMutation, listener.enabled, name]);
   const folder = useMoveToFolder(listener);
 
   const updateEnabledMutation = useEventListenerUpdateEnabledMutation(
@@ -192,6 +227,9 @@ export default function EventListenerListEntry({
               Last run {formatDateTime(new Date(listener.last_run_at))}
             </span>
           )}
+          {nextRun && (
+            <span className="block">Next run {formatDateTime(nextRun)}</span>
+          )}
         </CardDescription>
       </CardHeader>
       <CardFooter className="flex space-x-3">
@@ -216,6 +254,15 @@ export default function EventListenerListEntry({
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuGroup>
+              {isSchedule && (
+                <DropdownMenuItem
+                  onSelect={runNow}
+                  disabled={runMutation.isPending}
+                >
+                  <PlayIcon className="h-4 w-4 mr-2 text-muted-foreground" />
+                  Run now
+                </DropdownMenuItem>
+              )}
               <ConfirmDialog
                 title={`Are you sure that you want to delete this ${name.singular}?`}
                 description={`This will remove the ${name.singular} from your app and cannot be undone.`}
