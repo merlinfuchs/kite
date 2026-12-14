@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"github.com/kitecloud/kite/kite-service/internal/core/plan"
@@ -29,6 +30,10 @@ const (
 	// Files are uploaded before their asset is created, so a newer file
 	// without an asset may belong to an upload that is still in progress.
 	UnusedAssetObjectMinAge = time.Hour
+	// Uploaded files no message template or flow uses are deleted after this,
+	// so an upload that isn't saved yet or an attachment that's removed and
+	// added back isn't lost.
+	UnusedAssetExpiry = 7 * 24 * time.Hour
 	// Kept after they expire, so a code used again soon after its first use
 	// is still found and revokes its token.
 	UsedOAuthCodeExpiry = time.Hour
@@ -38,6 +43,11 @@ const (
 	// Caps a single tick so a large backlog can't stall the credit sweep, the
 	// rest is picked up by the next tick.
 	cleanupMaxBatches = 100
+	// The rest of the unused assets are deleted by the next run.
+	unusedAssetMaxDeletes = 1000
+	// Finding the unused assets reads every flow and message template, and
+	// they're only deleted after UnusedAssetExpiry, so once a day is enough.
+	unusedAssetCleanupInterval = 24 * time.Hour
 	// Shorter than the cleanup interval, so asset cleanups never overlap.
 	assetCleanupTimeout = 30 * time.Minute
 )
@@ -58,6 +68,10 @@ type UsageManager struct {
 
 	planManager    *plan.PlanManager
 	creditNotifier CreditNotifier
+
+	// Unix time of the last cleanup of unused assets, see
+	// unusedAssetCleanupInterval.
+	lastUnusedAssetCleanup atomic.Int64
 }
 
 // CreditNotifier tells the owner of an app about its credits.
@@ -492,6 +506,13 @@ func (m *UsageManager) cleanupVariableValues(ctx context.Context) error {
 func (m *UsageManager) cleanupAssets(ctx context.Context) error {
 	if err := m.assetStore.DeleteExpiredAssets(ctx, time.Now().UTC()); err != nil {
 		return fmt.Errorf("failed to delete expired assets: %w", err)
+	}
+
+	if now := time.Now(); now.Sub(time.Unix(m.lastUnusedAssetCleanup.Load(), 0)) >= unusedAssetCleanupInterval {
+		m.lastUnusedAssetCleanup.Store(now.Unix())
+		if err := m.assetStore.DeleteUnusedAssets(ctx, UnusedAssetExpiry, unusedAssetMaxDeletes); err != nil {
+			return fmt.Errorf("failed to delete unused assets: %w", err)
+		}
 	}
 
 	if err := m.assetStore.DeleteUnusedObjects(ctx, UnusedAssetObjectMinAge); err != nil {

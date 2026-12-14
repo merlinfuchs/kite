@@ -24,6 +24,12 @@ Every embed can show a timestamp in its footer. Discord shows it in the local ti
 
 In the `Timestamp` input you can either pick a fixed date and time, or turn on `Time of sending` to always use the time the message is sent, for example when the message is a response to a command.
 
+## Attachments
+
+Under `Attachments` you can add up to 10 files to a message, like images or PDFs of up to 8 MB each. They're sent along with the message. Uploaded files, including images for embeds and sounds for [Play audio](./blocks/actions/action_voice_audio_play.md), count toward your app's file storage of 500 MB.
+
+Kite deletes uploaded files after 7 days once no message template or block uses them anymore, like an attachment you removed or a file you uploaded but never saved. Adding a file back within those 7 days keeps it. Files that a saved version uses stay as long as you can restore that version. Images you use by their link, like in an embed, are never deleted, so messages you already sent keep showing them.
+
 ## Interactive components
 
 You can add interactive components like buttons and select menus to your message which your users can interact with.

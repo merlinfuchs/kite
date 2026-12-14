@@ -37,7 +37,7 @@ INSERT INTO assets (
     expires_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
-) RETURNING id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at
+) RETURNING id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at, unused_since, linked
 `
 
 type CreateAssetParams struct {
@@ -81,12 +81,14 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (Asset
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExpiresAt,
+		&i.UnusedSince,
+		&i.Linked,
 	)
 	return i, err
 }
 
 const deleteAsset = `-- name: DeleteAsset :one
-DELETE FROM assets WHERE id = $1 RETURNING id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at
+DELETE FROM assets WHERE id = $1 RETURNING id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at, unused_since, linked
 `
 
 func (q *Queries) DeleteAsset(ctx context.Context, id string) (Asset, error) {
@@ -104,12 +106,14 @@ func (q *Queries) DeleteAsset(ctx context.Context, id string) (Asset, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExpiresAt,
+		&i.UnusedSince,
+		&i.Linked,
 	)
 	return i, err
 }
 
 const getAsset = `-- name: GetAsset :one
-SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at FROM assets WHERE id = $1
+SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at, unused_since, linked FROM assets WHERE id = $1
 `
 
 func (q *Queries) GetAsset(ctx context.Context, id string) (Asset, error) {
@@ -127,6 +131,8 @@ func (q *Queries) GetAsset(ctx context.Context, id string) (Asset, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ExpiresAt,
+		&i.UnusedSince,
+		&i.Linked,
 	)
 	return i, err
 }
@@ -170,8 +176,54 @@ func (q *Queries) GetAssetStorageByApp(ctx context.Context, appID string) (int64
 	return column_1, err
 }
 
+const getAssetsUnusedBefore = `-- name: GetAssetsUnusedBefore :many
+SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at, unused_since, linked FROM assets
+WHERE unused_since < $1 AND NOT linked
+ORDER BY unused_since
+LIMIT $2
+`
+
+type GetAssetsUnusedBeforeParams struct {
+	UnusedBefore pgtype.Timestamp
+	MaxCount     int32
+}
+
+func (q *Queries) GetAssetsUnusedBefore(ctx context.Context, arg GetAssetsUnusedBeforeParams) ([]Asset, error) {
+	rows, err := q.db.Query(ctx, getAssetsUnusedBefore, arg.UnusedBefore, arg.MaxCount)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Asset
+	for rows.Next() {
+		var i Asset
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ContentHash,
+			&i.ContentType,
+			&i.ContentSize,
+			&i.AppID,
+			&i.BundleInstallID,
+			&i.CreatorUserID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ExpiresAt,
+			&i.UnusedSince,
+			&i.Linked,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getExpiredAssets = `-- name: GetExpiredAssets :many
-SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at FROM assets WHERE expires_at < $1
+SELECT id, name, content_hash, content_type, content_size, app_id, bundle_install_id, creator_user_id, created_at, updated_at, expires_at, unused_since, linked FROM assets WHERE expires_at < $1
 `
 
 func (q *Queries) GetExpiredAssets(ctx context.Context, expiresAt pgtype.Timestamp) ([]Asset, error) {
@@ -195,6 +247,8 @@ func (q *Queries) GetExpiredAssets(ctx context.Context, expiresAt pgtype.Timesta
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.ExpiresAt,
+			&i.UnusedSince,
+			&i.Linked,
 		); err != nil {
 			return nil, err
 		}
@@ -204,4 +258,129 @@ func (q *Queries) GetExpiredAssets(ctx context.Context, expiresAt pgtype.Timesta
 		return nil, err
 	}
 	return items, nil
+}
+
+const getUsedAssetIDs = `-- name: GetUsedAssetIDs :many
+WITH contents AS (
+    SELECT flow_source::TEXT AS content FROM commands
+    UNION ALL
+    SELECT flow_source::TEXT FROM event_listeners
+    UNION ALL
+    SELECT data::TEXT || flow_sources::TEXT FROM messages
+    UNION ALL
+    -- Buttons of messages sent before an edit still run their old flows.
+    SELECT flow_sources::TEXT FROM message_instances
+    UNION ALL
+    -- Saved versions can be restored, including of deleted items.
+    SELECT content::TEXT FROM item_versions
+    UNION ALL
+    SELECT data::TEXT FROM share_codes
+    UNION ALL
+    SELECT content::TEXT FROM bundle_versions
+), matches AS (
+    SELECT regexp_matches(content, '(asset_id": ?"|/v1/assets/)([0-9a-z]+)', 'g') AS m
+    FROM contents
+    WHERE strpos(content, 'asset') > 0
+)
+SELECT m[2]::TEXT AS asset_id, bool_or(m[1] = '/v1/assets/')::BOOLEAN AS linked
+FROM matches
+GROUP BY m[2]
+`
+
+type GetUsedAssetIDsRow struct {
+	AssetID string
+	Linked  bool
+}
+
+// The assets that message templates, flows and their saved versions use, by
+// asset_id like attachments and Play audio blocks, or by their URL like images
+// in embeds, which makes them linked. URLs can be copied into any app, like
+// with templates, share codes or pasted JSON, so every app is read.
+func (q *Queries) GetUsedAssetIDs(ctx context.Context) ([]GetUsedAssetIDsRow, error) {
+	rows, err := q.db.Query(ctx, getUsedAssetIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetUsedAssetIDsRow
+	for rows.Next() {
+		var i GetUsedAssetIDsRow
+		if err := rows.Scan(&i.AssetID, &i.Linked); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const isAssetUsedByApp = `-- name: IsAssetUsedByApp :one
+SELECT (
+    EXISTS (
+        SELECT 1 FROM commands
+        WHERE commands.app_id = $1 AND strpos(flow_source::TEXT, $2::TEXT) > 0
+    ) OR EXISTS (
+        SELECT 1 FROM event_listeners
+        WHERE event_listeners.app_id = $1 AND strpos(flow_source::TEXT, $2::TEXT) > 0
+    ) OR EXISTS (
+        SELECT 1 FROM messages
+        WHERE messages.app_id = $1 AND strpos(data::TEXT || flow_sources::TEXT, $2::TEXT) > 0
+    ) OR EXISTS (
+        SELECT 1 FROM message_instances
+        JOIN messages ON messages.id = message_instances.message_id
+        WHERE messages.app_id = $1 AND strpos(message_instances.flow_sources::TEXT, $2::TEXT) > 0
+    ) OR EXISTS (
+        SELECT 1 FROM item_versions
+        WHERE item_versions.app_id = $1 AND strpos(content::TEXT, $2::TEXT) > 0
+    )
+)::BOOLEAN
+`
+
+type IsAssetUsedByAppParams struct {
+	AppID   string
+	AssetID string
+}
+
+// Checks the rows of the asset's own app again right before it's deleted, in
+// case it was added back since GetUsedAssetIDs read them.
+func (q *Queries) IsAssetUsedByApp(ctx context.Context, arg IsAssetUsedByAppParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isAssetUsedByApp, arg.AppID, arg.AssetID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const markAssetsUnused = `-- name: MarkAssetsUnused :exec
+UPDATE assets SET unused_since = $1
+WHERE unused_since IS NULL AND NOT linked AND NOT (id = ANY($2::TEXT[]))
+`
+
+type MarkAssetsUnusedParams struct {
+	UnusedSince pgtype.Timestamp
+	UsedIds     []string
+}
+
+func (q *Queries) MarkAssetsUnused(ctx context.Context, arg MarkAssetsUnusedParams) error {
+	_, err := q.db.Exec(ctx, markAssetsUnused, arg.UnusedSince, arg.UsedIds)
+	return err
+}
+
+const markAssetsUsed = `-- name: MarkAssetsUsed :exec
+UPDATE assets SET
+    unused_since = NULL,
+    linked = linked OR id = ANY($1::TEXT[])
+WHERE id = ANY($2::TEXT[])
+    AND (unused_since IS NOT NULL OR (NOT linked AND id = ANY($1::TEXT[])))
+`
+
+type MarkAssetsUsedParams struct {
+	LinkedIds []string
+	UsedIds   []string
+}
+
+func (q *Queries) MarkAssetsUsed(ctx context.Context, arg MarkAssetsUsedParams) error {
+	_, err := q.db.Exec(ctx, markAssetsUsed, arg.LinkedIds, arg.UsedIds)
+	return err
 }
