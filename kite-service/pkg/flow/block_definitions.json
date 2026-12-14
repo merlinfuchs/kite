@@ -1250,6 +1250,18 @@
           "options": null
         },
         {
+          "name": "role_icon",
+          "in": "body",
+          "target": "icon",
+          "type": "role_icon",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
+          "max_length": null,
+          "options": null
+        },
+        {
           "name": "hoist",
           "in": "body",
           "target": "hoist",
@@ -1350,6 +1362,18 @@
           "fallback": "",
           "min": 0,
           "max": 16777215,
+          "max_length": null,
+          "options": null
+        },
+        {
+          "name": "role_icon",
+          "in": "body",
+          "target": "icon",
+          "type": "role_icon",
+          "required": false,
+          "fallback": "",
+          "min": null,
+          "max": null,
           "max_length": null,
           "options": null
         },

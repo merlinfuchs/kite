@@ -287,6 +287,19 @@ export function roleDataFields(edit: boolean): BlockField[] {
       max: 16777215,
     },
     {
+      name: "role_icon",
+      // Or unicode_emoji, depending on the value.
+      target: "icon",
+      type: "role_icon",
+      label: "Icon",
+      description: describe(
+        `Icon next to the names of members with the role: an uploaded image or image URL up to 256 KB, an emoji, or a placeholder. The server needs boost level 2. ${
+          edit ? '"none" removes it.' : ""
+        }`.trim(),
+        "Defaults to no icon."
+      ),
+    },
+    {
       name: "hoist",
       label: "Show Separately",
       description: describe(
