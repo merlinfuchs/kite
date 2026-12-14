@@ -19,13 +19,14 @@ const PrivilegedIntents = Intents(gateway.IntentGuildMembers | gateway.IntentGui
 // intentNames are the intents templates can need, by name. Guilds is left
 // out, as every bot has it.
 var intentNames = map[string]gateway.Intents{
-	"guild_members":           gateway.IntentGuildMembers,
-	"guild_moderation":        gateway.IntentGuildModeration,
-	"guild_voice_states":      gateway.IntentGuildVoiceStates,
-	"guild_messages":          gateway.IntentGuildMessages,
-	"guild_message_reactions": gateway.IntentGuildMessageReactions,
-	"direct_messages":         gateway.IntentDirectMessages,
-	"message_content":         gateway.IntentMessageContent,
+	"guild_members":             gateway.IntentGuildMembers,
+	"guild_moderation":          gateway.IntentGuildModeration,
+	"guild_voice_states":        gateway.IntentGuildVoiceStates,
+	"guild_messages":            gateway.IntentGuildMessages,
+	"guild_message_reactions":   gateway.IntentGuildMessageReactions,
+	"direct_messages":           gateway.IntentDirectMessages,
+	"auto_moderation_execution": gateway.IntentAutoModerationExecution,
+	"message_content":           gateway.IntentMessageContent,
 }
 
 // ParseIntents returns the intents of the names.

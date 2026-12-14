@@ -18,7 +18,8 @@ export function isPickedEventFilterTarget(target?: string): boolean {
     (booleanEventFilterTargets.includes(target) ||
       target === "emoji" ||
       target === "audit_log_action" ||
-      target === "voice_state_action")
+      target === "voice_state_action" ||
+      target === "automod_action")
   );
 }
 
@@ -37,6 +38,7 @@ export const eventFilterTargetLabels: Record<string, string> = {
   user_is_bot: "User is bot",
   audit_log_action: "Audit log action",
   voice_state_action: "Voice action",
+  automod_action: "AutoMod action",
 };
 
 // getEventFilterModes returns the modes a target can use, undefined if it can

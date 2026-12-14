@@ -531,6 +531,10 @@ export const EventFilterTypeUserIsBot: EventFilterTarget = "user_is_bot";
  */
 export const EventFilterTypeAuditLogAction: EventFilterTarget = "audit_log_action";
 export const EventFilterTypeVoiceStateAction: EventFilterTarget = "voice_state_action";
+/**
+ * The action AutoMod took, see guildevent.AutoModAction.ActionName.
+ */
+export const EventFilterTypeAutoModAction: EventFilterTarget = "automod_action";
 export type RandomMode = string;
 /**
  * Empty is the number mode too, as blocks from before the item mode have

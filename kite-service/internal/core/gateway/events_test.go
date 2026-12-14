@@ -54,6 +54,7 @@ func TestDispatchedEventsHaveNonEmptyEventType(t *testing.T) {
 		&guildevent.MessageDelete{},
 		&guildevent.BoostRemove{},
 		&gateway.GuildAuditLogEntryCreateEvent{},
+		&guildevent.AutoModAction{},
 		&gateway.VoiceStateUpdateEvent{},
 	}
 
@@ -81,6 +82,7 @@ func TestNoEventListenerTypeIsEmpty(t *testing.T) {
 		model.EventListenerTypeDiscordGuildBoost,
 		model.EventListenerTypeDiscordGuildBoostRemove,
 		model.EventListenerTypeDiscordGuildAuditLogEntryCreate,
+		model.EventListenerTypeDiscordAutoModerationActionExecution,
 		model.EventListenerTypeDiscordVoiceStateUpdate,
 	}
 
@@ -93,6 +95,9 @@ func TestNoEventListenerTypeIsEmpty(t *testing.T) {
 
 // Derived events go to the listeners of the type they're named after.
 func TestDerivedEventsMatchListenerTypes(t *testing.T) {
+	if got := model.EventTypeFromDiscordEventType((&guildevent.AutoModAction{}).EventType()); got != model.EventListenerTypeDiscordAutoModerationActionExecution {
+		t.Errorf("AutoModAction maps to %q, want %q", got, model.EventListenerTypeDiscordAutoModerationActionExecution)
+	}
 	if got := model.EventTypeFromDiscordEventType((&guildevent.MessageDelete{}).EventType()); got != model.EventListenerTypeDiscordMessageDelete {
 		t.Errorf("MessageDelete maps to %q, want %q", got, model.EventListenerTypeDiscordMessageDelete)
 	}

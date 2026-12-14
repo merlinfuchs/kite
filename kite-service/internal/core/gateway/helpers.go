@@ -22,7 +22,8 @@ const (
 // requirements cannot be loaded, so a database blip degrades to the old
 // unconditional behaviour rather than to dropping events.
 func allPermittedIntents(flags discord.ApplicationFlags) gateway.Intents {
-	res := gateway.IntentGuilds | gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentGuildModeration
+	res := gateway.IntentGuilds | gateway.IntentGuildMessages | gateway.IntentGuildMessageReactions | gateway.IntentGuildModeration |
+		gateway.IntentAutoModerationExecution
 
 	if flags&GATEWAY_MESSAGE_CONTENT != 0 || flags&GATEWAY_MESSAGE_CONTENT_LIMITED != 0 {
 		res |= gateway.IntentMessageContent
@@ -48,6 +49,11 @@ func intentsForRequirements(reqs model.AppGatewayRequirements, flags discord.App
 	res := gateway.IntentGuilds | gateway.Intents(reqs.Intents())
 
 	if res.Has(gateway.IntentGuildMessages) && (flags&GATEWAY_MESSAGE_CONTENT != 0 || flags&GATEWAY_MESSAGE_CONTENT_LIMITED != 0) {
+		res |= gateway.IntentMessageContent
+	}
+	// Without it, Discord leaves out what the member wrote that AutoMod acted
+	// on.
+	if res.Has(gateway.IntentAutoModerationExecution) && (flags&GATEWAY_MESSAGE_CONTENT != 0 || flags&GATEWAY_MESSAGE_CONTENT_LIMITED != 0) {
 		res |= gateway.IntentMessageContent
 	}
 	if flags&GATEWAY_GUILD_MEMBERS == 0 && flags&GATEWAY_GUILD_MEMBERS_LIMITED == 0 {

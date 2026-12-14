@@ -95,6 +95,9 @@ func (d *EventData) UserID() discord.UserID {
 		return data.UserID
 	case *guildevent.VoiceStateUpdate:
 		return data.UserID
+	case *guildevent.AutoModAction:
+		// Whoever wrote what AutoMod acted on.
+		return data.UserID
 	case *guildevent.MessageDelete:
 		// The author, if the bot saw the message.
 		if data.Message != nil {
@@ -134,6 +137,8 @@ func (d *EventData) GuildID() discord.GuildID {
 		return data.GuildID
 	case *gateway.GuildAuditLogEntryCreateEvent:
 		return data.GuildID
+	case *guildevent.AutoModAction:
+		return data.GuildID
 	case *gateway.VoiceStateUpdateEvent:
 		return data.GuildID
 	case *guildevent.VoiceStateUpdate:
@@ -158,6 +163,8 @@ func (d *EventData) ChannelID() discord.ChannelID {
 		return data.ChannelID
 	case *gateway.GuildAuditLogEntryCreateEvent:
 		return auditlog.ChannelID(data.AuditLogEntry)
+	case *guildevent.AutoModAction:
+		return data.ChannelID
 	case *gateway.VoiceStateUpdateEvent:
 		return data.ChannelID
 	case *guildevent.VoiceStateUpdate:
@@ -182,6 +189,9 @@ func (d *EventData) MessageID() discord.MessageID {
 	case *gateway.MessageReactionAddEvent:
 		return data.MessageID
 	case *gateway.MessageReactionRemoveEvent:
+		return data.MessageID
+	case *guildevent.AutoModAction:
+		// Zero when AutoMod blocked the message.
 		return data.MessageID
 	}
 	return 0
