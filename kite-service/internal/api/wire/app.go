@@ -272,4 +272,7 @@ type AppEntity struct {
 	Name string `json:"name"`
 	// Enabled is always true for messages and variables.
 	Enabled bool `json:"enabled"`
+	// Source is where an event listener's events come from, like "webhook",
+	// empty for other entities. Each source has its own page.
+	Source string `json:"source"`
 }

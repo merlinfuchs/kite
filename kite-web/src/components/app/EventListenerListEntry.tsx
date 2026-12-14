@@ -198,7 +198,7 @@ export default function EventListenerListEntry({
         <Button size="sm" variant="outline" asChild>
           <Link
             href={{
-              pathname: "/apps/[appId]/events/[eventId]",
+              pathname: name.editorPath,
               query: {
                 appId: router.query.appId,
                 eventId: listener.id,

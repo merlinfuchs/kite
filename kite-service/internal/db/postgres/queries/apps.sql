@@ -337,7 +337,8 @@ SELECT
     id,
     'command' AS type,
     name,
-    enabled
+    enabled,
+    '' AS source
 FROM commands
 WHERE commands.app_id = $1
 UNION ALL
@@ -345,7 +346,8 @@ SELECT
     id,
     'event_listener' AS type,
     type as name,
-    enabled
+    enabled,
+    source
 FROM event_listeners
 WHERE event_listeners.app_id = $1
 UNION ALL
@@ -353,7 +355,8 @@ SELECT
     id,
     'message' AS type,
     name,
-    TRUE AS enabled
+    TRUE AS enabled,
+    '' AS source
 FROM messages
 WHERE messages.app_id = $1
 UNION ALL
@@ -361,7 +364,8 @@ SELECT
     id,
     'variable' AS type,
     name,
-    TRUE AS enabled
+    TRUE AS enabled,
+    '' AS source
 FROM variables
 WHERE variables.app_id = $1;
 -- Changes to commands and plugins queue a deploy by themselves, see migration

@@ -75,7 +75,9 @@ export const appPageParams: Record<string, string> = {
   events: "[eventId]",
   marketplace: "[templateId]",
   messages: "[messageId]",
+  schedules: "[eventId]",
   variables: "[variableId]",
+  webhooks: "[eventId]",
 };
 
 // Pages whose query is a secret, like the token of a link to move a
