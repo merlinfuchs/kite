@@ -54,12 +54,16 @@ func (c *Client) AppsByUser(ctx context.Context, userID string) ([]*model.App, e
 	return apps, nil
 }
 
-func (c *Client) CountAppsByUser(ctx context.Context, userID string) (int, error) {
-	res, err := c.Q.CountAppsByOwner(ctx, userID)
+func (c *Client) CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (*model.AppCounts, error) {
+	res, err := c.Q.CountAppsByOwner(ctx, pgmodel.CountAppsByOwnerParams{
+		Now:         pgtype.Timestamp{Time: now, Valid: true},
+		OwnerUserID: userID,
+		WithAppID:   withAppID,
+	})
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return int(res), nil
+	return &model.AppCounts{Total: int(res.Total), Free: int(res.Free)}, nil
 }
 
 func (c *Client) App(ctx context.Context, id string) (*model.App, error) {

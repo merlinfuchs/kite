@@ -31,8 +31,8 @@ func (s *fakeInstallStore) SharedAppByGuild(ctx context.Context, guildID string)
 	return nil, store.ErrNotFound
 }
 
-func (s *fakeInstallStore) CountAppsByUser(ctx context.Context, userID string) (int, error) {
-	return 0, nil
+func (s *fakeInstallStore) CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (*model.AppCounts, error) {
+	return &model.AppCounts{}, nil
 }
 
 func (s *fakeInstallStore) CreateSharedApp(ctx context.Context, opts store.SharedAppCreateOpts) (*model.App, error) {
@@ -61,7 +61,7 @@ func (s *fakeInstallStore) CreateCollaborator(ctx context.Context, c *model.AppC
 // their link, and the next one gets the same app.
 func TestSharedApp(t *testing.T) {
 	s := &fakeInstallStore{apps: map[string]*model.App{}, collaborators: map[string]bool{}}
-	h := &AuthHandler{appStore: s, userStore: s, install: InstallConfig{MaxAppsPerUser: 10}}
+	h := &AuthHandler{appStore: s, userStore: s, install: InstallConfig{MaxAppsPerUser: 50, MaxFreeAppsPerUser: 10}}
 
 	first, created, code, err := h.sharedApp(context.Background(), &model.User{ID: "u1"}, "100", "Server", null.StringFrom("xenon"))
 	if err != nil || code != "" || first == nil {

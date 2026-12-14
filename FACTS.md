@@ -58,7 +58,7 @@ Free plan (called Basic in the API and on the plan cards):
 - Online 24/7, whether the bot is used or not. Kite never turns a bot off for inactivity.
 - Shows "🪁 Powered by Kite.onl" as status until you set your own. Never say "no branding". Say the status can be replaced for free.
 - No time limit and no credit card.
-- Up to 10 apps per account, each with its own plan, credits, and limits. Set by max_apps_per_user in default.toml, which prod doesn't override.
+- Up to 10 apps on the free plan per account, and up to 50 apps in total. Apps with a paid plan only count toward the 50. Each app has its own plan, credits, and limits. A new app starts on the free plan, so it needs room under the 10. Set by max_free_apps_per_user and max_apps_per_user in default.toml, which prod doesn't override.
 
 Paid plans (monthly, yearly), read from https://api.kite.onl/v1/billing/plans on 2026-11-02. That endpoint is the source of truth. Plans in kite-service/internal/config/default.toml don't reach production, which uses /opt/kite/kite.toml:
 - Plus: $2.99, $29.99. 50 commands, 15 event listeners, 50 variables, 50 message templates. 30,000 credits. 250 servers. 5 collaborators. 10 Flow AI prompts. Rotating status, animated profile, and voice audio.

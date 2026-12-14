@@ -148,9 +148,10 @@ func (s *APIServer) RegisterRoutes(
 		DiscordClientID:     s.config.DiscordClientID,
 		DiscordClientSecret: s.config.DiscordClientSecret,
 	}, userStore, appStore, sessionManager, auth.InstallConfig{
-		Bot:            s.config.SharedBot,
-		ClientSecret:   s.config.SharedBotClientSecret,
-		MaxAppsPerUser: s.config.UserLimits.MaxAppsPerUser,
+		Bot:                s.config.SharedBot,
+		ClientSecret:       s.config.SharedBotClientSecret,
+		MaxAppsPerUser:     s.config.UserLimits.MaxAppsPerUser,
+		MaxFreeAppsPerUser: s.config.UserLimits.MaxFreeAppsPerUser,
 	})
 
 	authGroup := v1Group.Group("/auth")
@@ -231,6 +232,7 @@ func (s *APIServer) RegisterRoutes(
 		appStore,
 		userStore,
 		s.config.UserLimits.MaxAppsPerUser,
+		s.config.UserLimits.MaxFreeAppsPerUser,
 		tokenCrypt,
 		appStateManager,
 	)
