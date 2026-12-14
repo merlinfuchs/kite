@@ -33,8 +33,8 @@ type CountAppsByOwnerRow struct {
 	Free  int64
 }
 
-// Free apps are the ones without an active paid plan. with_app_id counts an
-// app the user is about to own as well.
+// Free apps are the ones without an active entitlement, which are all for paid
+// plans. with_app_id counts an app the user is about to own as well.
 func (q *Queries) CountAppsByOwner(ctx context.Context, arg CountAppsByOwnerParams) (CountAppsByOwnerRow, error) {
 	row := q.db.QueryRow(ctx, countAppsByOwner, arg.Now, arg.OwnerUserID, arg.WithAppID)
 	var i CountAppsByOwnerRow

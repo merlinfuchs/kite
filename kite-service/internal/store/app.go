@@ -76,7 +76,7 @@ type AppStore interface {
 	AppsByUser(ctx context.Context, userID string) ([]*model.App, error)
 	// CountAppsByUser counts the apps the user owns, and the one of withAppID
 	// if it isn't empty.
-	CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (*model.AppCounts, error)
+	CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (model.AppCounts, error)
 	App(ctx context.Context, id string) (*model.App, error)
 	AppCredentials(ctx context.Context, id string) (*model.AppCredentials, error)
 	// AppDiscordUserInstallCount is null until the gateway first fetched it.

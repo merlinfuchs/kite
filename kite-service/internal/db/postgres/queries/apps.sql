@@ -19,8 +19,8 @@ LEFT JOIN collaborators c ON a.id = c.app_id
 WHERE a.owner_user_id = @user_id OR c.user_id = @user_id
 ORDER BY a.created_at DESC;
 
--- Free apps are the ones without an active paid plan. with_app_id counts an
--- app the user is about to own as well.
+-- Free apps are the ones without an active entitlement, which are all for paid
+-- plans. with_app_id counts an app the user is about to own as well.
 -- name: CountAppsByOwner :one
 SELECT
     COUNT(*) AS total,

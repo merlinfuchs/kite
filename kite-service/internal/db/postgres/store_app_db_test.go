@@ -166,13 +166,13 @@ INSERT INTO entitlements (id, type, app_id, plan_id, created_at, updated_at, end
 
 	counts, err := c.CountAppsByUser(ctx, "count_user", "", time.Now().UTC())
 	require.NoError(t, err)
-	assert.Equal(t, &model.AppCounts{Total: 3, Free: 2}, counts)
+	assert.Equal(t, model.AppCounts{Total: 3, Free: 2}, counts)
 
 	counts, err = c.CountAppsByUser(ctx, "count_user", "count_others", time.Now().UTC())
 	require.NoError(t, err)
-	assert.Equal(t, &model.AppCounts{Total: 4, Free: 3}, counts)
+	assert.Equal(t, model.AppCounts{Total: 4, Free: 3}, counts)
 
 	counts, err = c.CountAppsByUser(ctx, "count_user", "count_paid", time.Now().UTC())
 	require.NoError(t, err)
-	assert.Equal(t, &model.AppCounts{Total: 3, Free: 2}, counts)
+	assert.Equal(t, model.AppCounts{Total: 3, Free: 2}, counts)
 }

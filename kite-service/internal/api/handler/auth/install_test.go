@@ -31,8 +31,8 @@ func (s *fakeInstallStore) SharedAppByGuild(ctx context.Context, guildID string)
 	return nil, store.ErrNotFound
 }
 
-func (s *fakeInstallStore) CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (*model.AppCounts, error) {
-	return &model.AppCounts{}, nil
+func (s *fakeInstallStore) CountAppsByUser(ctx context.Context, userID string, withAppID string, now time.Time) (model.AppCounts, error) {
+	return model.AppCounts{}, nil
 }
 
 func (s *fakeInstallStore) CreateSharedApp(ctx context.Context, opts store.SharedAppCreateOpts) (*model.App, error) {

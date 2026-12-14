@@ -264,7 +264,7 @@ func (h *AppHandler) HandleAppSwitchToCustom(c *handler.Context, req wire.AppSwi
 	}
 	if c.App.OwnerUserID != c.Session.UserID {
 		// Counted with this app, which only adds to the free ones if it has
-		// no plan.
+		// no plan, so the counts may reach the limits but not pass them.
 		appCounts, err := h.appStore.CountAppsByUser(c.Context(), c.Session.UserID, c.App.ID, time.Now().UTC())
 		if err != nil {
 			return nil, fmt.Errorf("failed to count apps: %w", err)

@@ -206,8 +206,8 @@ func (h *AuthHandler) sharedApp(ctx context.Context, user *model.User, guildID s
 	app, err = h.appStore.SharedAppByGuild(ctx, guildID)
 	if errors.Is(err, store.ErrNotFound) {
 		// Not :=, so err ends up as the one of creating the app below.
-		var counts *model.AppCounts
-		counts, err = h.appStore.CountAppsByUser(ctx, user.ID, "", time.Now().UTC())
+		var counts model.AppCounts
+		counts, err = h.appStore.CountAppsByUser(ctx, user.ID, "", now)
 		if err != nil {
 			return nil, false, "", fmt.Errorf("failed to count apps: %w", err)
 		}
