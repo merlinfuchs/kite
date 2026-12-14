@@ -82,10 +82,10 @@ func (h *AppHandler) HandleAppCreate(c *handler.Context, req wire.AppCreateReque
 
 	// A new app has no plan yet, so it's free.
 	if appCounts.Total >= h.maxAppsPerUser {
-		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You already have %d apps, the most an account can have. Delete one first.", h.maxAppsPerUser))
+		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps. Delete one first.", h.maxAppsPerUser))
 	}
 	if appCounts.Free >= h.maxFreeAppsPerUser {
-		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You already have %d apps on the free plan. Get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
+		return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps on the free plan. Get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
 	}
 
 	appInfo, err := h.getDiscordAppInfo(c.Context(), req.DiscordToken)
@@ -270,10 +270,10 @@ func (h *AppHandler) HandleAppSwitchToCustom(c *handler.Context, req wire.AppSwi
 			return nil, fmt.Errorf("failed to count apps: %w", err)
 		}
 		if appCounts.Total > h.maxAppsPerUser {
-			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You already have %d apps, the most an account can have. Switching makes this app yours, so delete one of your apps first.", h.maxAppsPerUser))
+			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps. Switching makes this app yours, so delete one of your apps first.", h.maxAppsPerUser))
 		}
 		if appCounts.Free > h.maxFreeAppsPerUser {
-			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You already have %d apps on the free plan. Switching makes this app yours, so get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
+			return nil, handler.ErrBadRequest("resource_limit", fmt.Sprintf("You can have up to %d apps on the free plan. Switching makes this app yours, so get a plan for one of them or delete one first.", h.maxFreeAppsPerUser))
 		}
 	}
 

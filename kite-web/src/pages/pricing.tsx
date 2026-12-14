@@ -154,7 +154,7 @@ export default function PricingPage({
     {
       question: "How many bots can I create?",
       answer:
-        "You can have up to 10 bots on the free plan. Bots with a paid plan don't count toward that, up to 50 bots in total. Each bot has its own plan, credits and limits.",
+        "You can have up to 10 bots on the free plan. Bots with a paid plan don't count toward that. You can have up to 50 bots in total. Each bot has its own plan, credits and limits.",
     },
     {
       question: "What happens when my bot runs out of credits?",
