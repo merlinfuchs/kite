@@ -5338,7 +5338,7 @@
     "name": "ER:LC",
     "description": "Show your ER:LC private server's status and players, and announce messages in it.",
     "icon": "siren",
-    "category": "games",
+    "category": "integrations",
     "about": [
       "The template connects your bot to your Emergency Response: Liberty County private server. /status shows the server's name, player count and join code, and /players lists who's online with their team.",
       "/announce shows a message to everyone in the server, like the :m command in the game. Only members with the Manage Server permission see it. To set it up, enable ER:LC under Integrations in your app and add your server key. Then authorize Kite once, so /announce can run commands."
@@ -5679,7 +5679,7 @@
     "name": "Roblox Ranking",
     "description": "Rank members of your Roblox group from Discord, show their rank, and let verified members into the group.",
     "icon": "chevrons-up",
-    "category": "games",
+    "category": "integrations",
     "about": [
       "The template connects your Discord server to your Roblox group. Staff rank members with /setrank, which takes a member and the name or rank number of a role. /getrank shows anyone's role in the group, and /joingroup accepts a member's request to join it.",
       "It finds each member's Roblox account through Bloxlink, so members verify with the Bloxlink bot first. Only members with the Manage Roles permission can use /setrank, and Roblox only lets it give roles below the role of the account whose API key you use."
