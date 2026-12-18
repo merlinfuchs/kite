@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getUniqueId } from "@/lib/utils";
 import { parseColorValue } from "@/tools/common/utils/color";
 import { FlagIsComponentsV2 } from "@/lib/types/message.gen";
+import { thumbnailSizeSchema } from "./schema";
 
 export const uniqueIdSchema = z.preprocess(
   (d) => {
@@ -352,6 +353,7 @@ export const thumbnailSchema = z.object({
   media: unfurledMediaItemSchema,
   description: optionalString,
   spoiler: optionalBoolean,
+  size: z.preprocess((d) => d ?? undefined, z.optional(thumbnailSizeSchema)),
 });
 
 export const sectionSchema = z.object({

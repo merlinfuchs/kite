@@ -344,6 +344,21 @@ func TestContainerBlackAccentColor(t *testing.T) {
 	assert.EqualValues(t, 0, got[0]["accent_color"])
 }
 
+func TestThumbnailSize(t *testing.T) {
+	data := MessageData{
+		Flags: int(discord.IsComponentsV2),
+		Components: []ComponentData{{
+			Type:       ComponentTypeSection,
+			Components: []ComponentData{{Type: ComponentTypeTextDisplay, Content: "hi"}},
+			Accessory:  &ComponentData{Type: ComponentTypeThumbnail, Media: &UnfurledMediaItemData{URL: "https://example.com/a.png"}, Size: 4},
+		}},
+	}
+
+	raw, err := json.Marshal(data.ToSendMessageData(ConvertOptions{}).Components)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"size":4`)
+}
+
 // Edits can only set suppress embeds and components v2, so send-only flags
 // like ephemeral must not end up in the request.
 func TestEditDataOnlyKeepsEditableFlags(t *testing.T) {

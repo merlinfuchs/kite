@@ -215,6 +215,7 @@ function PreviewThumbnail({
         src={url}
         alt={thumbnail.description ?? ""}
         className="discord-component-thumbnail"
+        data-size={thumbnail.size ?? 0}
       />
     </Spoiler>
   );

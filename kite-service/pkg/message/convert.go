@@ -292,6 +292,7 @@ func (c *ComponentData) ToComponent(opts ConvertOptions) discord.Component {
 			Media:       c.Media.toUnfurledMediaItem(),
 			Description: c.Description,
 			Spoiler:     c.Spoiler,
+			Size:        discord.ThumbnailSize(c.Size),
 		}
 	case ComponentTypeMediaGallery:
 		items := make([]discord.MediaGalleryComponentItem, len(c.Items))
