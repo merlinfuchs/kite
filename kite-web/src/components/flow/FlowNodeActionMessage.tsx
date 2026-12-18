@@ -11,12 +11,14 @@ import {
   ComponentData,
   ComponentTypeChannelSelect,
   ComponentTypeMentionableSelect,
+  ComponentTypeMenuItem,
   ComponentTypeRoleSelect,
   ComponentTypeUserSelect,
 } from "@/lib/types/message.gen";
 import { Position, useUpdateNodeInternals } from "@xyflow/react";
 import {
   AtSignIcon,
+  EllipsisIcon,
   HashIcon,
   ListIcon,
   LucideIcon,
@@ -90,11 +92,16 @@ const selectMenuIcons: Record<number, LucideIcon> = {
 
 function ComponentHandle({ comp }: { comp: ComponentData }) {
   const isSelect = isSelectMenu(comp);
+  const isMenuItem = comp.type === ComponentTypeMenuItem;
   const color = isSelect
     ? buttonColors[2]
+    : isMenuItem
+    ? buttonColors[comp.style === 2 ? 4 : 2]
     : buttonColors[(comp.style ?? 1) as keyof typeof buttonColors];
   const Icon = isSelect
     ? selectMenuIcons[comp.type ?? 0] ?? ListIcon
+    : isMenuItem
+    ? EllipsisIcon
     : MousePointerClickIcon;
 
   return (

@@ -152,12 +152,75 @@ const collapsibleMessage = parse({
   ],
 });
 
+const overflowMenuMessage = parse({
+  content: "",
+  flags: 1 << 15,
+  components: [
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 1, label: "OK", flow_source_id: "flow-4" },
+        {
+          type: 25,
+          groups: [
+            {
+              label: "Manage",
+              components: [
+                {
+                  type: 26,
+                  style: 1,
+                  label: "Edit",
+                  description: "Change the text",
+                  flow_source_id: "flow-5",
+                },
+                {
+                  type: 26,
+                  style: 2,
+                  label: "Delete",
+                  disabled: true,
+                  flow_source_id: "flow-6",
+                },
+              ],
+            },
+            {
+              components: [
+                {
+                  type: 26,
+                  style: 3,
+                  label: "Docs",
+                  url: "https://kite.onl/docs",
+                  flow_source_id: "flow-7",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: 9,
+      components: [{ type: 10, content: "Hi" }],
+      accessory: {
+        type: 25,
+        groups: [
+          {
+            components: [
+              { type: 26, style: 1, label: "Hide", flow_source_id: "flow-8" },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+});
+
 const fixtures: [string, RestoredMessage][] = [
   ["empty message", emptyMessage],
   ["embeds with fields", embedMessage],
   ["v1 action rows", actionRowMessage],
   ["v2 container", componentsV2Message],
   ["v2 collapsibles", collapsibleMessage],
+  ["v2 overflow menus", overflowMenuMessage],
 ];
 
 /** Path of every array element in the payload, as a zod-style path. */
@@ -553,5 +616,48 @@ describe("collapsible validation", () => {
         parse({ flags: 1 << 15, components: [{ type: 24, items }] })
       ).success
     ).toBe(false);
+  });
+});
+
+describe("overflow menu validation", () => {
+  const item = (i: number) => ({ type: 26, style: 1, label: `Item ${i}` });
+  const valid = (components: object[], flags = 1 << 15) =>
+    messageSchema.safeParse(parse({ flags, components })).success;
+  const row = (menu: object) => [{ type: 1, components: [menu] }];
+
+  test("a menu has at most 8 items across its groups", () => {
+    const groups = (sizes: number[]) => ({
+      type: 25,
+      groups: sizes.map((n) => ({
+        components: Array.from({ length: n }, (_, i) => item(i)),
+      })),
+    });
+    expect(valid(row(groups([4, 4])))).toBe(true);
+    expect(valid(row(groups([4, 5])))).toBe(false);
+    expect(valid(row(groups([])))).toBe(false);
+    expect(valid(row(groups([0])))).toBe(false);
+  });
+
+  test("a link item needs a URL", () => {
+    const menu = (extra: object) => ({
+      type: 25,
+      groups: [{ components: [{ ...item(1), style: 3, ...extra }] }],
+    });
+    expect(valid(row(menu({ url: "https://kite.onl" })))).toBe(true);
+    expect(valid(row(menu({})))).toBe(false);
+  });
+
+  test("a menu can't share a row with a select menu", () => {
+    const menu = { type: 25, groups: [{ components: [item(1)] }] };
+    const select = {
+      type: 3,
+      options: [{ label: "A", value: "a" }],
+    };
+    expect(valid([{ type: 1, components: [menu, select] }])).toBe(false);
+  });
+
+  test("menus need components v2", () => {
+    const menu = { type: 25, groups: [{ components: [item(1)] }] };
+    expect(valid(row(menu), 0)).toBe(false);
   });
 });

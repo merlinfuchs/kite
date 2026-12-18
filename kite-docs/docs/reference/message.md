@@ -36,6 +36,14 @@ Each button has its own flow which gets triggered when a user clicks the button.
 
 ![Example Button](./img/example-button.webp)
 
+### Overflow menus
+
+An overflow menu is a `⋯` button that opens a list of up to 8 items. Use it for actions that would crowd a row of buttons, like edit and delete. Overflow menus only work in [Components V2](#components-v2) messages. Switching a message back to embeds removes them.
+
+The items can be split into groups, and each group can have a label that shows above its items. Like a button, each item has its own flow that runs when a user picks it. Danger items show in red. Link items open a URL instead and don't have a flow.
+
+An overflow menu sits in a button row next to up to 4 buttons, or next to the text of a section.
+
 ### Select menus
 
 A select menu lets users pick one or more options from a list. Each select menu has one flow which gets triggered when a user picks an option.
@@ -75,12 +83,12 @@ Instead of content and embeds you can also build your message out of components 
 Components v2 give you more control over the layout of your message. The following components are available:
 
 - **Text Display**: Text with markdown formatting, just like the message content
-- **Section**: Up to 3 text displays with a thumbnail or button next to them. A thumbnail can be large, medium or small. Large and medium thumbnails shrink on narrow screens unless you pick the fixed size.
+- **Section**: Up to 3 text displays with a thumbnail, button or overflow menu next to them. A thumbnail can be large, medium or small. Large and medium thumbnails shrink on narrow screens unless you pick the fixed size.
 - **Media Gallery**: Up to 10 images in a grid
 - **File**: One of the files attached to the message
 - **Separator**: Space between components, with or without a divider line
 - **Container**: Groups other components in a box with an optional accent color, similar to an embed
 - **Collapsible**: Up to 10 items with a label that users can open and close. Each item holds up to 10 components, like text displays and buttons. A collapsible can be at the top of the message or inside a container, but not inside another collapsible.
-- **Button Row** and **Select Menu** (including user, role, mentionable and channel selects): The same interactive components as above
+- **Button Row** and **Select Menu** (including user, role, mentionable and channel selects): The same interactive components as above. A button row can also hold [overflow menus](#overflow-menus).
 
 A message can contain up to 40 components in total, including components that are nested inside of other components.

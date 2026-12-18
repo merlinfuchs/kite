@@ -365,3 +365,62 @@ test("setComponentsV2 keeps the buttons of collapsibles", () => {
   const [button] = nodeIdsOfType("button");
   expect((state().nodes[button] as ButtonNode).flow_source_id).toBe("ok");
 });
+
+test("a new overflow menu starts with a group holding an item", () => {
+  state().replaceAll(parseMessageData({ flags: COMPONENTS_V2_FLAG }));
+  const rowId = state().insert(state().rootId, "components", "end", {
+    type: "actionRow",
+  });
+  const menuId = state().insert(rowId, "components", "end", {
+    type: "overflowMenu",
+  });
+
+  const { message } = toMessage(state());
+  const row = message.components[0];
+  expect(row.type).toBe(1);
+  if (row.type !== 1) return;
+  const menu = row.components[0];
+  expect(menu.type).toBe(25);
+  if (menu.type !== 25) return;
+  expect(menu.groups).toHaveLength(1);
+  expect(menu.groups[0].components.map((c) => c.type)).toEqual([26]);
+  expect(menu.groups[0].components[0].flow_source_id).toBeTruthy();
+  expect(state().nodes[menuId].type).toBe("overflowMenu");
+});
+
+test("setComponentsV2 drops overflow menus and keeps the buttons next to them", () => {
+  state().replaceAll(
+    parseMessageData({
+      flags: COMPONENTS_V2_FLAG,
+      components: [
+        {
+          type: 1,
+          components: [
+            { type: 2, style: 1, label: "OK", flow_source_id: "ok" },
+            {
+              type: 25,
+              groups: [{ components: [{ type: 26, style: 1, label: "Edit" }] }],
+            },
+          ],
+        },
+        {
+          type: 1,
+          components: [
+            {
+              type: 25,
+              groups: [{ components: [{ type: 26, style: 1, label: "Hide" }] }],
+            },
+          ],
+        },
+      ],
+    })
+  );
+
+  state().setComponentsV2(false);
+
+  const { message } = toMessage(state());
+  expect(message.components).toHaveLength(1);
+  expect(nodeIdsOfType("overflowMenu")).toHaveLength(0);
+  const [button] = nodeIdsOfType("button");
+  expect((state().nodes[button] as ButtonNode).flow_source_id).toBe("ok");
+});

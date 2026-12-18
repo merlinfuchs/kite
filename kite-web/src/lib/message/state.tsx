@@ -4,6 +4,7 @@ import {
   DocumentData,
   DocumentStore,
   isComponentsV2,
+  menuItemsLeft,
   Node,
   NodeId,
   slotLimit,
@@ -134,10 +135,7 @@ export function useNodeActions(id: NodeId) {
         required:
           slot === "accessory" ||
           (parent?.type === "actionRow" && node.type === "selectMenu"),
-        max:
-          parent && slot
-            ? slotLimit(parent.type, slot, isComponentsV2(state), node.type)
-            : 1,
+        max: parent && slot ? maxSiblings(state, parent, slot, node) : 1,
       };
     })
   );
@@ -151,6 +149,33 @@ export function useNodeActions(id: NodeId) {
     remove: required ? undefined : () => remove(id),
   };
 }
+
+/** How many nodes the slot can hold, counting a copy of `node` as the next one. */
+function maxSiblings(
+  state: DocumentData,
+  parent: Node,
+  slot: ChildSlot,
+  node: Node
+): number {
+  // The limit on items is for the whole menu, so a copy only fits into what's
+  // left of it.
+  const menuId =
+    parent.type === "overflowMenu"
+      ? parent.id
+      : parent.type === "menuGroup"
+      ? parent.parentId
+      : null;
+  if (menuId) {
+    const copied = node.type === "menuGroup" ? node.childIds.length : 1;
+    const siblings = childIds(parent, slot).length;
+    return menuItemsLeft(state, menuId) >= copied ? siblings + 1 : siblings;
+  }
+  return slotLimit(parent.type, slot, isComponentsV2(state), node.type);
+}
+
+/** How many more items fit into the overflow menu, for its add buttons. */
+export const useMenuItemsLeft = (menuId: NodeId) =>
+  useDocument((state) => menuItemsLeft(state, menuId));
 
 export function useValidationErrorStore() {
   return useStoreContext("useValidationErrorStore").validationStore;

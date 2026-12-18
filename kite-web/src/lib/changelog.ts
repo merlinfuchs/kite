@@ -16,6 +16,13 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    date: "2026-12-18",
+    title: "Overflow menus, collapsibles, and color pickers in modals",
+    description:
+      "Components V2 messages can have overflow menus, a ⋯ button with up to 8 items that each run their own flow. Collapsibles hold text and buttons under a label that people open and close. Thumbnails can be large, medium, or small. Modals can ask for a color with a color picker, and the flow gets it as a hex color like #5865f2.",
+    href: `${env.NEXT_PUBLIC_DOCS_LINK}/reference/message#components-v2`,
+  },
+  {
     date: "2026-12-08",
     title: "Wait for a message or reaction in the middle of a flow",
     description:

@@ -1,5 +1,7 @@
+import { useShallow } from "zustand/react/shallow";
 import {
   useChildIds,
+  useComponentsV2Enabled,
   useDocument,
   useDocumentStoreApi,
   useNoInteractive,
@@ -11,6 +13,7 @@ import { Card } from "../ui/card";
 import MessageCollapsibleSection from "./MessageCollapsibleSection";
 import { Button } from "../ui/button";
 import MessageComponentButton from "./MessageComponentButton";
+import MessageComponentOverflowMenu from "./MessageComponentOverflowMenu";
 import MessageComponentSelectMenu from "./MessageComponentSelectMenu";
 import MessageNodeActions from "./MessageNodeActions";
 
@@ -23,8 +26,17 @@ export default function MessageComponentRow({
 }) {
   const childIds = useChildIds(rowId, "components");
   const isButtonRow = useDocument((state) =>
-    childIds.every((id) => state.nodes[id]?.type === "button")
+    childIds.every((id) => {
+      const type = state.nodes[id]?.type;
+      return type === "button" || type === "overflowMenu";
+    })
   );
+  const overflowMenuIds = useDocument(
+    useShallow((state) =>
+      childIds.filter((id) => state.nodes[id]?.type === "overflowMenu")
+    )
+  );
+  const componentsV2 = useComponentsV2Enabled();
   const actions = useNodeActions(rowId);
   const { index } = actions;
   const { insert, removeChildren } = useDocumentStoreApi().getState();
@@ -41,13 +53,21 @@ export default function MessageComponentRow({
       >
         {isButtonRow ? (
           <>
-            {childIds.map((id) => (
-              <MessageComponentButton
-                key={id}
-                buttonId={id}
-                disableFlowEditor={disableFlowEditor}
-              />
-            ))}
+            {childIds.map((id) =>
+              overflowMenuIds.includes(id) ? (
+                <MessageComponentOverflowMenu
+                  key={id}
+                  id={id}
+                  disableFlowEditor={disableFlowEditor}
+                />
+              ) : (
+                <MessageComponentButton
+                  key={id}
+                  buttonId={id}
+                  disableFlowEditor={disableFlowEditor}
+                />
+              )
+            )}
             <div className="space-x-3">
               <Button
                 onClick={() =>
@@ -62,6 +82,19 @@ export default function MessageComponentRow({
               >
                 Add button
               </Button>
+              {componentsV2 && (
+                <Button
+                  onClick={() =>
+                    insert(rowId, "components", "end", {
+                      type: "overflowMenu",
+                    })
+                  }
+                  size="sm"
+                  disabled={childIds.length >= 5 || noInteractive}
+                >
+                  Add overflow menu
+                </Button>
+              )}
               <Button
                 onClick={() => removeChildren(rowId, "components")}
                 variant="destructive"

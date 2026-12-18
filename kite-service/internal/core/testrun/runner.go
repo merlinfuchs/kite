@@ -116,7 +116,7 @@ type Webhook struct {
 // button or using a select menu of a message the flow sent, or submitting the
 // modal it showed.
 type Action struct {
-	// Label or custom ID of a button.
+	// Label or custom ID of a button or an item of an overflow menu.
 	Click string
 	// Placeholder or custom ID of a select menu, with the values to pick.
 	Select string
