@@ -356,6 +356,11 @@ type ComponentData struct {
 	// Thumbnail, File, Container
 	Spoiler bool `json:"spoiler,omitempty"`
 
+	// Thumbnail: 0 large, 1 large but never smaller, 2 medium, 3 medium but
+	// never smaller, 4 small. Large and medium shrink when the message has
+	// less room.
+	Size int `json:"size,omitempty"`
+
 	// Media Gallery
 	Items []MediaGalleryItemData `json:"items,omitempty"`
 

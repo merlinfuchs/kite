@@ -21,6 +21,7 @@ import {
   type MessageComponentButton,
   type MessageComponentButtonStyle,
   type MessageComponentSelectMenuType,
+  type ThumbnailSize,
   type UnfurledMediaItem,
 } from "./schema";
 import {
@@ -147,6 +148,7 @@ export type ThumbnailNode = BaseNode & {
   media: UnfurledMediaItem;
   description?: string;
   spoiler?: boolean;
+  size?: ThumbnailSize;
 };
 
 export type MediaGalleryNode = BaseNode & {

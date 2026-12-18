@@ -408,12 +408,24 @@ export const textDisplaySchema = z.object({
 
 export type MessageComponentTextDisplay = z.infer<typeof textDisplaySchema>;
 
+/** Large (0) and medium (2) shrink a size when the message has less room. */
+export const thumbnailSizeSchema = z.union([
+  z.literal(0),
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+]);
+
+export type ThumbnailSize = z.infer<typeof thumbnailSizeSchema>;
+
 export const thumbnailSchema = z.object({
   id: uniqueIdSchema.default(() => getUniqueId()),
   type: z.literal(11),
   media: unfurledMediaItemSchema,
   description: z.optional(z.string().max(1024)),
   spoiler: z.optional(z.boolean()),
+  size: z.optional(thumbnailSizeSchema),
 });
 
 export type MessageComponentThumbnail = z.infer<typeof thumbnailSchema>;

@@ -118,6 +118,12 @@ export interface ComponentData {
    */
   spoiler?: boolean;
   /**
+   * Thumbnail: 0 large, 1 large but never smaller, 2 medium, 3 medium but
+   * never smaller, 4 small. Large and medium shrink when the message has
+   * less room.
+   */
+  size?: number /* int */;
+  /**
    * Media Gallery
    */
   items?: MediaGalleryItemData[];

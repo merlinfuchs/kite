@@ -75,7 +75,7 @@ Instead of content and embeds you can also build your message out of components 
 Components v2 give you more control over the layout of your message. The following components are available:
 
 - **Text Display**: Text with markdown formatting, just like the message content
-- **Section**: Up to 3 text displays with a thumbnail or button next to them
+- **Section**: Up to 3 text displays with a thumbnail or button next to them. A thumbnail can be large, medium or small. Large and medium thumbnails shrink on narrow screens unless you pick the fixed size.
 - **Media Gallery**: Up to 10 images in a grid
 - **File**: One of the files attached to the message
 - **Separator**: Space between components, with or without a divider line

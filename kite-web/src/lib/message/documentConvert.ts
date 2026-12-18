@@ -307,6 +307,7 @@ export function fromMessage(message: RestoredMessage): DocumentData {
           media: component.media,
           description: component.description,
           spoiler: component.spoiler,
+          size: component.size,
         };
         break;
       case 12: {
@@ -603,6 +604,7 @@ export function toMessage(state: DocumentData): ConvertedMessage {
           media: componentNode.media,
           description: componentNode.description,
           spoiler: componentNode.spoiler,
+          size: componentNode.size,
         } satisfies MessageComponentThumbnail;
       case "mediaGallery":
         return {
