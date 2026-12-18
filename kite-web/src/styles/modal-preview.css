@@ -226,6 +226,14 @@ It reuses the markdown styles of the message preview for text displays.
   color: var(--kite-modal-faint);
 }
 
+.kite-modal-color-swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--kite-modal-input-border);
+  border-radius: 4px;
+}
+
 .kite-modal-emoji {
   display: inline-block;
   width: 18px;

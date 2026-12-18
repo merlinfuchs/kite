@@ -38,7 +38,7 @@ import {
   blockOperation,
   getBlockDefinition,
 } from "@/lib/blocks";
-import { parseColorValue } from "@/tools/common/utils/color";
+import { parseRgbColor } from "@/tools/common/utils/color";
 import { aiScoreMaxLevels } from "@/lib/blocks/aiScore";
 import { aiTranslateLimits } from "@/lib/blocks/aiTranslate";
 import { translateLanguages } from "@/lib/flow/translateLanguages";
@@ -6278,8 +6278,7 @@ function BaseColorInput({
   value: string;
   updateValue: (value: string) => void;
 }) {
-  const parsed = parseColorValue(value);
-  const color = parsed !== undefined && parsed <= 0xffffff ? parsed : undefined;
+  const color = parseRgbColor(value);
   // Values that aren't colors, like placeholders, are shown as text, so they
   // can be fixed instead of being lost. Once typed in, text stays text.
   const [textMode, setTextMode] = useState(false);

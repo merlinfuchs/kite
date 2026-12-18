@@ -243,6 +243,21 @@ func (s *testSession) modalSubmission(modal *api.InteractionResponseData, values
 				}
 			}
 			res["value"] = value
+		case discord.ColorPickerComponentType:
+			value := ""
+			if ok {
+				if err := json.Unmarshal(raw, &value); err != nil {
+					return nil, fmt.Errorf("the value of %s must be a hex color like #5865F2", key)
+				}
+			}
+			// Discord leaves the value out of an optional picker left empty.
+			if value = strings.TrimSpace(value); value != "" {
+				color, err := message.ParseColor(value)
+				if err != nil {
+					return nil, fmt.Errorf("the value of %s: %w", key, err)
+				}
+				res["value"] = color
+			}
 		default:
 			picked := []string{}
 			if ok {

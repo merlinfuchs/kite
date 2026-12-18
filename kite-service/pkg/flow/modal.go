@@ -3,8 +3,10 @@ package flow
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/diamondburned/arikawa/v3/discord"
+	"github.com/kitecloud/kite/kite-service/pkg/message"
 )
 
 // Discord's limits for modals.
@@ -309,6 +311,20 @@ func buildModalInput(ctx *FlowContext, c ModalComponentData) (map[string]any, er
 		res["type"] = discord.CheckboxComponentType
 		if c.Default {
 			res["default"] = true
+		}
+	case ModalComponentTypeColorPicker:
+		value, err := ctx.EvalTemplate(c.Value)
+		if err != nil {
+			return nil, err
+		}
+
+		res["type"] = discord.ColorPickerComponentType
+		if hex := strings.TrimSpace(value.String()); hex != "" {
+			color, err := message.ParseColor(hex)
+			if err != nil {
+				return nil, fmt.Errorf("the default color of the color picker is invalid: %w", err)
+			}
+			res["default"] = color
 		}
 	default:
 		return nil, fmt.Errorf("unknown modal input type %q", c.Type)

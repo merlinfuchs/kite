@@ -941,6 +941,36 @@
                               {
                                 "type": "object",
                                 "properties": {
+                                  "custom_id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100,
+                                    "description": "Fixed identifier, no placeholders. Read the answer with {{input('custom_id')}}."
+                                  },
+                                  "required": {
+                                    "description": "Whether it must be answered.",
+                                    "type": "boolean"
+                                  },
+                                  "type": {
+                                    "type": "string",
+                                    "const": "color_picker",
+                                    "description": "Lets the user pick a color. input() returns its hex code, like #5865f2, or '' if none was picked."
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "description": "Color picked when the modal opens, like #5865F2.",
+                                    "x-templated": true
+                                  }
+                                },
+                                "required": [
+                                  "custom_id",
+                                  "type"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
                                   "type": {
                                     "type": "string",
                                     "const": "checkbox",

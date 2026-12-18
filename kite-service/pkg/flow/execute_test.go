@@ -398,12 +398,22 @@ func TestFlowExecuteModalComponents(t *testing.T) {
 					Default:  true,
 				}},
 			},
+			{
+				Type:  ModalComponentTypeLabel,
+				Label: "Role color",
+				Components: []ModalComponentData{{
+					Type:     ModalComponentTypeColorPicker,
+					CustomID: "role_color",
+					// Spaces around a color are ignored, like in embeds.
+					Value: "{{ '#5865F2' }} ",
+				}},
+			},
 		},
 	})
 	require.NoError(t, err)
 
 	components := modalComponentsJSON(t, discordProvider)
-	require.Len(t, components, 4)
+	require.Len(t, components, 5)
 
 	assert.EqualValues(t, discord.TextDisplayComponentType, components[0]["type"])
 	assert.Equal(t, "Hello 2", components[0]["content"])
@@ -431,6 +441,11 @@ func TestFlowExecuteModalComponents(t *testing.T) {
 	checkbox := components[3]["component"].(map[string]any)
 	assert.EqualValues(t, discord.CheckboxComponentType, checkbox["type"])
 	assert.Equal(t, true, checkbox["default"])
+
+	picker := components[4]["component"].(map[string]any)
+	assert.EqualValues(t, discord.ColorPickerComponentType, picker["type"])
+	assert.Equal(t, false, picker["required"])
+	assert.EqualValues(t, 0x5865F2, picker["default"])
 }
 
 func TestFlowExecuteModalFileUpload(t *testing.T) {
@@ -563,6 +578,10 @@ func TestFlowExecuteModalInvalid(t *testing.T) {
 				{Label: "A"},
 				{Label: "B", Value: "A"},
 			}}),
+		},
+		{
+			name:  "invalid default color",
+			modal: modalWithInput(ModalComponentData{Type: ModalComponentTypeColorPicker, CustomID: "name", Value: "blue"}),
 		},
 		{
 			name: "duplicate identifiers",

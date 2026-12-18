@@ -12,6 +12,12 @@ export function parseColorValue(value: string) {
   return parseInt(hex, 16);
 }
 
+// A color as a number, if it's one or a hex code that fits in RGB.
+export function parseRgbColor(value: string) {
+  const color = parseColorValue(value);
+  return color !== undefined && color <= 0xffffff ? color : undefined;
+}
+
 export function colorIntToHex(color: number) {
   return "#" + color.toString(16).padStart(6, "0");
 }

@@ -1404,9 +1404,11 @@ type ModalComponentData struct {
 	MaxLength int    `json:"max_length,omitempty"`
 	// MinValues and MaxValues limit how many options can be picked in a
 	// select menu or checkbox group, or how many files can be uploaded.
-	MinValues    int                        `json:"min_values,omitempty"`
-	MaxValues    int                        `json:"max_values,omitempty"`
-	Required     bool                       `json:"required,omitempty"`
+	MinValues int  `json:"min_values,omitempty"`
+	MaxValues int  `json:"max_values,omitempty"`
+	Required  bool `json:"required,omitempty"`
+	// Value is the text a text input starts with, or the color a color
+	// picker starts with, like #5865F2.
 	Value        string                     `json:"value,omitempty"`
 	Placeholder  string                     `json:"placeholder,omitempty"`
 	Options      []ModalComponentOptionData `json:"options,omitempty"`
@@ -1439,6 +1441,7 @@ const (
 	ModalComponentTypeCheckboxGroup     = "checkbox_group"
 	ModalComponentTypeCheckbox          = "checkbox"
 	ModalComponentTypeFileUpload        = "file_upload"
+	ModalComponentTypeColorPicker       = "color_picker"
 )
 
 type HTTPRequestData struct {

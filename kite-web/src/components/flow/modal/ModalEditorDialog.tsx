@@ -46,6 +46,7 @@ import {
   ListIcon,
   LucideIcon,
   PaintbrushIcon,
+  PaletteIcon,
   RedoIcon,
   ShieldIcon,
   SmileIcon,
@@ -113,6 +114,8 @@ import { insertAtCursor } from "@/lib/insertText";
 import FlowPlaceholderExplorer from "../FlowPlaceholderExplorer";
 import ModalJSONDialog from "./ModalJSONDialog";
 import ModalPreview from "./ModalPreview";
+import ColorPicker from "@/tools/common/components/ColorPicker";
+import { colorIntToHex, parseRgbColor } from "@/tools/common/utils/color";
 
 const inputTypeIcons: Record<ModalInputType, LucideIcon> = {
   text_input: TextCursorInputIcon,
@@ -124,6 +127,7 @@ const inputTypeIcons: Record<ModalInputType, LucideIcon> = {
   radio_group: CircleDotIcon,
   checkbox_group: ListChecksIcon,
   checkbox: SquareCheckIcon,
+  color_picker: PaletteIcon,
   file_upload: UploadIcon,
 };
 
@@ -984,6 +988,15 @@ function LabelEditor({
         </>
       )}
 
+      {type === "color_picker" && (
+        <DefaultColorField
+          field={`${iField}.value`}
+          value={input.value || ""}
+          onChange={(v) => updateInput({ value: v || undefined })}
+          errors={errors}
+        />
+      )}
+
       {modalInputHasValueLimits(type) && (
         <div className="flex space-x-3">
           <NumberField
@@ -1408,6 +1421,63 @@ function TextField({
         <PlaceholderInput value={value} onChange={onChange} ref={inputRef} />
       )}
       <FieldError error={errors[field]} />
+    </div>
+  );
+}
+
+// The color a color picker starts with, picked or typed in as a placeholder.
+// It's stored as a hex color, which input() returns too.
+function DefaultColorField({
+  field,
+  value,
+  onChange,
+  errors,
+}: {
+  field: string;
+  value: string;
+  onChange: (value: string) => void;
+  errors: Record<string, string>;
+}) {
+  const color = parseRgbColor(value);
+  // Values that aren't colors, like placeholders, are shown as text, so they
+  // can be fixed instead of being lost. Once typed in, text stays text.
+  const [textMode, setTextMode] = useState(false);
+  const isText = textMode || (!!value && color === undefined);
+
+  return (
+    <div>
+      {isText ? (
+        <TextField
+          title="Default color"
+          field={field}
+          value={value}
+          onChange={(v) => {
+            setTextMode(true);
+            onChange(v);
+          }}
+          errors={errors}
+        />
+      ) : (
+        <>
+          <FieldLabel title="Default color" />
+          <ColorPicker
+            value={color}
+            onChange={(v) => onChange(v === undefined ? "" : colorIntToHex(v))}
+          />
+          <FieldError error={errors[field]} />
+        </>
+      )}
+      <Button
+        variant="link"
+        size="sm"
+        className="px-0 h-auto mt-1"
+        onClick={() => {
+          setTextMode(!isText);
+          if (isText && color === undefined) onChange("");
+        }}
+      >
+        {isText ? "Use the color picker" : "Use a placeholder instead"}
+      </Button>
     </div>
   );
 }

@@ -63,7 +63,9 @@ func TestModalInputValues(t *testing.T) {
 			{"type": 18, "id": 8, "component": {"type": 21, "custom_id": "size", "value": "large"}},
 			{"type": 18, "id": 9, "component": {"type": 21, "custom_id": "nosize"}},
 			{"type": 18, "id": 10, "component": {"type": 23, "custom_id": "agree", "value": true}},
-			{"type": 18, "id": 11, "component": {"type": 23, "custom_id": "decline", "value": false}}
+			{"type": 18, "id": 11, "component": {"type": 23, "custom_id": "decline", "value": false}},
+			{"type": 18, "id": 12, "component": {"type": 28, "custom_id": "favorite", "value": 5793266}},
+			{"type": 18, "id": 13, "component": {"type": 28, "custom_id": "nocolor"}}
 		]
 	}`
 
@@ -87,6 +89,8 @@ func TestModalInputValues(t *testing.T) {
 		"{{input('nosize')}}":                                    "",
 		"{{input('agree')}}":                                     "true",
 		"{{input('decline')}}":                                   "false",
+		"{{input('favorite')}}":                                  "#5865f2",
+		"{{input('nocolor')}}":                                   "",
 		"{{input('unknown') == nil}}":                            "true",
 		"{{interaction.components['extras'].value}}":             "cheese",
 		"{{interaction.components['extras'].values[1]}}":         "bacon",
@@ -95,17 +99,19 @@ func TestModalInputValues(t *testing.T) {
 		"{{'bac' in interaction.components['extras'].values}}":   "false",
 
 		// inputs() returns every pick, or the one value of other inputs.
-		"{{len(inputs('color'))}}":         "1",
-		"{{inputs('extras')[1]}}":          "bacon",
-		"{{len(inputs('none'))}}":          "0",
-		"{{join(inputs('roles'), ',')}}":   "1,2",
-		"{{join(inputs('name'), ',')}}":    "Jack",
-		"{{len(inputs('empty'))}}":         "0",
-		"{{join(inputs('size'), ',')}}":    "large",
-		"{{len(inputs('nosize'))}}":        "0",
-		"{{join(inputs('agree'), ',')}}":   "true",
-		"{{join(inputs('decline'), ',')}}": "false",
-		"{{inputs('unknown') == nil}}":     "true",
+		"{{len(inputs('color'))}}":          "1",
+		"{{inputs('extras')[1]}}":           "bacon",
+		"{{len(inputs('none'))}}":           "0",
+		"{{join(inputs('roles'), ',')}}":    "1,2",
+		"{{join(inputs('name'), ',')}}":     "Jack",
+		"{{len(inputs('empty'))}}":          "0",
+		"{{join(inputs('size'), ',')}}":     "large",
+		"{{len(inputs('nosize'))}}":         "0",
+		"{{join(inputs('agree'), ',')}}":    "true",
+		"{{join(inputs('decline'), ',')}}":  "false",
+		"{{join(inputs('favorite'), ',')}}": "#5865f2",
+		"{{len(inputs('nocolor'))}}":        "0",
+		"{{inputs('unknown') == nil}}":      "true",
 
 		// The examples of the docs.
 		"{{'red' in inputs('colors')}}":      "true",

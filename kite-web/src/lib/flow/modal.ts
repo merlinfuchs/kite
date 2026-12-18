@@ -4,6 +4,7 @@ import {
   ModalComponentOptionData,
   ModalData,
 } from "../types/flow.gen";
+import { colorIntToHex } from "@/tools/common/utils/color";
 
 export const modalMaxComponents = 5;
 
@@ -17,6 +18,7 @@ export const modalInputTypes = [
   { value: "radio_group", label: "Radio group" },
   { value: "checkbox_group", label: "Checkbox group" },
   { value: "checkbox", label: "Checkbox" },
+  { value: "color_picker", label: "Color picker" },
   { value: "file_upload", label: "File upload" },
 ] as const;
 
@@ -291,6 +293,7 @@ const discordModalComponentTypes: Record<number, string> = {
   21: "radio_group",
   22: "checkbox_group",
   23: "checkbox",
+  28: "color_picker",
 };
 
 // The fields Kite supports and their JSON types. Fields of another type are
@@ -377,6 +380,12 @@ export function importModalData(data: unknown): {
 
   const importInput = (input: Record<string, any>): ModalComponentData => {
     const obj: Record<string, any> = { ...input, type: type(input.type) };
+    // Discord's color picker starts with a color as a number, which Kite
+    // keeps as a hex color in value.
+    if (obj.type === "color_picker" && typeof obj.default === "number") {
+      obj.value = colorIntToHex(obj.default);
+      delete obj.default;
+    }
     if (input.style === "short") obj.style = 1;
     if (input.style === "paragraph") obj.style = 2;
     const res = pick(obj, modalInputKeys, "input");
