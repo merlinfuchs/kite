@@ -115,7 +115,7 @@ import FlowPlaceholderExplorer from "../FlowPlaceholderExplorer";
 import ModalJSONDialog from "./ModalJSONDialog";
 import ModalPreview from "./ModalPreview";
 import ColorPicker from "@/tools/common/components/ColorPicker";
-import { colorIntToHex, parseColorValue } from "@/tools/common/utils/color";
+import { colorIntToHex, parseRgbColor } from "@/tools/common/utils/color";
 
 const inputTypeIcons: Record<ModalInputType, LucideIcon> = {
   text_input: TextCursorInputIcon,
@@ -1438,8 +1438,7 @@ function DefaultColorField({
   onChange: (value: string) => void;
   errors: Record<string, string>;
 }) {
-  const parsed = parseColorValue(value);
-  const color = parsed !== undefined && parsed <= 0xffffff ? parsed : undefined;
+  const color = parseRgbColor(value);
   // Values that aren't colors, like placeholders, are shown as text, so they
   // can be fixed instead of being lost. Once typed in, text stays text.
   const [textMode, setTextMode] = useState(false);

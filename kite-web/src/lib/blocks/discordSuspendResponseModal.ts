@@ -10,7 +10,7 @@ import {
   normalizeModalData,
 } from "../flow/modal";
 import { BlockDefinition } from "./types";
-import { parseColorValue } from "@/tools/common/utils/color";
+import { parseRgbColor } from "@/tools/common/utils/color";
 
 // The flow AI gets every field of every input type, so the input types share
 // fields where they can and the descriptions are short.
@@ -161,7 +161,7 @@ const modalInputSchema = z
         z
           .string()
           .refine(
-            (v) => v.includes("{{") || (parseColorValue(v) ?? NaN) <= 0xffffff,
+            (v) => v.includes("{{") || parseRgbColor(v) !== undefined,
             "Must be a hex color like #5865F2."
           ),
         "Color picked when the modal opens, like #5865F2."

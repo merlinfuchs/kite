@@ -9,9 +9,9 @@ import {
 } from "@/lib/types/flow.gen";
 import { discordEmojiUrl } from "@/tools/common/utils/discordCdn";
 import { cn } from "@/lib/utils";
-import { colorIntToHex, parseColorValue } from "@/tools/common/utils/color";
+import { colorIntToHex, parseRgbColor } from "@/tools/common/utils/color";
 import { CheckIcon, ChevronDownIcon, UploadIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 const defaultAvatarUrl = "https://cdn.discordapp.com/embed/avatars/3.png";
 
@@ -401,12 +401,8 @@ function PreviewEntitySelect({ input }: { input: ModalComponentData }) {
 }
 
 function PreviewColorPicker({ input }: { input: ModalComponentData }) {
-  const defaultColor = useMemo(() => {
-    const color = parseColorValue(input.value ?? "");
-    return color !== undefined && color <= 0xffffff
-      ? colorIntToHex(color)
-      : undefined;
-  }, [input.value]);
+  const parsed = parseRgbColor(input.value ?? "");
+  const defaultColor = parsed !== undefined ? colorIntToHex(parsed) : undefined;
   const [color, setColor] = useState(defaultColor);
   useEffect(() => setColor(defaultColor), [defaultColor]);
 
