@@ -34,7 +34,7 @@ var componentsV2Message = MessageData{
 				{
 					ID:   6,
 					Type: ComponentTypeMediaGallery,
-					Items: []MediaGalleryItemData{
+					Items: []ComponentItemData{
 						{Media: UnfurledMediaItemData{URL: "https://example.com/{{user}}.png"}},
 					},
 				},
@@ -114,6 +114,59 @@ func TestHasComponentsWithoutFlow(t *testing.T) {
 
 	assert.False(t, HasComponentsWithoutFlow(&data, map[string]int{"a": 1}))
 	assert.True(t, HasComponentsWithoutFlow(&data, map[string]int{}))
+}
+
+var collapsibleMessage = MessageData{
+	Flags: FlagIsComponentsV2,
+	Components: []ComponentData{{
+		ID:   1,
+		Type: ComponentTypeCollapsible,
+		Items: []ComponentItemData{{
+			Label:       "Rules for {{user}}",
+			Description: "Read {{user}}",
+			Expanded:    true,
+			Components: []ComponentData{
+				{ID: 2, Type: ComponentTypeTextDisplay, Content: "Be nice, {{user}}"},
+				{ID: 3, Type: ComponentTypeActionRow, Components: []ComponentData{
+					{ID: 4, Type: ComponentTypeButton, Style: 1, Label: "OK", FlowSourceID: "flow-a"},
+				}},
+			},
+		}},
+	}},
+}
+
+func TestCollapsible(t *testing.T) {
+	var ids []int
+	collapsibleMessage.EachComponent(func(c *ComponentData) error {
+		ids = append(ids, c.ID)
+		return nil
+	})
+	assert.ElementsMatch(t, []int{1, 2, 3, 4}, ids)
+	assert.True(t, HasComponentsWithoutFlow(&collapsibleMessage, map[string]int{}))
+	assert.False(t, HasComponentsWithoutFlow(&collapsibleMessage, map[string]int{"flow-a": 1}))
+
+	data := collapsibleMessage.Copy()
+	require.NoError(t, data.EachString(func(s *string) error {
+		*s = strings.ReplaceAll(*s, "{{user}}", "merlin")
+		return nil
+	}))
+	assert.Equal(t, "Rules for {{user}}", collapsibleMessage.Components[0].Items[0].Label)
+
+	raw, err := json.Marshal(data.ToSendMessageData(ConvertOptions{}).Components)
+	require.NoError(t, err)
+
+	var got []map[string]any
+	require.NoError(t, json.Unmarshal(raw, &got))
+	assert.EqualValues(t, ComponentTypeCollapsible, got[0]["type"])
+	item := got[0]["items"].([]any)[0].(map[string]any)
+	assert.Equal(t, "Rules for merlin", item["label"])
+	assert.Equal(t, "Read merlin", item["description"])
+	assert.Equal(t, true, item["expanded"])
+	assert.NotContains(t, item, "media")
+	children := item["components"].([]any)
+	assert.Equal(t, "Be nice, merlin", children[0].(map[string]any)["content"])
+	button := children[1].(map[string]any)["components"].([]any)[0].(map[string]any)
+	assert.EqualValues(t, ComponentTypeButton, button["type"])
 }
 
 func TestToSendMessageDataComponentsV2(t *testing.T) {

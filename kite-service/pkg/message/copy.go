@@ -144,8 +144,11 @@ func (c ComponentData) Copy() ComponentData {
 	}
 
 	if c.Items != nil {
-		res.Items = make([]MediaGalleryItemData, len(c.Items))
-		copy(res.Items, c.Items)
+		res.Items = make([]ComponentItemData, len(c.Items))
+		for i, item := range c.Items {
+			res.Items[i] = item
+			res.Items[i].Components = copyComponents(item.Components)
+		}
 	}
 
 	if c.Divider != nil {

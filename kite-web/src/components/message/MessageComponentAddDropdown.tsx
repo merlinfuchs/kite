@@ -17,7 +17,8 @@ import {
 const componentTypes: {
   label: string;
   node: NewNode;
-  rootOnly?: boolean;
+  /** Where it can be added, anywhere when not set. */
+  contexts?: AddContext[];
   interactive?: boolean;
   needsAttachment?: boolean;
   /** A component to put inside the new one, like the select menu of its row. */
@@ -45,8 +46,15 @@ const componentTypes: {
     label: "Separator",
     node: { type: "separator", divider: true, spacing: 1 },
   },
-  { label: "Container", node: { type: "container" }, rootOnly: true },
+  {
+    label: "Collapsible",
+    node: { type: "collapsible" },
+    contexts: ["root", "container"],
+  },
+  { label: "Container", node: { type: "container" }, contexts: ["root"] },
 ];
+
+type AddContext = "root" | "container" | "collapsible";
 
 export default function MessageComponentAddDropdown({
   parentId,
@@ -55,7 +63,7 @@ export default function MessageComponentAddDropdown({
   size,
 }: {
   parentId: NodeId;
-  context: "root" | "container";
+  context: AddContext;
   disabled?: boolean;
   size?: "sm";
 }) {
@@ -83,7 +91,7 @@ export default function MessageComponentAddDropdown({
         {componentTypes
           .filter(
             (c) =>
-              (!c.rootOnly || context === "root") &&
+              (!c.contexts || c.contexts.includes(context)) &&
               (!c.interactive || !noInteractive) &&
               (!c.needsAttachment || hasAttachments)
           )

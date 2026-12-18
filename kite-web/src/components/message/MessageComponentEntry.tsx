@@ -1,6 +1,7 @@
 import { NodeId } from "@/lib/message/document";
 import { useDocument } from "@/lib/message/state";
 import MessageComponentButton from "./MessageComponentButton";
+import MessageComponentCollapsible from "./MessageComponentCollapsible";
 import MessageComponentContainer from "./MessageComponentContainer";
 import MessageComponentFile from "./MessageComponentFile";
 import MessageComponentMediaGallery from "./MessageComponentMediaGallery";
@@ -38,6 +39,13 @@ export default function MessageComponentEntry({
     case "container":
       return (
         <MessageComponentContainer
+          id={id}
+          disableFlowEditor={disableFlowEditor}
+        />
+      );
+    case "collapsible":
+      return (
+        <MessageComponentCollapsible
           id={id}
           disableFlowEditor={disableFlowEditor}
         />

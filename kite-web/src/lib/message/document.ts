@@ -175,6 +175,19 @@ export type SeparatorNode = BaseNode & {
   spacing: 1 | 2;
 };
 
+export type CollapsibleNode = BaseNode & {
+  type: "collapsible";
+  itemIds: NodeId[];
+};
+
+export type CollapsibleItemNode = BaseNode & {
+  type: "collapsibleItem";
+  label: string;
+  description?: string;
+  expanded?: boolean;
+  childIds: NodeId[];
+};
+
 export type Node =
   | MessageNode
   | EmbedNode
@@ -190,7 +203,9 @@ export type Node =
   | MediaGalleryNode
   | MediaGalleryItemNode
   | FileNode
-  | SeparatorNode;
+  | SeparatorNode
+  | CollapsibleNode
+  | CollapsibleItemNode;
 
 export type NodeType = Node["type"];
 
@@ -288,6 +303,8 @@ const SLOT_LIMITS: Record<string, number> = {
   "container.components": MAX_COMPONENTS_V2,
   "selectMenu.options": 25,
   "mediaGallery.items": 10,
+  "collapsible.items": 10,
+  "collapsibleItem.components": 10,
 };
 
 export function slotLimit(
@@ -329,12 +346,14 @@ function emptyChildren(type: NodeType) {
       return { fieldIds: [] };
     case "actionRow":
     case "container":
+    case "collapsibleItem":
       return { childIds: [] };
     case "section":
       return { childIds: [], accessoryId: null };
     case "selectMenu":
       return { optionIds: [] };
     case "mediaGallery":
+    case "collapsible":
       return { itemIds: [] };
     default:
       return {};
@@ -529,6 +548,9 @@ function interactiveRows(
       case 17:
         component.components.forEach(walk);
         break;
+      case 24:
+        for (const item of component.items) item.components.forEach(walk);
+        break;
     }
   }
 
@@ -550,6 +572,12 @@ const REQUIRED_CHILDREN: Partial<
   section: [
     { slot: "components", node: { type: "textDisplay", content: "" } },
     { slot: "accessory", node: { type: "thumbnail", media: { url: "" } } },
+  ],
+  collapsible: [
+    { slot: "items", node: { type: "collapsibleItem", label: "" } },
+  ],
+  collapsibleItem: [
+    { slot: "components", node: { type: "textDisplay", content: "" } },
   ],
 };
 

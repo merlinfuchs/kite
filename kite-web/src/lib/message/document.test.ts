@@ -319,3 +319,49 @@ test("inserting a node creates the children it can't be valid without", () => {
   expect(section.childIds).toHaveLength(1);
   expect(state().nodes[section.accessoryId as NodeId].type).toBe("thumbnail");
 });
+
+test("a new collapsible starts with an item holding a text display", () => {
+  const collapsibleId = state().insert(state().rootId, "components", "end", {
+    type: "collapsible",
+  });
+
+  const { message } = toMessage(state());
+  const collapsible = message.components.find(
+    (c) => c.id === state().nodes[collapsibleId].discordId
+  );
+  expect(collapsible?.type).toBe(24);
+  if (collapsible?.type !== 24) return;
+  expect(collapsible.items).toHaveLength(1);
+  expect(collapsible.items[0].components.map((c) => c.type)).toEqual([10]);
+});
+
+test("setComponentsV2 keeps the buttons of collapsibles", () => {
+  state().replaceAll(
+    parseMessageData({
+      flags: COMPONENTS_V2_FLAG,
+      components: [
+        {
+          type: 24,
+          items: [
+            {
+              label: "A",
+              components: [
+                {
+                  type: 1,
+                  components: [
+                    { type: 2, style: 1, label: "OK", flow_source_id: "ok" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+  );
+
+  state().setComponentsV2(false);
+
+  const [button] = nodeIdsOfType("button");
+  expect((state().nodes[button] as ButtonNode).flow_source_id).toBe("ok");
+});
