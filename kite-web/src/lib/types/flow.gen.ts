@@ -697,6 +697,10 @@ export interface ModalComponentData {
   min_values?: number /* int */;
   max_values?: number /* int */;
   required?: boolean;
+  /**
+   * Value is the text a text input starts with, or the color a color
+   * picker starts with, like #5865F2.
+   */
   value?: string;
   placeholder?: string;
   options?: ModalComponentOptionData[];
@@ -730,6 +734,7 @@ export const ModalComponentTypeRadioGroup = "radio_group";
 export const ModalComponentTypeCheckboxGroup = "checkbox_group";
 export const ModalComponentTypeCheckbox = "checkbox";
 export const ModalComponentTypeFileUpload = "file_upload";
+export const ModalComponentTypeColorPicker = "color_picker";
 export interface HTTPRequestData {
   url?: string;
   method?: string;
