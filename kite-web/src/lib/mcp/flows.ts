@@ -7,7 +7,12 @@ import { isSelectMenu } from "../flow/resume";
 import { findFlowSourceComponent } from "../flow/templates";
 import { describeIssue, FlowIssue, validateFlow } from "../flow/validate";
 import { FlowData } from "../types/flow.gen";
-import { ButtonStyleLink, ComponentData } from "../types/message.gen";
+import {
+  ButtonStyleLink,
+  ComponentData,
+  ComponentTypeMenuItem,
+  MenuItemStyleLink,
+} from "../types/message.gen";
 
 const settings = z.record(z.string(), z.unknown());
 const block = z
@@ -102,6 +107,12 @@ function list(items: string[]) {
   return items.map((item) => `- ${item}`).join("\n");
 }
 
+function isLink(component: Record<string, unknown>) {
+  return component.type === ComponentTypeMenuItem
+    ? component.style === MenuItemStyleLink
+    : component.style === ButtonStyleLink;
+}
+
 // The type of flow a button or select menu of a message template runs, by its
 // flow_source_id, or undefined if the message has no such component that runs
 // one.
@@ -110,7 +121,7 @@ export function componentFlowContext(
   flowSourceId: string
 ): FlowContextType | undefined {
   const component = findFlowSourceComponent(data, flowSourceId);
-  if (!component || component.style === ButtonStyleLink) return undefined;
+  if (!component || isLink(component)) return undefined;
   return isSelectMenu(component as ComponentData)
     ? "component_select_menu"
     : "component_button";
