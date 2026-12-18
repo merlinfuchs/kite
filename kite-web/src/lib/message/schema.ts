@@ -516,12 +516,7 @@ export type MessageComponentCollapsible = z.infer<typeof collapsibleSchema>;
 
 // Discriminated so that issues point into the component instead of at the union.
 export const containerChildSchema = z.discriminatedUnion("type", [
-  actionRowSchema,
-  textDisplaySchema,
-  sectionSchema,
-  mediaGallerySchema,
-  separatorSchema,
-  fileSchema,
+  ...collapsibleChildSchema.options,
   collapsibleSchema,
 ]);
 

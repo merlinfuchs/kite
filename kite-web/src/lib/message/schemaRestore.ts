@@ -403,6 +403,16 @@ export const separatorSchema = z.object({
   ),
 });
 
+// What a collapsible item holds: what a container holds, except another collapsible.
+const collapsibleChildSchema = z.union([
+  actionRowSchema,
+  textDisplaySchema,
+  sectionSchema,
+  mediaGallerySchema,
+  separatorSchema,
+  fileSchema,
+]);
+
 export const collapsibleItemSchema = z.object({
   id: uniqueIdSchema,
   label: z.preprocess((d) => d ?? undefined, z.string().default("")),
@@ -410,18 +420,7 @@ export const collapsibleItemSchema = z.object({
   expanded: optionalBoolean,
   components: z.preprocess(
     (d) => d ?? undefined,
-    z
-      .array(
-        z.union([
-          actionRowSchema,
-          textDisplaySchema,
-          sectionSchema,
-          mediaGallerySchema,
-          separatorSchema,
-          fileSchema,
-        ])
-      )
-      .default([])
+    z.array(collapsibleChildSchema).default([])
   ),
 });
 
@@ -440,17 +439,7 @@ export const containerSchema = z.object({
   components: z.preprocess(
     (d) => d ?? undefined,
     z
-      .array(
-        z.union([
-          actionRowSchema,
-          textDisplaySchema,
-          sectionSchema,
-          mediaGallerySchema,
-          separatorSchema,
-          fileSchema,
-          collapsibleSchema,
-        ])
-      )
+      .array(z.union([...collapsibleChildSchema.options, collapsibleSchema]))
       .default([])
   ),
   accent_color: embedColor,
