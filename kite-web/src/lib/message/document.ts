@@ -333,9 +333,6 @@ const SLOT_LIMITS: Record<string, number> = {
   "mediaGallery.items": 10,
   "collapsible.items": 10,
   "collapsibleItem.components": 10,
-  // Each group has an item, the limit is for the items of the whole menu.
-  "overflowMenu.groups": MAX_OVERFLOW_MENU_ITEMS,
-  "menuGroup.components": MAX_OVERFLOW_MENU_ITEMS,
 };
 
 export function slotLimit(

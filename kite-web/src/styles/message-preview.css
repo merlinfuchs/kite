@@ -1432,8 +1432,7 @@ I don't think this is used anywhere, but I'm keeping it here just in case.
   cursor: pointer;
 }
 
-.discord-overflow-menu-item-danger,
-.discord-overflow-menu-popout .discord-overflow-menu-item-danger {
+.discord-overflow-menu-item-danger {
   color: #f57976;
 }
 

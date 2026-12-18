@@ -339,7 +339,7 @@ func (s *testSession) findComponent(target string, isSelect bool) (discord.Messa
 
 	for i := len(s.messages) - 1; i >= 0; i-- {
 		for _, c := range messageComponents(s.messages[i]) {
-			if isSelect != !c.clickable() {
+			if isSelect == c.clickable() {
 				continue
 			}
 			if c.CustomID == target || (c.Label != "" && c.Label == target) || (c.Placeholder != "" && c.Placeholder == target) {

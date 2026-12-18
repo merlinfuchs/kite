@@ -1,4 +1,3 @@
-import { useShallow } from "zustand/react/shallow";
 import {
   useChildIds,
   useComponentsV2Enabled,
@@ -12,8 +11,7 @@ import { nodeScope } from "@/lib/message/validationStore";
 import { Card } from "../ui/card";
 import MessageCollapsibleSection from "./MessageCollapsibleSection";
 import { Button } from "../ui/button";
-import MessageComponentButton from "./MessageComponentButton";
-import MessageComponentOverflowMenu from "./MessageComponentOverflowMenu";
+import MessageComponentEntry from "./MessageComponentEntry";
 import MessageComponentSelectMenu from "./MessageComponentSelectMenu";
 import MessageNodeActions from "./MessageNodeActions";
 
@@ -30,11 +28,6 @@ export default function MessageComponentRow({
       const type = state.nodes[id]?.type;
       return type === "button" || type === "overflowMenu";
     })
-  );
-  const overflowMenuIds = useDocument(
-    useShallow((state) =>
-      childIds.filter((id) => state.nodes[id]?.type === "overflowMenu")
-    )
   );
   const componentsV2 = useComponentsV2Enabled();
   const actions = useNodeActions(rowId);
@@ -53,21 +46,13 @@ export default function MessageComponentRow({
       >
         {isButtonRow ? (
           <>
-            {childIds.map((id) =>
-              overflowMenuIds.includes(id) ? (
-                <MessageComponentOverflowMenu
-                  key={id}
-                  id={id}
-                  disableFlowEditor={disableFlowEditor}
-                />
-              ) : (
-                <MessageComponentButton
-                  key={id}
-                  buttonId={id}
-                  disableFlowEditor={disableFlowEditor}
-                />
-              )
-            )}
+            {childIds.map((id) => (
+              <MessageComponentEntry
+                key={id}
+                id={id}
+                disableFlowEditor={disableFlowEditor}
+              />
+            ))}
             <div className="space-x-3">
               <Button
                 onClick={() =>

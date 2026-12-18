@@ -11,15 +11,16 @@ import { nodeField, nodeScope } from "@/lib/message/validationStore";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import MessageCollapsibleSection from "./MessageCollapsibleSection";
+import { buttonColors } from "./MessageComponentButton";
 import MessageComponentFlow from "./MessageComponentFlow";
 import MessageEmojiPicker from "./MessageEmojiPicker";
 import MessageInput from "./MessageInput";
 import MessageNodeActions from "./MessageNodeActions";
 
 const menuItemColors: Record<MenuItemStyle, string> = {
-  1: "#4E5058",
-  2: "#ED4245",
-  3: "#4E5058",
+  1: buttonColors[2],
+  2: buttonColors[4],
+  3: buttonColors[5],
 };
 
 export default function MessageComponentOverflowMenu({

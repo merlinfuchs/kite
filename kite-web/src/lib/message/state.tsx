@@ -120,7 +120,7 @@ export const useComponentsV2Enabled = () => useDocument(isComponentsV2);
  * for nodes their parent can't do without.
  */
 export function useNodeActions(id: NodeId) {
-  const { index, count, max, required } = useDocument(
+  const { index, count, canDuplicate, required } = useDocument(
     useShallow((state) => {
       const node = state.nodes[id];
       const parent = node?.parentId ? state.nodes[node.parentId] : undefined;
@@ -135,7 +135,7 @@ export function useNodeActions(id: NodeId) {
         required:
           slot === "accessory" ||
           (parent?.type === "actionRow" && node.type === "selectMenu"),
-        max: parent && slot ? maxSiblings(state, parent, slot, node) : 1,
+        canDuplicate: !!parent && !!slot && fitsCopy(state, parent, slot, node),
       };
     })
   );
@@ -145,18 +145,18 @@ export function useNodeActions(id: NodeId) {
     index,
     moveUp: index > 0 ? () => move(id, -1) : undefined,
     moveDown: index < count - 1 ? () => move(id, 1) : undefined,
-    duplicate: count < max ? () => duplicate(id) : undefined,
+    duplicate: canDuplicate ? () => duplicate(id) : undefined,
     remove: required ? undefined : () => remove(id),
   };
 }
 
-/** How many nodes the slot can hold, counting a copy of `node` as the next one. */
-function maxSiblings(
+/** Whether the slot has room for a copy of `node`. */
+function fitsCopy(
   state: DocumentData,
   parent: Node,
   slot: ChildSlot,
   node: Node
-): number {
+): boolean {
   // The limit on items is for the whole menu, so a copy only fits into what's
   // left of it.
   const menuId =
@@ -167,10 +167,12 @@ function maxSiblings(
       : null;
   if (menuId) {
     const copied = node.type === "menuGroup" ? node.childIds.length : 1;
-    const siblings = childIds(parent, slot).length;
-    return menuItemsLeft(state, menuId) >= copied ? siblings + 1 : siblings;
+    return menuItemsLeft(state, menuId) >= copied;
   }
-  return slotLimit(parent.type, slot, isComponentsV2(state), node.type);
+  return (
+    childIds(parent, slot).length <
+    slotLimit(parent.type, slot, isComponentsV2(state), node.type)
+  );
 }
 
 /** How many more items fit into the overflow menu, for its add buttons. */

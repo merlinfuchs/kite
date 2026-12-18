@@ -346,7 +346,7 @@ func (c *ComponentData) ToComponent(opts ConvertOptions) discord.Component {
 		for i, group := range c.Groups {
 			items := make([]discord.MenuActionItemComponent, len(group.Components))
 			for j := range group.Components {
-				items[j] = *group.Components[j].toMenuItem(opts)
+				items[j] = group.Components[j].toMenuItem(opts)
 			}
 			groups[i] = discord.OverflowMenuGroup{
 				Label:      group.Label,
@@ -356,15 +356,13 @@ func (c *ComponentData) ToComponent(opts ConvertOptions) discord.Component {
 		return &discord.OverflowMenuComponent{
 			Groups: groups,
 		}
-	case ComponentTypeMenuItem:
-		return c.toMenuItem(opts)
 	}
 
 	return nil
 }
 
-func (c *ComponentData) toMenuItem(opts ConvertOptions) *discord.MenuActionItemComponent {
-	item := &discord.MenuActionItemComponent{
+func (c *ComponentData) toMenuItem(opts ConvertOptions) discord.MenuActionItemComponent {
+	item := discord.MenuActionItemComponent{
 		Style:       discord.MenuActionItemStyle(c.Style),
 		Label:       c.Label,
 		Description: c.Description,
