@@ -251,7 +251,7 @@ func (s *testSession) modalSubmission(modal *api.InteractionResponseData, values
 				}
 			}
 			// Discord leaves the value out of an optional picker left empty.
-			if value != "" {
+			if value = strings.TrimSpace(value); value != "" {
 				color, err := message.ParseColor(value)
 				if err != nil {
 					return nil, fmt.Errorf("the value of %s: %w", key, err)

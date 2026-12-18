@@ -3,6 +3,7 @@ package flow
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/kitecloud/kite/kite-service/pkg/message"
@@ -318,8 +319,8 @@ func buildModalInput(ctx *FlowContext, c ModalComponentData) (map[string]any, er
 		}
 
 		res["type"] = discord.ColorPickerComponentType
-		if value.String() != "" {
-			color, err := message.ParseColor(value.String())
+		if hex := strings.TrimSpace(value.String()); hex != "" {
+			color, err := message.ParseColor(hex)
 			if err != nil {
 				return nil, fmt.Errorf("the default color of the color picker is invalid: %w", err)
 			}

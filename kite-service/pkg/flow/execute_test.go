@@ -404,7 +404,8 @@ func TestFlowExecuteModalComponents(t *testing.T) {
 				Components: []ModalComponentData{{
 					Type:     ModalComponentTypeColorPicker,
 					CustomID: "role_color",
-					Value:    "{{ '#5865F2' }}",
+					// Spaces around a color are ignored, like in embeds.
+					Value: "{{ '#5865F2' }} ",
 				}},
 			},
 		},
