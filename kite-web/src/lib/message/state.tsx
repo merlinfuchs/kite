@@ -4,6 +4,7 @@ import {
   DocumentData,
   DocumentStore,
   isComponentsV2,
+  menuItemsLeft,
   Node,
   NodeId,
   slotLimit,
@@ -119,7 +120,7 @@ export const useComponentsV2Enabled = () => useDocument(isComponentsV2);
  * for nodes their parent can't do without.
  */
 export function useNodeActions(id: NodeId) {
-  const { index, count, max, required } = useDocument(
+  const { index, count, canDuplicate, required } = useDocument(
     useShallow((state) => {
       const node = state.nodes[id];
       const parent = node?.parentId ? state.nodes[node.parentId] : undefined;
@@ -134,10 +135,7 @@ export function useNodeActions(id: NodeId) {
         required:
           slot === "accessory" ||
           (parent?.type === "actionRow" && node.type === "selectMenu"),
-        max:
-          parent && slot
-            ? slotLimit(parent.type, slot, isComponentsV2(state), node.type)
-            : 1,
+        canDuplicate: !!parent && !!slot && fitsCopy(state, parent, slot, node),
       };
     })
   );
@@ -147,10 +145,39 @@ export function useNodeActions(id: NodeId) {
     index,
     moveUp: index > 0 ? () => move(id, -1) : undefined,
     moveDown: index < count - 1 ? () => move(id, 1) : undefined,
-    duplicate: count < max ? () => duplicate(id) : undefined,
+    duplicate: canDuplicate ? () => duplicate(id) : undefined,
     remove: required ? undefined : () => remove(id),
   };
 }
+
+/** Whether the slot has room for a copy of `node`. */
+function fitsCopy(
+  state: DocumentData,
+  parent: Node,
+  slot: ChildSlot,
+  node: Node
+): boolean {
+  // The limit on items is for the whole menu, so a copy only fits into what's
+  // left of it.
+  const menuId =
+    parent.type === "overflowMenu"
+      ? parent.id
+      : parent.type === "menuGroup"
+      ? parent.parentId
+      : null;
+  if (menuId) {
+    const copied = node.type === "menuGroup" ? node.childIds.length : 1;
+    return menuItemsLeft(state, menuId) >= copied;
+  }
+  return (
+    childIds(parent, slot).length <
+    slotLimit(parent.type, slot, isComponentsV2(state), node.type)
+  );
+}
+
+/** How many more items fit into the overflow menu, for its add buttons. */
+export const useMenuItemsLeft = (menuId: NodeId) =>
+  useDocument((state) => menuItemsLeft(state, menuId));
 
 export function useValidationErrorStore() {
   return useStoreContext("useValidationErrorStore").validationStore;

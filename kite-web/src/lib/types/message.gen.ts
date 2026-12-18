@@ -74,13 +74,20 @@ export const ComponentTypeFile = 13;
 export const ComponentTypeSeparator = 14;
 export const ComponentTypeContainer = 17;
 export const ComponentTypeCollapsible = 24;
+export const ComponentTypeOverflowMenu = 25;
+export const ComponentTypeMenuItem = 26;
 export const ButtonStyleLink = 5;
+/**
+ * MenuItemStyleLink is the style of a menu item that opens a URL, like a link
+ * button. The others are 1 for a default and 2 for a danger item.
+ */
+export const MenuItemStyleLink = 3;
 export interface ComponentData {
   id?: number /* int */;
   type?: number /* int */;
   disabled?: boolean;
   /**
-   * Button
+   * Button, Menu Item
    */
   style?: number /* int */;
   label?: string;
@@ -110,7 +117,7 @@ export interface ComponentData {
    */
   content?: string;
   /**
-   * Thumbnail
+   * Thumbnail, Menu Item
    */
   media?: UnfurledMediaItemData;
   description?: string;
@@ -141,7 +148,21 @@ export interface ComponentData {
    * Container
    */
   accent_color?: Color;
+  /**
+   * Overflow Menu
+   */
+  groups?: ComponentGroupData[];
   flow_source_id?: string;
+}
+/**
+ * ComponentGroupData is a group of the items of an overflow menu.
+ */
+export interface ComponentGroupData {
+  /**
+   * Label is shown above the items.
+   */
+  label?: string;
+  components?: ComponentData[];
 }
 export interface UnfurledMediaItemData {
   url: string;

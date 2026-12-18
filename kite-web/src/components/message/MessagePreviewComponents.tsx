@@ -1,5 +1,6 @@
 import { discordEmojiUrl } from "@/tools/common/utils/discordCdn";
 import { createContext, ReactNode, useContext, useState } from "react";
+import * as PopoverPrimitive from "@radix-ui/react-popover";
 import {
   ATTACHMENT_PREFIX,
   MessageComponent,
@@ -10,6 +11,8 @@ import {
   MessageComponentContainer,
   MessageComponentFile,
   MessageComponentMediaGallery,
+  MessageComponentMenuItem,
+  MessageComponentOverflowMenu,
   MessageComponentSection,
   MessageComponentSelectMenu,
   MessageComponentSeparator,
@@ -30,7 +33,7 @@ export const AttachmentUrlContext = createContext<Map<string, string>>(
 // Lets the buttons and select menus of a preview be used, like in the results
 // of a test. Without it they only show.
 export const PreviewComponentActionsContext = createContext<{
-  onClick(button: MessageComponentButton): void;
+  onClick(component: { flow_source_id: string }): void;
   onSelect(selectMenu: MessageComponentSelectMenu): void;
   disabled: boolean;
 } | null>(null);
@@ -70,6 +73,27 @@ function ComponentEmoji({
   return <Twemoji options={buttonEmojiOptions}>{emoji.name}</Twemoji>;
 }
 
+function LaunchIcon() {
+  return (
+    <svg
+      className="discord-button-launch"
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+    >
+      <path
+        fill="currentColor"
+        d="M10 5V3H5.375C4.06519 3 3 4.06519 3 5.375V18.625C3 19.936 4.06519 21 5.375 21H18.625C19.936 21 21 19.936 21 18.625V14H19V19H5V5H10Z"
+      ></path>
+      <path
+        fill="currentColor"
+        d="M21 2.99902H14V4.99902H17.586L9.29297 13.292L10.707 14.706L19 6.41302V9.99902H21V2.99902Z"
+      ></path>
+    </svg>
+  );
+}
+
 function PreviewButton({ button }: { button: MessageComponentButton }) {
   const actions = useContext(PreviewComponentActionsContext);
 
@@ -90,22 +114,7 @@ function PreviewButton({ button }: { button: MessageComponentButton }) {
     return (
       <MessagePreviewLink className={className} href={button.url}>
         {content}
-        <svg
-          className="discord-button-launch"
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-        >
-          <path
-            fill="currentColor"
-            d="M10 5V3H5.375C4.06519 3 3 4.06519 3 5.375V18.625C3 19.936 4.06519 21 5.375 21H18.625C19.936 21 21 19.936 21 18.625V14H19V19H5V5H10Z"
-          ></path>
-          <path
-            fill="currentColor"
-            d="M21 2.99902H14V4.99902H17.586L9.29297 13.292L10.707 14.706L19 6.41302V9.99902H21V2.99902Z"
-          ></path>
-        </svg>
+        <LaunchIcon />
       </MessagePreviewLink>
     );
   }
@@ -124,6 +133,124 @@ function PreviewButton({ button }: { button: MessageComponentButton }) {
   }
 
   return <div className={className}>{content}</div>;
+}
+
+function PreviewMenuItem({
+  item,
+  onPick,
+}: {
+  item: MessageComponentMenuItem;
+  onPick: () => void;
+}) {
+  const actions = useContext(PreviewComponentActionsContext);
+
+  const className = cn(
+    "discord-overflow-menu-item",
+    item.style === 2 && "discord-overflow-menu-item-danger",
+    item.disabled && "discord-overflow-menu-item-disabled"
+  );
+  const content = (
+    <>
+      {item.emoji && <ComponentEmoji emoji={item.emoji} />}
+      <span className="discord-overflow-menu-item-text">
+        <span>{item.label}</span>
+        {item.description && (
+          <span className="discord-overflow-menu-item-description">
+            {item.description}
+          </span>
+        )}
+      </span>
+    </>
+  );
+
+  if (item.style === 3) {
+    return (
+      <MessagePreviewLink className={className} href={item.url ?? ""}>
+        {content}
+        <LaunchIcon />
+      </MessagePreviewLink>
+    );
+  }
+
+  const usable = actions && !item.disabled;
+  return (
+    <button
+      type="button"
+      className={cn(className, usable && actions.disabled && "opacity-60")}
+      disabled={!usable || actions.disabled}
+      onClick={() => {
+        onPick();
+        actions?.onClick(item);
+      }}
+    >
+      {content}
+    </button>
+  );
+}
+
+/**
+ * A "..." button that opens the menu below it, closed again by picking an item.
+ * The menu is portaled, so the preview's overflow doesn't cut it off.
+ */
+function PreviewOverflowMenu({
+  menu,
+  align = "start",
+}: {
+  menu: MessageComponentOverflowMenu;
+  // An accessory sits at the right edge, so its menu opens to the left.
+  align?: "start" | "end";
+}) {
+  const [open, setOpen] = useState(false);
+  const [lightTheme, setLightTheme] = useState(false);
+
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button
+          type="button"
+          aria-label="More options"
+          className="discord-button discord-button-hoverable discord-button-secondary discord-overflow-menu-button"
+          onPointerDown={(e) =>
+            setLightTheme(!!e.currentTarget.closest(".discord-light-theme"))
+          }
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+            <path
+              fill="currentColor"
+              d="M4 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM20 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+            />
+          </svg>
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          align={align}
+          sideOffset={4}
+          collisionPadding={8}
+          className={cn("z-50", lightTheme && "discord-light-theme")}
+        >
+          <div className="discord-overflow-menu-popout">
+            {menu.groups.map((group) => (
+              <div key={group.id} className="discord-overflow-menu-group">
+                {group.label && (
+                  <div className="discord-overflow-menu-group-label">
+                    {group.label}
+                  </div>
+                )}
+                {group.components.map((item) => (
+                  <PreviewMenuItem
+                    key={item.id}
+                    item={item}
+                    onPick={() => setOpen(false)}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
 }
 
 function PreviewSelectMenu({
@@ -171,6 +298,8 @@ function PreviewActionRow({ row }: { row: MessageComponentActionRow }) {
       {row.components.map((component) =>
         component.type === 2 ? (
           <PreviewButton key={component.id} button={component} />
+        ) : component.type === 25 ? (
+          <PreviewOverflowMenu key={component.id} menu={component} />
         ) : (
           <PreviewSelectMenu key={component.id} selectMenu={component} />
         )
@@ -240,6 +369,8 @@ function PreviewSection({ section }: { section: MessageComponentSection }) {
         <div className="discord-component-section-accessory">
           {section.accessory.type === 11 ? (
             <PreviewThumbnail thumbnail={section.accessory} />
+          ) : section.accessory.type === 25 ? (
+            <PreviewOverflowMenu menu={section.accessory} align="end" />
           ) : (
             <PreviewButton button={section.accessory} />
           )}

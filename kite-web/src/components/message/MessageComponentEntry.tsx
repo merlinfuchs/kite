@@ -5,6 +5,7 @@ import MessageComponentCollapsible from "./MessageComponentCollapsible";
 import MessageComponentContainer from "./MessageComponentContainer";
 import MessageComponentFile from "./MessageComponentFile";
 import MessageComponentMediaGallery from "./MessageComponentMediaGallery";
+import MessageComponentOverflowMenu from "./MessageComponentOverflowMenu";
 import MessageComponentRow from "./MessageComponentRow";
 import MessageComponentSection from "./MessageComponentSection";
 import MessageComponentSeparator from "./MessageComponentSeparator";
@@ -32,6 +33,14 @@ export default function MessageComponentEntry({
       return (
         <MessageComponentButton
           buttonId={id}
+          title={title}
+          disableFlowEditor={disableFlowEditor}
+        />
+      );
+    case "overflowMenu":
+      return (
+        <MessageComponentOverflowMenu
+          id={id}
           title={title}
           disableFlowEditor={disableFlowEditor}
         />

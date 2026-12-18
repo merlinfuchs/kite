@@ -325,6 +325,12 @@ type testComponent struct {
 	Emoji       string
 }
 
+// clickable reports whether the component is clicked, like a button or an
+// item of an overflow menu, instead of selected in.
+func (c testComponent) clickable() bool {
+	return c.Type == int(discord.ButtonComponentType) || c.Type == int(discord.MenuActionItemComponentType)
+}
+
 // findComponent finds the button or select menu with the label, placeholder
 // or custom ID in the messages the flows sent, newest first.
 func (s *testSession) findComponent(target string, isSelect bool) (discord.Message, testComponent, bool) {
@@ -333,7 +339,7 @@ func (s *testSession) findComponent(target string, isSelect bool) (discord.Messa
 
 	for i := len(s.messages) - 1; i >= 0; i-- {
 		for _, c := range messageComponents(s.messages[i]) {
-			if isSelect != (c.Type != int(discord.ButtonComponentType)) {
+			if isSelect == c.clickable() {
 				continue
 			}
 			if c.CustomID == target || (c.Label != "" && c.Label == target) || (c.Placeholder != "" && c.Placeholder == target) {
@@ -351,7 +357,9 @@ func (s *testSession) availableComponents() []string {
 	var res []string
 	for i := len(s.messages) - 1; i >= 0; i-- {
 		for _, c := range messageComponents(s.messages[i]) {
-			if c.Type == int(discord.ButtonComponentType) {
+			if c.Type == int(discord.MenuActionItemComponentType) {
+				res = append(res, fmt.Sprintf("menu item %q", c.Label))
+			} else if c.clickable() {
 				res = append(res, fmt.Sprintf("button %q", c.Label))
 			} else {
 				res = append(res, fmt.Sprintf("select menu %q (%s)", c.Placeholder, c.CustomID))

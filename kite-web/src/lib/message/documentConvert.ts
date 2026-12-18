@@ -14,6 +14,9 @@ import type {
   MessageComponentFile,
   MessageComponentMediaGallery,
   MessageComponentMediaGalleryItem,
+  MessageComponentMenuGroup,
+  MessageComponentMenuItem,
+  MessageComponentOverflowMenu,
   MessageComponentSection,
   MessageComponentSelectMenu,
   MessageComponentSelectMenuOption,
@@ -43,6 +46,12 @@ type RestoredCollapsibleItem = Extract<
   RestoredComponent,
   { type: 24 }
 >["items"][number];
+type RestoredOverflowMenu = Extract<
+  Extract<RestoredComponent, { type: 1 }>["components"][number],
+  { type: 25 }
+>;
+type RestoredMenuGroup = RestoredOverflowMenu["groups"][number];
+type RestoredMenuItem = RestoredMenuGroup["components"][number];
 type RestoredSelectMenuOption = Extract<
   Extract<RestoredComponent, { type: 1 }>["components"][number],
   { options: unknown }
@@ -55,6 +64,7 @@ export type ChildSlot =
   | "fields"
   | "options"
   | "items"
+  | "groups"
   | "accessory";
 
 export function childSlots(node: Node): ChildSlot[] {
@@ -66,7 +76,10 @@ export function childSlots(node: Node): ChildSlot[] {
     case "actionRow":
     case "container":
     case "collapsibleItem":
+    case "menuGroup":
       return ["components"];
+    case "overflowMenu":
+      return ["groups"];
     case "section":
       return ["components", "accessory"];
     case "selectMenu":
@@ -92,7 +105,10 @@ export function childIds(node: Node | undefined, slot: ChildSlot): NodeId[] {
     case "actionRow":
     case "container":
     case "collapsibleItem":
+    case "menuGroup":
       return slot === "components" ? node.childIds : [];
+    case "overflowMenu":
+      return slot === "groups" ? node.groupIds : [];
     case "section":
       if (slot === "components") return node.childIds;
       if (slot === "accessory")
@@ -120,7 +136,11 @@ export function setChildIds(node: Node, slot: ChildSlot, ids: NodeId[]) {
     case "actionRow":
     case "container":
     case "collapsibleItem":
+    case "menuGroup":
       if (slot === "components") node.childIds = ids;
+      return;
+    case "overflowMenu":
+      if (slot === "groups") node.groupIds = ids;
       return;
     case "section":
       if (slot === "components") node.childIds = ids;
@@ -235,6 +255,38 @@ export function fromMessage(message: RestoredMessage): DocumentData {
       label: item.label,
       description: item.description,
       expanded: item.expanded,
+      childIds,
+    };
+    return id;
+  }
+
+  function addMenuItem(item: RestoredMenuItem, parentId: NodeId): NodeId {
+    const id = nodeId();
+    nodes[id] = {
+      type: "menuItem",
+      id,
+      parentId,
+      discordId: item.id,
+      style: item.style,
+      label: item.label,
+      description: item.description,
+      emoji: item.emoji,
+      url: item.url,
+      disabled: item.disabled,
+      flow_source_id: item.flow_source_id,
+    };
+    return id;
+  }
+
+  function addMenuGroup(group: RestoredMenuGroup, parentId: NodeId): NodeId {
+    const id = nodeId();
+    const childIds = group.components.map((item) => addMenuItem(item, id));
+    nodes[id] = {
+      type: "menuGroup",
+      id,
+      parentId,
+      discordId: group.id,
+      label: group.label,
       childIds,
     };
     return id;
@@ -385,6 +437,19 @@ export function fromMessage(message: RestoredMessage): DocumentData {
           accent_color: component.accent_color,
           spoiler: component.spoiler,
           childIds,
+        };
+        break;
+      }
+      case 25: {
+        const groupIds = component.groups.map((group) =>
+          addMenuGroup(group, id)
+        );
+        nodes[id] = {
+          type: "overflowMenu",
+          id,
+          parentId,
+          discordId: component.id,
+          groupIds,
         };
         break;
       }
@@ -565,6 +630,39 @@ export function toMessage(state: DocumentData): ConvertedMessage {
     };
   }
 
+  function menuItem(id: NodeId, path: string): MessageComponentMenuItem {
+    const item = node(id);
+    if (item?.type !== "menuItem") throw new Error(`not a menu item: ${id}`);
+
+    record(id, path);
+    return {
+      id: item.discordId,
+      type: 26,
+      style: item.style,
+      label: item.label,
+      description: item.description,
+      emoji: item.emoji,
+      // Kept while the style is switched, but only a link item sends it.
+      url: item.style === 3 ? item.url : undefined,
+      disabled: item.disabled,
+      flow_source_id: item.flow_source_id,
+    };
+  }
+
+  function menuGroup(id: NodeId, path: string): MessageComponentMenuGroup {
+    const group = node(id);
+    if (group?.type !== "menuGroup") throw new Error(`not a menu group: ${id}`);
+
+    record(id, path);
+    return {
+      id: group.discordId,
+      label: group.label,
+      components: group.childIds.map((childId, i) =>
+        menuItem(childId, `${path}.components.${i}`)
+      ),
+    };
+  }
+
   function component(
     id: NodeId,
     path: string
@@ -572,7 +670,8 @@ export function toMessage(state: DocumentData): ConvertedMessage {
     | MessageComponent
     | MessageComponentButton
     | MessageComponentSelectMenu
-    | MessageComponentThumbnail {
+    | MessageComponentThumbnail
+    | MessageComponentOverflowMenu {
     const componentNode = node(id);
     if (!componentNode) throw new Error(`unknown node: ${id}`);
 
@@ -588,6 +687,7 @@ export function toMessage(state: DocumentData): ConvertedMessage {
               component(childId, `${path}.components.${i}`) as
                 | MessageComponentButton
                 | MessageComponentSelectMenu
+                | MessageComponentOverflowMenu
           ),
         } satisfies MessageComponentActionRow;
       case "button":
@@ -711,6 +811,14 @@ export function toMessage(state: DocumentData): ConvertedMessage {
               ) as MessageComponentContainerChild
           ),
         } satisfies MessageComponentContainer;
+      case "overflowMenu":
+        return {
+          id: componentNode.discordId,
+          type: 25,
+          groups: componentNode.groupIds.map((groupId, i) =>
+            menuGroup(groupId, `${path}.groups.${i}`)
+          ),
+        } satisfies MessageComponentOverflowMenu;
       case "collapsible":
         return {
           id: componentNode.discordId,

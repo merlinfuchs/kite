@@ -296,6 +296,43 @@ func TestFlowTestClickButton(t *testing.T) {
 	findEffect(t, click, "respond")
 }
 
+func TestFlowTestClickMenuItem(t *testing.T) {
+	res := runTest(t, Test{
+		Kind: KindCommand,
+		Flow: testFlow(t, `{
+			"nodes": [
+				{"id": "entry", "type": "entry_command", "data": {"name": "verify", "description": "Verify"}},
+				{"id": "ask", "type": "action_response_create", "data": {"message_data": {"flags": 32768, "components": [
+					{"type": 1, "components": [{"id": 1, "type": 25, "groups": [{"components": [
+						{"id": 2, "type": 26, "style": 1, "label": "Edit"},
+						{"id": 3, "type": 26, "style": 2, "label": "Delete"}
+					]}]}]}
+				]}}},
+				{"id": "role", "type": "action_member_role_add", "data": {"user_target": "{{user.id}}", "role_target": "400"}}
+			],
+			"edges": [
+				{"id": "1", "source": "entry", "target": "ask"},
+				{"id": "2", "source": "ask", "target": "role", "sourceHandle": "component_3"}
+			]
+		}`),
+		Then: []Action{{Click: "Delete"}, {Click: "Edit"}},
+	})
+
+	if len(res.Executions) != 3 {
+		t.Fatalf("got %d executions, want 3: %+v", len(res.Executions), res.Executions)
+	}
+	if res.FailedAction != nil {
+		t.Fatalf("failed action = %v: %s", *res.FailedAction, res.Executions[len(res.Executions)-1].Error)
+	}
+	if res.Executions[1].Trigger != `Click "Delete"` {
+		t.Errorf("trigger = %q", res.Executions[1].Trigger)
+	}
+	effect := findEffect(t, res.Executions[1], "discord_api_request")
+	if path := effect.Data.(map[string]any)["path"]; path != "/guilds/100/members/2/roles/400" {
+		t.Errorf("path = %v", path)
+	}
+}
+
 func TestFlowTestUnknownButton(t *testing.T) {
 	res := runTest(t, Test{
 		Kind: KindCommand,

@@ -6,6 +6,7 @@ import { getUniqueId } from "@/lib/utils";
 import {
   COMPONENTS_V2_FLAG,
   MAX_COMPONENTS_V2,
+  MAX_OVERFLOW_MENU_ITEMS,
   hasComponentsV2Flag,
   type EmbedAuthor,
   type EmbedColor,
@@ -20,6 +21,7 @@ import {
   type MessageComponentActionRow,
   type MessageComponentButton,
   type MessageComponentButtonStyle,
+  type MenuItemStyle,
   type MessageComponentSelectMenuType,
   type ThumbnailSize,
   type UnfurledMediaItem,
@@ -188,6 +190,28 @@ export type CollapsibleItemNode = BaseNode & {
   childIds: NodeId[];
 };
 
+export type OverflowMenuNode = BaseNode & {
+  type: "overflowMenu";
+  groupIds: NodeId[];
+};
+
+export type MenuGroupNode = BaseNode & {
+  type: "menuGroup";
+  label?: string;
+  childIds: NodeId[];
+};
+
+export type MenuItemNode = BaseNode & {
+  type: "menuItem";
+  style: MenuItemStyle;
+  label: string;
+  description?: string;
+  emoji?: Emoji;
+  url?: string;
+  disabled?: boolean;
+  flow_source_id: string;
+};
+
 export type Node =
   | MessageNode
   | EmbedNode
@@ -205,7 +229,10 @@ export type Node =
   | FileNode
   | SeparatorNode
   | CollapsibleNode
-  | CollapsibleItemNode;
+  | CollapsibleItemNode
+  | OverflowMenuNode
+  | MenuGroupNode
+  | MenuItemNode;
 
 export type NodeType = Node["type"];
 
@@ -222,6 +249,7 @@ type ChildRefs =
   | "childIds"
   | "optionIds"
   | "itemIds"
+  | "groupIds"
   | "accessoryId";
 
 /**
@@ -324,6 +352,15 @@ export function slotLimit(
   return SLOT_LIMITS[`${parentType}.${slot}`] ?? 1;
 }
 
+/** How many more items fit into the overflow menu, across all its groups. */
+export function menuItemsLeft(state: DocumentData, menuId: NodeId): number {
+  const items = childIds(state.nodes[menuId], "groups").reduce(
+    (n, groupId) => n + childIds(state.nodes[groupId], "components").length,
+    0
+  );
+  return MAX_OVERFLOW_MENU_ITEMS - items;
+}
+
 export function isComponentsV2(state: DocumentData): boolean {
   const root = state.nodes[state.rootId];
   return root?.type === "message" && hasComponentsV2Flag(root.flags);
@@ -347,7 +384,10 @@ function emptyChildren(type: NodeType) {
     case "actionRow":
     case "container":
     case "collapsibleItem":
+    case "menuGroup":
       return { childIds: [] };
+    case "overflowMenu":
+      return { groupIds: [] };
     case "section":
       return { childIds: [], accessoryId: null };
     case "selectMenu":
@@ -369,8 +409,14 @@ export function isEntitySelect(node: Node | undefined): boolean {
   );
 }
 
-function usesFlowSource(node: { type: NodeType }): boolean {
-  return node.type === "button" || node.type === "selectMenu";
+type FlowSourceNode = ButtonNode | SelectMenuNode | MenuItemNode;
+
+function usesFlowSource(node: Node): node is FlowSourceNode {
+  return (
+    node.type === "button" ||
+    node.type === "selectMenu" ||
+    node.type === "menuItem"
+  );
 }
 
 /** Collects `id` and every node below it, deepest last. */
@@ -490,7 +536,10 @@ export const createDocumentStore = (
           // The two modes cannot hold each other's content, so the toggle
           // replaces the message and only carries over what flows are wired to.
           setComponentsV2: (enabled) => {
-            const rows = interactiveRows(toMessage(get()).message.components);
+            const rows = interactiveRows(
+              toMessage(get()).message.components,
+              enabled
+            );
             set(
               fromMessage(
                 parseMessageData({
@@ -517,10 +566,12 @@ export const createDocumentStore = (
  * The buttons and select menus of a message as top-level action rows, which
  * both modes can hold. Rows are kept as they are and section accessories are
  * packed into new rows. Ids and flow source ids are untouched, so flows stay
- * wired to them when the message is switched between modes.
+ * wired to them when the message is switched between modes. Overflow menus
+ * only work in components v2, so they're dropped when it's turned off.
  */
 function interactiveRows(
-  components: MessageComponent[]
+  components: MessageComponent[],
+  componentsV2: boolean
 ): MessageComponentActionRow[] {
   const rows: MessageComponentActionRow[] = [];
   let loose: MessageComponentButton[] = [];
@@ -538,10 +589,15 @@ function interactiveRows(
 
   function walk(component: MessageComponent) {
     switch (component.type) {
-      case 1:
+      case 1: {
+        const kept = componentsV2
+          ? component.components
+          : component.components.filter((child) => child.type !== 25);
+        if (!kept.length) break;
         flushLoose();
-        rows.push(component);
+        rows.push({ ...component, components: kept });
         break;
+      }
       case 9:
         if (component.accessory?.type === 2) loose.push(component.accessory);
         break;
@@ -579,6 +635,10 @@ const REQUIRED_CHILDREN: Partial<
   collapsibleItem: [
     { slot: "components", node: { type: "textDisplay", content: "" } },
   ],
+  overflowMenu: [{ slot: "groups", node: { type: "menuGroup" } }],
+  menuGroup: [
+    { slot: "components", node: { type: "menuItem", style: 1, label: "" } },
+  ],
 };
 
 /** Creates `node` under `parentId` inside a draft, returning its id. */
@@ -609,8 +669,7 @@ function insertNode(
   } as Node;
 
   if (usesFlowSource(created)) {
-    (created as ButtonNode | SelectMenuNode).flow_source_id =
-      getUniqueId().toString();
+    created.flow_source_id = getUniqueId().toString();
   }
 
   state.nodes[id] = created;
@@ -669,8 +728,7 @@ function copySubtree(
   } as Node;
 
   if (usesFlowSource(copy)) {
-    (copy as ButtonNode | SelectMenuNode).flow_source_id =
-      getUniqueId().toString();
+    copy.flow_source_id = getUniqueId().toString();
   }
 
   state.nodes[copyId] = copy;

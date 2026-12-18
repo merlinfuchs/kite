@@ -41,6 +41,8 @@ export default function MessageComponentSection({
 
     if (type === "button") {
       insert(id, "accessory", "end", { type: "button", style: 2, label: "" });
+    } else if (type === "overflowMenu") {
+      insert(id, "accessory", "end", { type: "overflowMenu" });
     } else {
       insert(id, "accessory", "end", {
         type: "thumbnail",
@@ -98,6 +100,9 @@ export default function MessageComponentSection({
               ...(noInteractive && accessoryType !== "button"
                 ? []
                 : [{ label: "Button", value: "button" }]),
+              ...(noInteractive && accessoryType !== "overflowMenu"
+                ? []
+                : [{ label: "Overflow menu", value: "overflowMenu" }]),
             ]}
             placeholder="Select an accessory"
             onChange={setAccessoryType}
@@ -105,7 +110,9 @@ export default function MessageComponentSection({
           {data.accessoryId && (
             <MessageComponentEntry
               id={data.accessoryId}
-              title="Button"
+              title={
+                accessoryType === "overflowMenu" ? "Overflow menu" : "Button"
+              }
               disableFlowEditor={disableFlowEditor}
             />
           )}

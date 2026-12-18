@@ -341,9 +341,40 @@ func (c *ComponentData) ToComponent(opts ConvertOptions) discord.Component {
 		return &discord.CollapsibleComponent{
 			Items: items,
 		}
+	case ComponentTypeOverflowMenu:
+		groups := make([]discord.OverflowMenuGroup, len(c.Groups))
+		for i, group := range c.Groups {
+			items := make([]discord.MenuActionItemComponent, len(group.Components))
+			for j := range group.Components {
+				items[j] = group.Components[j].toMenuItem(opts)
+			}
+			groups[i] = discord.OverflowMenuGroup{
+				Label:      group.Label,
+				Components: items,
+			}
+		}
+		return &discord.OverflowMenuComponent{
+			Groups: groups,
+		}
 	}
 
 	return nil
+}
+
+func (c *ComponentData) toMenuItem(opts ConvertOptions) discord.MenuActionItemComponent {
+	item := discord.MenuActionItemComponent{
+		Style:       discord.MenuActionItemStyle(c.Style),
+		Label:       c.Label,
+		Description: c.Description,
+		Emoji:       c.Emoji.ToEmoji(),
+		Disabled:    c.Disabled,
+	}
+	if c.Style == MenuItemStyleLink {
+		item.URL = c.URL
+	} else {
+		item.CustomID = c.customID(opts)
+	}
+	return item
 }
 
 func (c *ComponentData) childComponents(opts ConvertOptions) []discord.Component {

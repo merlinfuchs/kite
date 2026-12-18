@@ -151,6 +151,16 @@ func (c ComponentData) Copy() ComponentData {
 		}
 	}
 
+	if c.Groups != nil {
+		res.Groups = make([]ComponentGroupData, len(c.Groups))
+		for i, group := range c.Groups {
+			res.Groups[i] = ComponentGroupData{
+				Label:      group.Label,
+				Components: copyComponents(group.Components),
+			}
+		}
+	}
+
 	if c.Divider != nil {
 		divider := *c.Divider
 		res.Divider = &divider

@@ -29,7 +29,7 @@ Features (feature | what it means for the user | free or paid):
 - Event listeners for messages, new members, reactions, boosts, and more | the bot reacts without a command | free
 - Scheduled tasks | run a flow on a schedule | free, every 5 minutes at most, every minute on Kite Premium
 - Webhooks | start a flow from another website or service | free
-- Message templates | design embeds, buttons, and select menus and see them as Discord shows them | free
+- Message templates | design embeds, buttons, select menus, and Components V2 layouts with containers, collapsibles, and overflow menus, and see them as Discord shows them | free
 - Stored variables | keep points, counts, and settings per member or server, up to 64 KB per value | free
 - Marketplace templates | add a ready-made bot, like moderation or giveaways, then change it | free
 - Share and list your own templates | anyone with the link can add it, and listed ones show in the Marketplace | free

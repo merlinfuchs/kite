@@ -361,16 +361,87 @@ export const selectMenuSchema = z
 
 export type MessageComponentSelectMenu = z.infer<typeof selectMenuSchema>;
 
+/** Default (1), danger (2) or link (3). */
+export const menuItemStyleSchema = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+]);
+
+export type MenuItemStyle = z.infer<typeof menuItemStyleSchema>;
+
+export const menuItemSchema = z
+  .object({
+    id: uniqueIdSchema.default(() => getUniqueId()),
+    type: z.literal(26),
+    style: menuItemStyleSchema,
+    label: z.string().min(1).max(80),
+    description: z.optional(z.string().max(100)),
+    emoji: z.optional(emojiSchema),
+    url: z.optional(
+      z
+        .string()
+        .max(512)
+        .refine(...urlRefinement)
+    ),
+    disabled: z.optional(z.boolean()),
+    flow_source_id: z.string().default(() => getUniqueId().toString()),
+  })
+  .superRefine((data, ctx) => {
+    if (data.style === 3 && !data.url) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["url"],
+        message: "A link item needs a URL",
+      });
+    }
+  });
+
+export type MessageComponentMenuItem = z.infer<typeof menuItemSchema>;
+
+/** How many items Discord allows in an overflow menu, across all its groups. */
+export const MAX_OVERFLOW_MENU_ITEMS = 8;
+
+export const menuGroupSchema = z.object({
+  id: uniqueIdSchema.default(() => getUniqueId()),
+  label: z.optional(z.string().max(80)),
+  // Limited by the items of the whole menu.
+  components: z.array(menuItemSchema).min(1),
+});
+
+export type MessageComponentMenuGroup = z.infer<typeof menuGroupSchema>;
+
+export const overflowMenuSchema = z
+  .object({
+    id: uniqueIdSchema.default(() => getUniqueId()),
+    type: z.literal(25),
+    // Each group has an item, so the limit on items limits the groups too.
+    groups: z.array(menuGroupSchema).min(1),
+  })
+  .superRefine((data, ctx) => {
+    const items = data.groups.reduce((n, g) => n + g.components.length, 0);
+    if (items > MAX_OVERFLOW_MENU_ITEMS) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["groups"],
+        message: `An overflow menu can have at most ${MAX_OVERFLOW_MENU_ITEMS} items`,
+      });
+    }
+  });
+
+export type MessageComponentOverflowMenu = z.infer<typeof overflowMenuSchema>;
+
 export const actionRowSchema = z.object({
   id: uniqueIdSchema.default(() => getUniqueId()),
   type: z.literal(1),
   components: z
-    .array(buttonSchema.or(selectMenuSchema))
+    .array(z.union([buttonSchema, selectMenuSchema, overflowMenuSchema]))
     .min(1)
     .max(5)
     .refine(
       (components) =>
-        components.length === 1 || components.every((c) => c.type === 2),
+        components.length === 1 ||
+        components.every((c) => c.type === 2 || c.type === 25),
       "A select menu has to be alone in its row"
     ),
 });
@@ -430,7 +501,11 @@ export const thumbnailSchema = z.object({
 
 export type MessageComponentThumbnail = z.infer<typeof thumbnailSchema>;
 
-export const accessorySchema = z.union([thumbnailSchema, buttonSchema]);
+export const accessorySchema = z.union([
+  thumbnailSchema,
+  buttonSchema,
+  overflowMenuSchema,
+]);
 
 export type MessageComponentAccessory = z.infer<typeof accessorySchema>;
 
@@ -621,9 +696,13 @@ function countComponents(components: unknown[]): {
     }
     c.components?.forEach(walk);
     walk(c.accessory);
-    // The items of a collapsible don't count, only what's in them.
+    // The items of a collapsible don't count, only what's in them. The items
+    // of an overflow menu do, its groups don't.
     if (c.type === 24) {
       c.items?.forEach((item: any) => item?.components?.forEach(walk));
+    }
+    if (c.type === 25) {
+      c.groups?.forEach((group: any) => group?.components?.forEach(walk));
     }
   };
 
@@ -720,7 +799,18 @@ export const messageSchema = z
           path: ["components", i],
           message: "Only rows are allowed without components v2",
         });
+        return;
       }
+      // Discord only documents overflow menus for components v2.
+      component.components.forEach((child, j) => {
+        if (child.type !== 25) return;
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["components", i, "components", j],
+          message:
+            "Overflow menus only work with Components V2. Turn it on or remove the menu.",
+        });
+      });
     });
 
     if (embedsTextLength(data.embeds) > MAX_EMBEDS_TEXT) {

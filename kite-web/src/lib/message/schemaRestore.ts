@@ -312,12 +312,50 @@ export const selectMenuSchema = z.object({
 
 export type MessageComponentSelectMenu = z.infer<typeof selectMenuSchema>;
 
+export const menuItemSchema = z.object({
+  id: uniqueIdSchema,
+  type: z.literal(26),
+  style: z.preprocess(
+    (d) => d ?? undefined,
+    z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1)
+  ),
+  label: z.preprocess((d) => d ?? undefined, z.string().default("")),
+  description: z.preprocess((d) => d || undefined, z.optional(z.string())),
+  emoji: z.preprocess((d) => d ?? undefined, z.optional(emojiSchema)),
+  url: z.preprocess((d) => d || undefined, z.optional(z.string())),
+  disabled: z.preprocess((d) => d ?? undefined, z.optional(z.boolean())),
+  flow_source_id: z.preprocess(
+    (d) => d ?? undefined,
+    z.string().default(() => getUniqueId().toString())
+  ),
+});
+
+export const menuGroupSchema = z.object({
+  id: uniqueIdSchema,
+  label: z.preprocess((d) => d || undefined, z.optional(z.string())),
+  components: z.preprocess(
+    (d) => d ?? undefined,
+    z.array(menuItemSchema).default([])
+  ),
+});
+
+export const overflowMenuSchema = z.object({
+  id: uniqueIdSchema,
+  type: z.literal(25),
+  groups: z.preprocess(
+    (d) => d ?? undefined,
+    z.array(menuGroupSchema).default([])
+  ),
+});
+
 export const actionRowSchema = z.object({
   id: uniqueIdSchema,
   type: z.preprocess((d) => d ?? undefined, z.literal(1).default(1)),
   components: z.preprocess(
     (d) => d ?? undefined,
-    z.array(buttonSchema.or(selectMenuSchema)).default([])
+    z
+      .array(z.union([buttonSchema, selectMenuSchema, overflowMenuSchema]))
+      .default([])
   ),
 });
 
@@ -366,7 +404,7 @@ export const sectionSchema = z.object({
   // Left undefined when missing, so validation reports it instead of the editor faking one.
   accessory: z.preprocess(
     (d) => d ?? undefined,
-    z.optional(z.union([thumbnailSchema, buttonSchema]))
+    z.optional(z.union([thumbnailSchema, buttonSchema, overflowMenuSchema]))
   ),
 });
 

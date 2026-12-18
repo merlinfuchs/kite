@@ -6,9 +6,12 @@ import {
   ComponentTypeButton,
   ComponentTypeChannelSelect,
   ComponentTypeMentionableSelect,
+  ComponentTypeMenuItem,
+  ComponentTypeOverflowMenu,
   ComponentTypeRoleSelect,
   ComponentTypeStringSelect,
   ComponentTypeUserSelect,
+  MenuItemStyleLink,
 } from "../types/message.gen";
 
 // The format has to match the backend for the resume point to work.
@@ -39,25 +42,40 @@ export function isResumeEdge(edge: Edge, sourceType: string | undefined) {
   );
 }
 
-// Groups interactive components the way Discord lays them out: one group per action row and one per section accessory.
+// Groups interactive components the way Discord lays them out: one group per
+// action row and one per section accessory. The items of an overflow menu are
+// in the group of the menu.
 export function collectComponentGroups(
   components: ComponentData[]
 ): ComponentData[][] {
   const groups: ComponentData[][] = [];
 
-  const isInteractive = (c: ComponentData) =>
-    isSelectMenu(c) ||
-    (c.type === ComponentTypeButton && c.style !== ButtonStyleLink);
+  const interactive = (c: ComponentData): ComponentData[] => {
+    if (c.type === ComponentTypeOverflowMenu) {
+      return (c.groups || []).flatMap((g) =>
+        (g.components || []).filter(
+          (item) =>
+            item.type === ComponentTypeMenuItem &&
+            item.style !== MenuItemStyleLink
+        )
+      );
+    }
+    const usable =
+      isSelectMenu(c) ||
+      (c.type === ComponentTypeButton && c.style !== ButtonStyleLink);
+    return usable ? [c] : [];
+  };
 
   const walk = (c: ComponentData) => {
     if (c.type === ComponentTypeActionRow) {
-      const interactive = (c.components || []).filter(isInteractive);
-      if (interactive.length > 0) groups.push(interactive);
+      const group = (c.components || []).flatMap(interactive);
+      if (group.length > 0) groups.push(group);
       return;
     }
 
     c.components?.forEach(walk);
-    if (c.accessory && isInteractive(c.accessory)) groups.push([c.accessory]);
+    const accessory = c.accessory ? interactive(c.accessory) : [];
+    if (accessory.length > 0) groups.push(accessory);
     c.items?.forEach((item) => item.components?.forEach(walk));
   };
 

@@ -442,3 +442,63 @@ func TestAllowedMentionsRepliedUser(t *testing.T) {
 	assert.Empty(t, sent.AllowedMentions.Parse)
 	assert.True(t, *sent.AllowedMentions.RepliedUser)
 }
+
+var overflowMenuMessage = MessageData{
+	Flags: int(discord.IsComponentsV2),
+	Components: []ComponentData{{
+		ID:   1,
+		Type: ComponentTypeActionRow,
+		Components: []ComponentData{{
+			ID:   2,
+			Type: ComponentTypeOverflowMenu,
+			Groups: []ComponentGroupData{{
+				Label: "Actions for {{user}}",
+				Components: []ComponentData{
+					{ID: 3, Type: ComponentTypeMenuItem, Style: 2, Label: "Delete", Description: "Delete it, {{user}}", FlowSourceID: "flow-a"},
+					{ID: 4, Type: ComponentTypeMenuItem, Style: MenuItemStyleLink, Label: "Docs", URL: "https://kite.onl/docs", FlowSourceID: "flow-b"},
+				},
+			}},
+		}},
+	}},
+}
+
+func TestOverflowMenu(t *testing.T) {
+	var ids []int
+	overflowMenuMessage.EachComponent(func(c *ComponentData) error {
+		ids = append(ids, c.ID)
+		return nil
+	})
+	assert.ElementsMatch(t, []int{1, 2, 3, 4}, ids)
+	assert.True(t, HasComponentsWithoutFlow(&overflowMenuMessage, map[string]int{}))
+	assert.False(t, HasComponentsWithoutFlow(&overflowMenuMessage, map[string]int{"flow-a": 1}))
+
+	data := overflowMenuMessage.Copy()
+	require.NoError(t, data.EachString(func(s *string) error {
+		*s = strings.ReplaceAll(*s, "{{user}}", "merlin")
+		return nil
+	}))
+	assert.Equal(t, "Actions for {{user}}", overflowMenuMessage.Components[0].Components[0].Groups[0].Label)
+
+	raw, err := json.Marshal(data.ToSendMessageData(ConvertOptions{
+		ComponentIDFactory: func(c *ComponentData) discord.ComponentID {
+			return discord.ComponentID("custom-" + c.FlowSourceID)
+		},
+	}).Components)
+	require.NoError(t, err)
+
+	var got []map[string]any
+	require.NoError(t, json.Unmarshal(raw, &got))
+	menu := got[0]["components"].([]any)[0].(map[string]any)
+	assert.EqualValues(t, ComponentTypeOverflowMenu, menu["type"])
+	group := menu["groups"].([]any)[0].(map[string]any)
+	assert.Equal(t, "Actions for merlin", group["label"])
+	items := group["components"].([]any)
+	item := items[0].(map[string]any)
+	assert.EqualValues(t, ComponentTypeMenuItem, item["type"])
+	assert.EqualValues(t, 2, item["style"])
+	assert.Equal(t, "Delete it, merlin", item["description"])
+	assert.Equal(t, "custom-flow-a", item["custom_id"])
+	link := items[1].(map[string]any)
+	assert.Equal(t, "https://kite.onl/docs", link["url"])
+	assert.NotContains(t, link, "custom_id")
+}

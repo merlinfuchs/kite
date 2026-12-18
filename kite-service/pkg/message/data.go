@@ -143,6 +143,12 @@ func (m *MessageData) EachString(replace func(s *string) error) error {
 			}
 		}
 
+		for i := range c.Groups {
+			if err := replace(&c.Groups[i].Label); err != nil {
+				return err
+			}
+		}
+
 		for i := range c.Options {
 			option := &c.Options[i]
 			if err := replace(&option.Label); err != nil {
@@ -213,6 +219,14 @@ func (c *ComponentData) walk(fn func(c *ComponentData) error) error {
 	for i := range c.Items {
 		for j := range c.Items[i].Components {
 			if err := c.Items[i].Components[j].walk(fn); err != nil {
+				return err
+			}
+		}
+	}
+
+	for i := range c.Groups {
+		for j := range c.Groups[i].Components {
+			if err := c.Groups[i].Components[j].walk(fn); err != nil {
 				return err
 			}
 		}
@@ -328,9 +342,15 @@ const (
 	ComponentTypeSeparator         = 14
 	ComponentTypeContainer         = 17
 	ComponentTypeCollapsible       = 24
+	ComponentTypeOverflowMenu      = 25
+	ComponentTypeMenuItem          = 26
 )
 
 const ButtonStyleLink = 5
+
+// MenuItemStyleLink is the style of a menu item that opens a URL, like a link
+// button. The others are 1 for a default and 2 for a danger item.
+const MenuItemStyleLink = 3
 
 type ComponentData struct {
 	ID int `json:"id,omitempty"`
@@ -338,7 +358,7 @@ type ComponentData struct {
 	Type     int  `json:"type,omitempty"`
 	Disabled bool `json:"disabled,omitempty"`
 
-	// Button
+	// Button, Menu Item
 	Style int                 `json:"style,omitempty"`
 	Label string              `json:"label,omitempty"`
 	Emoji *ComponentEmojiData `json:"emoji,omitempty"`
@@ -361,7 +381,7 @@ type ComponentData struct {
 	// Text Display
 	Content string `json:"content,omitempty"`
 
-	// Thumbnail
+	// Thumbnail, Menu Item
 	Media       *UnfurledMediaItemData `json:"media,omitempty"`
 	Description string                 `json:"description,omitempty"`
 
@@ -386,6 +406,9 @@ type ComponentData struct {
 	// Container
 	AccentColor *Color `json:"accent_color,omitempty"`
 
+	// Overflow Menu
+	Groups []ComponentGroupData `json:"groups,omitempty"`
+
 	FlowSourceID string `json:"flow_source_id,omitempty"`
 }
 
@@ -393,6 +416,8 @@ func (c *ComponentData) IsInteractive() bool {
 	switch c.Type {
 	case ComponentTypeButton:
 		return c.Style != ButtonStyleLink
+	case ComponentTypeMenuItem:
+		return c.Style != MenuItemStyleLink
 	case ComponentTypeStringSelect,
 		ComponentTypeUserSelect,
 		ComponentTypeRoleSelect,
@@ -401,6 +426,13 @@ func (c *ComponentData) IsInteractive() bool {
 		return true
 	}
 	return false
+}
+
+// ComponentGroupData is a group of the items of an overflow menu.
+type ComponentGroupData struct {
+	// Label is shown above the items.
+	Label      string          `json:"label,omitempty"`
+	Components []ComponentData `json:"components,omitempty"`
 }
 
 type UnfurledMediaItemData struct {
