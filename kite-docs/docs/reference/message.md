@@ -80,6 +80,7 @@ Components v2 give you more control over the layout of your message. The followi
 - **File**: One of the files attached to the message
 - **Separator**: Space between components, with or without a divider line
 - **Container**: Groups other components in a box with an optional accent color, similar to an embed
+- **Collapsible**: Up to 10 items with a label that users can open and close. Each item holds up to 10 components, like text displays and buttons. A collapsible can be at the top of the message or inside a container, but not inside another collapsible.
 - **Button Row** and **Select Menu** (including user, role, mentionable and channel selects): The same interactive components as above
 
 A message can contain up to 40 components in total, including components that are nested inside of other components.

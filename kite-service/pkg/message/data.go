@@ -138,6 +138,9 @@ func (m *MessageData) EachString(replace func(s *string) error) error {
 			if err := replace(&item.Description); err != nil {
 				return err
 			}
+			if err := replace(&item.Label); err != nil {
+				return err
+			}
 		}
 
 		for i := range c.Options {
@@ -204,6 +207,14 @@ func (c *ComponentData) walk(fn func(c *ComponentData) error) error {
 	if c.Accessory != nil {
 		if err := c.Accessory.walk(fn); err != nil {
 			return err
+		}
+	}
+
+	for i := range c.Items {
+		for j := range c.Items[i].Components {
+			if err := c.Items[i].Components[j].walk(fn); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -316,6 +327,7 @@ const (
 	ComponentTypeFile              = 13
 	ComponentTypeSeparator         = 14
 	ComponentTypeContainer         = 17
+	ComponentTypeCollapsible       = 24
 )
 
 const ButtonStyleLink = 5
@@ -361,8 +373,8 @@ type ComponentData struct {
 	// less room.
 	Size int `json:"size,omitempty"`
 
-	// Media Gallery
-	Items []MediaGalleryItemData `json:"items,omitempty"`
+	// Media Gallery, Collapsible
+	Items []ComponentItemData `json:"items,omitempty"`
 
 	// File
 	File *UnfurledMediaItemData `json:"file,omitempty"`
@@ -395,10 +407,21 @@ type UnfurledMediaItemData struct {
 	URL string `json:"url"`
 }
 
-type MediaGalleryItemData struct {
-	Media       UnfurledMediaItemData `json:"media"`
-	Description string                `json:"description,omitempty"`
-	Spoiler     bool                  `json:"spoiler,omitempty"`
+// ComponentItemData is an image of a media gallery or a group of a
+// collapsible, which Discord both calls items.
+type ComponentItemData struct {
+	// Media Gallery
+	Media   UnfurledMediaItemData `json:"media,omitzero"`
+	Spoiler bool                  `json:"spoiler,omitempty"`
+
+	// Media Gallery, Collapsible
+	Description string `json:"description,omitempty"`
+
+	// Collapsible
+	Label string `json:"label,omitempty"`
+	// Expanded is whether the group is open when the message is sent.
+	Expanded   bool            `json:"expanded,omitempty"`
+	Components []ComponentData `json:"components,omitempty"`
 }
 
 type ComponentSelectOptionData struct {

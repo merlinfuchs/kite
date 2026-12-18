@@ -73,6 +73,7 @@ export const ComponentTypeMediaGallery = 12;
 export const ComponentTypeFile = 13;
 export const ComponentTypeSeparator = 14;
 export const ComponentTypeContainer = 17;
+export const ComponentTypeCollapsible = 24;
 export const ButtonStyleLink = 5;
 export interface ComponentData {
   id?: number /* int */;
@@ -124,9 +125,9 @@ export interface ComponentData {
    */
   size?: number /* int */;
   /**
-   * Media Gallery
+   * Media Gallery, Collapsible
    */
-  items?: MediaGalleryItemData[];
+  items?: ComponentItemData[];
   /**
    * File
    */
@@ -145,10 +146,29 @@ export interface ComponentData {
 export interface UnfurledMediaItemData {
   url: string;
 }
-export interface MediaGalleryItemData {
-  media: UnfurledMediaItemData;
-  description?: string;
+/**
+ * ComponentItemData is an image of a media gallery or a group of a
+ * collapsible, which Discord both calls items.
+ */
+export interface ComponentItemData {
+  /**
+   * Media Gallery
+   */
+  media?: UnfurledMediaItemData;
   spoiler?: boolean;
+  /**
+   * Media Gallery, Collapsible
+   */
+  description?: string;
+  /**
+   * Collapsible
+   */
+  label?: string;
+  /**
+   * Expanded is whether the group is open when the message is sent.
+   */
+  expanded?: boolean;
+  components?: ComponentData[];
 }
 export interface ComponentSelectOptionData {
   id?: number /* int */;

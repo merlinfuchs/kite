@@ -403,6 +403,37 @@ export const separatorSchema = z.object({
   ),
 });
 
+export const collapsibleItemSchema = z.object({
+  id: uniqueIdSchema,
+  label: z.preprocess((d) => d ?? undefined, z.string().default("")),
+  description: optionalString,
+  expanded: optionalBoolean,
+  components: z.preprocess(
+    (d) => d ?? undefined,
+    z
+      .array(
+        z.union([
+          actionRowSchema,
+          textDisplaySchema,
+          sectionSchema,
+          mediaGallerySchema,
+          separatorSchema,
+          fileSchema,
+        ])
+      )
+      .default([])
+  ),
+});
+
+export const collapsibleSchema = z.object({
+  id: uniqueIdSchema,
+  type: z.literal(24),
+  items: z.preprocess(
+    (d) => d ?? undefined,
+    z.array(collapsibleItemSchema).default([])
+  ),
+});
+
 export const containerSchema = z.object({
   id: uniqueIdSchema,
   type: z.literal(17),
@@ -417,6 +448,7 @@ export const containerSchema = z.object({
           mediaGallerySchema,
           separatorSchema,
           fileSchema,
+          collapsibleSchema,
         ])
       )
       .default([])
@@ -433,6 +465,7 @@ export const componentSchema = z.union([
   fileSchema,
   separatorSchema,
   containerSchema,
+  collapsibleSchema,
 ]);
 
 export const messageActionSchema = z

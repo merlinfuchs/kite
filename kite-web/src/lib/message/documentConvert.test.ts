@@ -117,11 +117,47 @@ const componentsV2Message = parse({
   ],
 });
 
+const collapsibleMessage = parse({
+  content: "",
+  flags: 1 << 15,
+  components: [
+    {
+      type: 24,
+      items: [
+        {
+          label: "Rules",
+          description: "Read these first",
+          expanded: true,
+          components: [
+            { type: 10, content: "Be nice" },
+            {
+              type: 1,
+              components: [
+                { type: 2, style: 1, label: "OK", flow_source_id: "flow-3" },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: 17,
+      components: [
+        {
+          type: 24,
+          items: [{ label: "FAQ", components: [{ type: 10, content: "Hi" }] }],
+        },
+      ],
+    },
+  ],
+});
+
 const fixtures: [string, RestoredMessage][] = [
   ["empty message", emptyMessage],
   ["embeds with fields", embedMessage],
   ["v1 action rows", actionRowMessage],
   ["v2 container", componentsV2Message],
+  ["v2 collapsibles", collapsibleMessage],
 ];
 
 /** Path of every array element in the payload, as a zod-style path. */
@@ -485,4 +521,37 @@ test("hex colors load as numbers and placeholders as text", () => {
   expect(restored.embeds[0].color).toBe(0xff0000);
   expect(restored.embeds[1].color).toBe("{{arg('color')}}");
   expect(messageSchema.safeParse(restored).success).toBe(true);
+});
+
+describe("collapsible validation", () => {
+  const collapsible = (item: object) =>
+    messageSchema.safeParse(
+      parse({ flags: 1 << 15, components: [{ type: 24, items: [item] }] })
+    ).success;
+
+  test("an item needs a label and a component", () => {
+    expect(
+      collapsible({ label: "A", components: [{ type: 10, content: "Hi" }] })
+    ).toBe(true);
+    expect(
+      collapsible({ label: "", components: [{ type: 10, content: "Hi" }] })
+    ).toBe(false);
+    expect(collapsible({ label: "A", components: [] })).toBe(false);
+  });
+
+  test("what's in a collapsible counts towards the component limit", () => {
+    const texts = Array.from({ length: 10 }, () => ({
+      type: 10,
+      content: "Hi",
+    }));
+    const items = Array.from({ length: 4 }, (_, i) => ({
+      label: `Item ${i}`,
+      components: texts,
+    }));
+    expect(
+      messageSchema.safeParse(
+        parse({ flags: 1 << 15, components: [{ type: 24, items }] })
+      ).success
+    ).toBe(false);
+  });
 });

@@ -480,6 +480,40 @@ export const separatorSchema = z.object({
 
 export type MessageComponentSeparator = z.infer<typeof separatorSchema>;
 
+/** What a collapsible item holds: what a container holds, except another collapsible. */
+export const collapsibleChildSchema = z.discriminatedUnion("type", [
+  actionRowSchema,
+  textDisplaySchema,
+  sectionSchema,
+  mediaGallerySchema,
+  separatorSchema,
+  fileSchema,
+]);
+
+export type MessageComponentCollapsibleChild = z.infer<
+  typeof collapsibleChildSchema
+>;
+
+export const collapsibleItemSchema = z.object({
+  id: uniqueIdSchema.default(() => getUniqueId()),
+  label: z.string().min(1).max(100),
+  description: z.optional(z.string().max(100)),
+  expanded: z.optional(z.boolean()),
+  components: z.array(collapsibleChildSchema).min(1).max(10),
+});
+
+export type MessageComponentCollapsibleItem = z.infer<
+  typeof collapsibleItemSchema
+>;
+
+export const collapsibleSchema = z.object({
+  id: uniqueIdSchema.default(() => getUniqueId()),
+  type: z.literal(24),
+  items: z.array(collapsibleItemSchema).min(1).max(10),
+});
+
+export type MessageComponentCollapsible = z.infer<typeof collapsibleSchema>;
+
 // Discriminated so that issues point into the component instead of at the union.
 export const containerChildSchema = z.discriminatedUnion("type", [
   actionRowSchema,
@@ -488,6 +522,7 @@ export const containerChildSchema = z.discriminatedUnion("type", [
   mediaGallerySchema,
   separatorSchema,
   fileSchema,
+  collapsibleSchema,
 ]);
 
 export type MessageComponentContainerChild = z.infer<
@@ -514,6 +549,7 @@ export const componentSchema = z.discriminatedUnion("type", [
   fileSchema,
   separatorSchema,
   containerSchema,
+  collapsibleSchema,
 ]);
 
 export type MessageComponent = z.infer<typeof componentSchema>;
@@ -590,6 +626,10 @@ function countComponents(components: unknown[]): {
     }
     c.components?.forEach(walk);
     walk(c.accessory);
+    // The items of a collapsible don't count, only what's in them.
+    if (c.type === 24) {
+      c.items?.forEach((item: any) => item?.components?.forEach(walk));
+    }
   };
 
   components.forEach(walk);

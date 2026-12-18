@@ -328,19 +328,36 @@ func (c *ComponentData) ToComponent(opts ConvertOptions) discord.Component {
 			AccentColor: accentColor,
 			Spoiler:     c.Spoiler,
 		}
+	case ComponentTypeCollapsible:
+		items := make([]discord.CollapsibleItem, len(c.Items))
+		for i, item := range c.Items {
+			items[i] = discord.CollapsibleItem{
+				Label:       item.Label,
+				Description: item.Description,
+				Expanded:    item.Expanded,
+				Components:  toComponents(item.Components, opts),
+			}
+		}
+		return &discord.CollapsibleComponent{
+			Items: items,
+		}
 	}
 
 	return nil
 }
 
 func (c *ComponentData) childComponents(opts ConvertOptions) []discord.Component {
-	components := make([]discord.Component, 0, len(c.Components))
-	for i := range c.Components {
-		if child := c.Components[i].ToComponent(opts); child != nil {
-			components = append(components, child)
+	return toComponents(c.Components, opts)
+}
+
+func toComponents(components []ComponentData, opts ConvertOptions) []discord.Component {
+	res := make([]discord.Component, 0, len(components))
+	for i := range components {
+		if child := components[i].ToComponent(opts); child != nil {
+			res = append(res, child)
 		}
 	}
-	return components
+	return res
 }
 
 func (c *ComponentData) toButton(opts ConvertOptions) *discord.ButtonComponent {

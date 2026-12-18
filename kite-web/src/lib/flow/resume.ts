@@ -58,6 +58,7 @@ export function collectComponentGroups(
 
     c.components?.forEach(walk);
     if (c.accessory && isInteractive(c.accessory)) groups.push([c.accessory]);
+    c.items?.forEach((item) => item.components?.forEach(walk));
   };
 
   components.forEach(walk);
