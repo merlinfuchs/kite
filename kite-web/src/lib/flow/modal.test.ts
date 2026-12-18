@@ -76,6 +76,22 @@ describe("suspend_response_modal data schema", () => {
     ).toBe(true);
   });
 
+  it("checks the default color of color pickers", () => {
+    const picker = (value?: string) =>
+      parse([
+        {
+          type: "label",
+          label: "Color",
+          components: [{ type: "color_picker", custom_id: "color", value }],
+        },
+      ]);
+    expect(picker()).toBe(true);
+    expect(picker("#5865F2")).toBe(true);
+    expect(picker("{{arg('color')}}")).toBe(true);
+    expect(picker("blue")).toBe(false);
+    expect(picker("#1000000")).toBe(false);
+  });
+
   it("needs an input", () => {
     expect(parse([{ type: "text_display", content: "Hi" }])).toBe(false);
   });
@@ -399,6 +415,26 @@ describe("importModalData", () => {
     });
     expect(ignored).toEqual([]);
     expect(schema.safeParse({ modal_data: modal }).success).toBe(true);
+  });
+
+  it("imports the default color of Discord's color pickers", () => {
+    const { modal, ignored } = importModalData({
+      title: "Color",
+      components: [
+        {
+          type: 18,
+          label: "Color",
+          component: { type: 28, custom_id: "color", default: 5793266 },
+        },
+      ],
+    });
+
+    expect(modal.components?.[0].components?.[0]).toEqual({
+      type: "color_picker",
+      custom_id: "color",
+      value: "#5865f2",
+    });
+    expect(ignored).toEqual([]);
   });
 
   it("leaves out emojis of options that can't show them", () => {

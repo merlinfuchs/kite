@@ -457,6 +457,13 @@ func NewComponentEnv(component discord.Component) *ComponentEnv {
 		return newComponentEnv(c.CustomID, []string{strconv.FormatBool(c.Value)})
 	case *discord.FileUploadComponent:
 		return newComponentEnv(c.CustomID, c.Values)
+	case *discord.ColorPickerComponent:
+		// The hex code, like #5865f2, which colors in flows accept.
+		var values []string
+		if c.Value != nil {
+			values = []string{fmt.Sprintf("#%06x", int(*c.Value))}
+		}
+		return newComponentEnv(c.CustomID, values)
 	}
 
 	return nil

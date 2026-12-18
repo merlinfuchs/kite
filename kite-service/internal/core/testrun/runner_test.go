@@ -419,6 +419,34 @@ func TestFlowTestModal(t *testing.T) {
 	}
 }
 
+func TestFlowTestModalColorPicker(t *testing.T) {
+	res := runTest(t, Test{
+		Kind: KindCommand,
+		Flow: testFlow(t, `{
+			"nodes": [
+				{"id": "entry", "type": "entry_command", "data": {"name": "color", "description": "Color"}},
+				{"id": "modal", "type": "suspend_response_modal", "data": {"modal_data": {"title": "Color", "components": [
+					{"type": "label", "label": "Color", "components": [{"type": "color_picker", "custom_id": "color", "required": true}]},
+					{"type": "label", "label": "Other", "components": [{"type": "color_picker", "custom_id": "other"}]}
+				]}}},
+				{"id": "reply", "type": "action_response_create", "data": {"message_data": {"content": "{{input('color')}} [{{input('other')}}]"}}}
+			],
+			"edges": [
+				{"id": "1", "source": "entry", "target": "modal"},
+				{"id": "2", "source": "modal", "target": "reply"}
+			]
+		}`),
+		Then: []Action{{Submit: map[string]json.RawMessage{"color": json.RawMessage(`"#FF0000"`)}}},
+	})
+
+	if len(res.Executions) != 2 || res.Executions[1].Error != "" {
+		t.Fatalf("unexpected executions: %+v", res.Executions)
+	}
+	if got := responseContent(t, findEffect(t, res.Executions[1], "respond")); got != "#ff0000 []" {
+		t.Errorf("response = %q", got)
+	}
+}
+
 // Variables changed by a test can be read by later blocks, but aren't saved.
 func TestFlowTestVariables(t *testing.T) {
 	r := NewRunner(engine.Env{

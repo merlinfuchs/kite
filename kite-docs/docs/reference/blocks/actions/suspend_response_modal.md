@@ -35,6 +35,7 @@ These inputs are available:
 | Radio Group        | The value of the picked option. Needs 2 to 10 options.             |
 | Checkbox Group     | The values of the picked options. Needs 1 to 10 options.           |
 | Checkbox           | `true` if it was checked, otherwise `false`.                       |
+| Color Picker       | The picked color as a hex code, like `#5865f2`.                    |
 | File Upload        | The IDs of the uploaded files. Up to 10 files.                     |
 
 An option without a value returns its label. The options of select menus can also have an emoji, shown next to the label. Select menus let one option be picked unless you raise Max Picks, and checkbox groups allow all of their options. When several are picked, `input(...)` returns the first one, like `interaction.value` of a select menu in a message. `inputs(...)` returns all of them as a list:
@@ -45,7 +46,9 @@ An option without a value returns its label. The options of select menus can als
 | `{{len(inputs('colors'))}}`        | `2`                                    |
 | `{{join(inputs('colors'), ', ')}}` | `red, blue`                            |
 
-`inputs(...)` works for every input. For a text input, radio group or checkbox it returns a list with the one value.
+`inputs(...)` works for every input. For a text input, radio group, checkbox or color picker it returns a list with the one value.
+
+A color picker can start with a default color, which can also be a placeholder like `{{arg('color')}}`. Its answer works anywhere Kite takes a color, like the color of an embed or a role.
 
 Inputs that aren't required can be left empty, in which case `input(...)` returns an empty text and `inputs(...)` an empty list.
 

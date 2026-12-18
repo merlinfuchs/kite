@@ -9,8 +9,9 @@ import {
 } from "@/lib/types/flow.gen";
 import { discordEmojiUrl } from "@/tools/common/utils/discordCdn";
 import { cn } from "@/lib/utils";
+import { colorIntToHex, parseColorValue } from "@/tools/common/utils/color";
 import { CheckIcon, ChevronDownIcon, UploadIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const defaultAvatarUrl = "https://cdn.discordapp.com/embed/avatars/3.png";
 
@@ -158,6 +159,8 @@ function PreviewLabel({ component }: { component: ModalComponentData }) {
           <PreviewOptionGroup input={input} />
         ) : type === "file_upload" ? (
           <PreviewFileUpload input={input} />
+        ) : type === "color_picker" ? (
+          <PreviewColorPicker input={input} />
         ) : (
           <PreviewEntitySelect input={input} />
         )}
@@ -394,6 +397,39 @@ function PreviewEntitySelect({ input }: { input: ModalComponentData }) {
       </span>
       <ChevronDownIcon className="kite-modal-select-icon h-5 w-5" />
     </div>
+  );
+}
+
+function PreviewColorPicker({ input }: { input: ModalComponentData }) {
+  const defaultColor = useMemo(() => {
+    const color = parseColorValue(input.value ?? "");
+    return color !== undefined && color <= 0xffffff
+      ? colorIntToHex(color)
+      : undefined;
+  }, [input.value]);
+  const [color, setColor] = useState(defaultColor);
+  useEffect(() => setColor(defaultColor), [defaultColor]);
+
+  return (
+    <label className="kite-modal-select cursor-pointer">
+      <span
+        className="kite-modal-color-swatch"
+        style={{ backgroundColor: color }}
+      />
+      <span className="kite-modal-select-value">
+        {color ? (
+          color.toUpperCase()
+        ) : (
+          <span className="kite-modal-select-placeholder">Pick a color</span>
+        )}
+      </span>
+      <input
+        type="color"
+        className="sr-only"
+        value={color ?? "#000000"}
+        onChange={(e) => setColor(e.target.value)}
+      />
+    </label>
   );
 }
 

@@ -132,6 +132,14 @@ function ModalInput({
       };
       return input.style === 2 ? <Textarea {...props} /> : <Input {...props} />;
     }
+    case "color_picker":
+      return (
+        <Input
+          value={(value as string) ?? ""}
+          placeholder="#5865F2"
+          onChange={(e) => onChange(e.target.value)}
+        />
+      );
     case "checkbox":
       return (
         <Checkbox
@@ -193,7 +201,10 @@ function initialValues(components: ModalComponentData[] = []) {
     const defaults = (input.options ?? [])
       .filter((o) => o.default)
       .map((o) => o.value ?? "");
-    if (input.type === "text_input" && input.value) {
+    if (
+      (input.type === "text_input" || input.type === "color_picker") &&
+      input.value
+    ) {
       res[input.custom_id] = input.value;
     } else if (input.type === "checkbox" && input.default) {
       res[input.custom_id] = true;

@@ -10,6 +10,7 @@ import {
   normalizeModalData,
 } from "../flow/modal";
 import { BlockDefinition } from "./types";
+import { parseColorValue } from "@/tools/common/utils/color";
 
 // The flow AI gets every field of every input type, so the input types share
 // fields where they can and the descriptions are short.
@@ -150,6 +151,22 @@ const modalInputSchema = z
         .optional()
         .describe("Maximum files. Defaults to 1."),
     }),
+    modalInputBase.extend({
+      type: z
+        .literal("color_picker")
+        .describe(
+          "Lets the user pick a color. input() returns its hex code, like #5865f2, or '' if none was picked."
+        ),
+      value: templated(
+        z
+          .string()
+          .refine(
+            (v) => v.includes("{{") || (parseColorValue(v) ?? NaN) <= 0xffffff,
+            "Must be a hex color like #5865F2."
+          ),
+        "Color picked when the modal opens, like #5865F2."
+      ).optional(),
+    }),
     z.object({
       type: z
         .literal("checkbox")
@@ -169,7 +186,7 @@ const modalInputSchema = z
       }
       return;
     }
-    if (input.type === "checkbox") return;
+    if (input.type === "checkbox" || input.type === "color_picker") return;
     if (input.type === "file_upload") {
       const max = input.max_values ?? 1;
       if ((input.min_values ?? 0) > max) {
