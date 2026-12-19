@@ -448,7 +448,7 @@ export default memo(function FlowAIChat({
             <p>
               Each message that changes the flow uses one prompt. When the AI
               only answers, like when it asks you a question back, your message
-              doesn&apos;t use one. Neither do fixes of its own changes.
+              doesn&apos;t use one. The AI fixing its own changes is free too.
               {usage &&
                 ` You can send ${usage.answers_limit} messages a month in total.`}{" "}
               Start a new chat for unrelated changes.
@@ -760,7 +760,7 @@ function LimitNotice({
       <p>
         {usage.prompts_used >= usage.prompts_limit
           ? `You've used all ${usage.prompts_limit} AI prompts for this month.`
-          : `You've sent all ${usage.answers_limit} messages to the AI for this month, counting ones that didn't change the flow.`}{" "}
+          : `You've used all ${usage.answers_limit} AI messages for this month, including ones that didn't change the flow.`}{" "}
         They reset on {reset}.
       </p>
       {morePlan && (
