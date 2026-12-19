@@ -261,7 +261,7 @@ func checkLimits(limit int, count model.AssistantPromptCount) error {
 		return handler.ErrBadRequest("resource_limit", fmt.Sprintf("You've used all %d AI prompts for this month.", limit))
 	}
 	if count.Total >= answerLimitFactor*limit {
-		return handler.ErrBadRequest("resource_limit", "You've asked the AI too many questions this month.")
+		return handler.ErrBadRequest("resource_limit", fmt.Sprintf("You've sent all %d messages to the AI for this month.", answerLimitFactor*limit))
 	}
 	return nil
 }

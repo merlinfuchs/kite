@@ -379,8 +379,12 @@ export default memo(function FlowAIChat({
 
   const limit = usage?.prompts_limit;
   const left = usage ? Math.max(limit! - usage.prompts_used, 0) : undefined;
-  const exhausted =
-    !!limit && (left === 0 || usage!.answers_used >= usage!.answers_limit);
+  const messagesLeft = usage
+    ? Math.max(usage.answers_limit - usage.answers_used, 0)
+    : undefined;
+  const exhausted = !!limit && (left === 0 || messagesLeft === 0);
+  // Only shown when they run low, as most chats run out of prompts first.
+  const showMessagesLeft = messagesLeft !== undefined && messagesLeft <= 3;
   const unavailable = limit === 0 || exhausted;
 
   // The cheapest plan with more prompts, pointed to when they run low.
@@ -441,9 +445,14 @@ export default memo(function FlowAIChat({
               Nothing is saved until you save.
             </p>
             <p>
-              Each message that changes the flow uses one prompt. Answers
-              without changes, like questions the AI asks back, and fixes of its
-              own changes are free. Start a new chat for unrelated changes.
+              Each message that changes the flow uses one prompt. Messages that
+              only get an answer, like replies to questions the AI asks back,
+              don&apos;t use prompts, and neither do fixes of its own changes.
+              You can send{" "}
+              {usage
+                ? `${usage.answers_limit} messages`
+                : "three times as many messages as you have prompts"}{" "}
+              a month in total. Start a new chat for unrelated changes.
             </p>
           </div>
         )}
@@ -516,11 +525,15 @@ export default memo(function FlowAIChat({
           <div
             className={cn(
               "text-xs text-muted-foreground",
-              left! <= 3 && "text-amber-600 dark:text-amber-500"
+              (left! <= 3 || showMessagesLeft) &&
+                "text-amber-600 dark:text-amber-500"
             )}
           >
-            {left} of {limit} prompts left this month
-            {left! <= 3 && left! > 0 && morePlan && (
+            {left} of {limit} prompts
+            {showMessagesLeft &&
+              ` and ${messagesLeft} of ${usage!.answers_limit} messages`}{" "}
+            left this month
+            {(left! <= 3 || showMessagesLeft) && !exhausted && morePlan && (
               <>
                 {" · "}
                 <PlansLink
@@ -749,7 +762,7 @@ function LimitNotice({
       <p>
         {usage.prompts_used >= usage.prompts_limit
           ? `You've used all ${usage.prompts_limit} AI prompts for this month.`
-          : "You've asked the AI too many questions for this month."}{" "}
+          : `You've sent all ${usage.answers_limit} messages to the AI for this month, counting ones that didn't change the flow.`}{" "}
         They reset on {reset}.
       </p>
       {morePlan && (
