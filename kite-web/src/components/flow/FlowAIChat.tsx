@@ -384,7 +384,8 @@ export default memo(function FlowAIChat({
     : undefined;
   const exhausted = !!limit && (left === 0 || messagesLeft === 0);
   // Only shown when they run low, as most chats run out of prompts first.
-  const showMessagesLeft = messagesLeft !== undefined && messagesLeft <= 3;
+  const showMessagesLeft = messagesLeft! <= 3;
+  const runningLow = left! <= 3 || showMessagesLeft;
   const unavailable = limit === 0 || exhausted;
 
   // The cheapest plan with more prompts, pointed to when they run low.
@@ -448,11 +449,9 @@ export default memo(function FlowAIChat({
               Each message that changes the flow uses one prompt. Messages that
               only get an answer, like replies to questions the AI asks back,
               don&apos;t use prompts, and neither do fixes of its own changes.
-              You can send{" "}
-              {usage
-                ? `${usage.answers_limit} messages`
-                : "three times as many messages as you have prompts"}{" "}
-              a month in total. Start a new chat for unrelated changes.
+              {usage &&
+                ` You can send ${usage.answers_limit} messages a month in total.`}{" "}
+              Start a new chat for unrelated changes.
             </p>
           </div>
         )}
@@ -525,15 +524,14 @@ export default memo(function FlowAIChat({
           <div
             className={cn(
               "text-xs text-muted-foreground",
-              (left! <= 3 || showMessagesLeft) &&
-                "text-amber-600 dark:text-amber-500"
+              runningLow && "text-amber-600 dark:text-amber-500"
             )}
           >
             {left} of {limit} prompts
             {showMessagesLeft &&
               ` and ${messagesLeft} of ${usage!.answers_limit} messages`}{" "}
             left this month
-            {(left! <= 3 || showMessagesLeft) && !exhausted && morePlan && (
+            {runningLow && !exhausted && morePlan && (
               <>
                 {" · "}
                 <PlansLink

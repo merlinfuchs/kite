@@ -54,7 +54,7 @@ Free plan (called Basic in the API and on the plan cards):
 - 10,000 credits per month.
 - Up to 100 servers per bot.
 - 3 collaborators including you, 10 secrets, 5 scheduled tasks every 5 minutes at most, and 5 webhooks.
-- 2 Flow AI prompts per month.
+- 2 Flow AI prompts per month. A message to Flow AI that doesn't change the flow uses no prompt, but every plan caps all messages at 3 times its prompts, so 6 on the free plan.
 - Online 24/7, whether the bot is used or not. Kite never turns a bot off for inactivity.
 - Shows "🪁 Powered by Kite.onl" as status until you set your own. Never say "no branding". Say the status can be replaced for free.
 - No time limit and no credit card.
