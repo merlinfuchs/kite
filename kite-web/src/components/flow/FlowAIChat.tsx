@@ -446,9 +446,9 @@ export default memo(function FlowAIChat({
               Nothing is saved until you save.
             </p>
             <p>
-              Each message that changes the flow uses one prompt. Messages that
-              only get an answer, like replies to questions the AI asks back,
-              don&apos;t use prompts, and neither do fixes of its own changes.
+              Each message that changes the flow uses one prompt. When the AI
+              only answers, like when it asks you a question back, your message
+              doesn&apos;t use one. Neither do fixes of its own changes.
               {usage &&
                 ` You can send ${usage.answers_limit} messages a month in total.`}{" "}
               Start a new chat for unrelated changes.
