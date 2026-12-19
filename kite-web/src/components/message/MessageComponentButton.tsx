@@ -14,14 +14,7 @@ import MessageInput from "./MessageInput";
 import { useMemo } from "react";
 import MessageEmojiPicker from "./MessageEmojiPicker";
 import MessageComponentFlow from "./MessageComponentFlow";
-
-export const buttonColors = {
-  1: "#5865F2",
-  2: "#4E5058",
-  3: "#248046",
-  4: "#ED4245",
-  5: "#4E5058",
-};
+import { buttonColors } from "./buttonColors";
 
 export default function MessageComponentButton({
   buttonId,
