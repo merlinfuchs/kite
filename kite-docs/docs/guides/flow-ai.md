@@ -32,6 +32,6 @@ The chat isn't saved. It's gone when you leave or reload the page, or click on `
 
 ## Prompts
 
-Every message that changes the flow uses one prompt. Questions, answers without changes and the AI fixing its own changes don't use prompts, but you can ask at most three times as many questions as you have prompts. The AI doesn't use any [credits](../reference/credit-system.md).
+Every message that changes the flow uses one prompt. When the AI only answers without changing the flow, like when it asks you a question back, your message doesn't use a prompt. The AI fixing its own changes doesn't use one either. You can send at most three times as many messages as you have prompts, including the ones that change the flow. On the free plan that's 6 messages a month. The AI doesn't use any [credits](../reference/credit-system.md).
 
-The free plan includes 2 prompts per app and month, and [paid plans](../reference/premium.md) include more. You can see how many are left below the chat. They reset on the first day of each month.
+The free plan includes 2 prompts per app and month, and [paid plans](../reference/premium.md) include more. You can see how many are left below the chat, along with your messages once 3 or fewer are left. They reset on the first day of each month.
