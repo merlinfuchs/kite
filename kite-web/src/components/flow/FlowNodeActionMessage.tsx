@@ -26,7 +26,7 @@ import {
   ShieldIcon,
   UserIcon,
 } from "lucide-react";
-import { buttonColors } from "../message/MessageComponentButton";
+import { buttonColors } from "../message/buttonColors";
 import FlowNodeBase from "./FlowNodeBase";
 import FlowNodeHandle from "./FlowNodeHandle";
 import { useEffect, useMemo } from "react";
