@@ -64,8 +64,12 @@ export function formatDiscordTimestampStyle(
 }
 
 // The value of a datetime-local input is in the local time zone, without one.
+// It's empty for dates the input can't show, like ones that only fit in a Date
+// before the time zone is added, as toISOString() throws for those.
 export function toLocalInput(unix: number) {
   const date = new Date(unix * 1000);
   const offset = date.getTimezoneOffset() * 60 * 1000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 19);
+  const local = new Date(date.getTime() - offset);
+  if (isNaN(local.getTime())) return "";
+  return local.toISOString().slice(0, 19);
 }
