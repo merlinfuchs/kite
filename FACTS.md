@@ -33,7 +33,7 @@ Features (feature | what it means for the user | free or paid):
 - Stored variables | keep points, counts, and settings per member or server, up to 64 KB per value | free
 - Marketplace templates | add a ready-made bot, like moderation or giveaways, then change it | free
 - Share and list your own templates | anyone with the link can add it, and listed ones show in the Marketplace | free
-- Flow AI, opened with the Ask AI button in the editor | describe a command and it adds and connects the blocks | free, 2 prompts a month, more on paid plans
+- Flow AI, opened with the Ask AI button in the editor | describe a command and it adds and connects the blocks, or link pages like an API's docs to build from. It reads up to 3 linked pages per message, and pages behind a login can't be read | free, 2 prompts a month, more on paid plans
 - AI blocks (Ask AI, Search the Web, AI Check, AI Choice, AI Score, AI Translate) | the bot answers questions and sorts messages | free, paid in credits
 - HTTP Request and Discord API Request blocks | call any API | free
 - Run JavaScript block | a short piece of JavaScript for logic that would take many blocks, up to 4,000 characters and 25 ms, can read from and change things in Discord, use ER:LC and Cookie API and stored variables, use the AI blocks, and send requests to other websites | free, 3 credits a run, plus 1 for each change in Discord, each call of ER:LC or Cookie API, and each change or list of a stored variable, 3 for each request to another website, and what the AI blocks cost for each AI call

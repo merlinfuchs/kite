@@ -1383,6 +1383,10 @@ export interface FlowAIChatResponse {
    * applyFlowCode instead of edits, if the AI writes code.
    */
   code: string;
+  /**
+   * Links are the pages the AI read for the answer, or couldn't.
+   */
+  links: FlowAILink[];
   usage: FlowAIUsage;
 }
 export interface FlowAIUsage {
@@ -1413,6 +1417,17 @@ export interface FlowAIField {
   type: string;
   options: string[];
   default: string;
+}
+/**
+ * FlowAILink is a page the user linked that the AI read.
+ */
+export interface FlowAILink {
+  url: string;
+  title: string;
+  /**
+   * Error says why the page couldn't be read, or is empty if it could.
+   */
+  error: string;
 }
 
 //////////

@@ -24,6 +24,15 @@ Write what you want, like "Ban the user from the argument and log why" or "Add a
 
 Kite checks the flow after every change. If the AI's changes cause problems, like a missing setting, it tries to fix them itself.
 
+## Reading links
+
+Paste links in the chat and ask the AI to build from them, like "Make a /cat command with the API at https://..." or "Send a FAQ from https://...". The AI reads the pages and builds from what they say, like the URL, headers and response of an API for an HTTP Request block, or the questions and answers of your docs for a message. It doesn't make up endpoints or answers that aren't on the pages.
+
+- It reads up to 3 pages per message, and only pages you linked in the chat. Links you want in the flow, like the URL of a button, aren't read.
+- The chat shows which pages were read, and why a page couldn't be.
+- Sites that build their pages with scripts work too. Pages that need you to log in can't be read. When a page couldn't be read, paste its text instead.
+- Reading pages doesn't use another prompt or any credits.
+
 ## What it can't do
 
 The AI only changes the flow you have open. It can't create other commands, event listeners, message templates or stored variables. When your request needs them, it tells you what to create, and you can then open each one and ask it to build that part.

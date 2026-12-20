@@ -114,6 +114,7 @@ func StartServer(c context.Context, cfg *config.Config) error {
 			MaxOutputTokens: cfg.Assistant.MaxOutputTokens,
 			Format:          cfg.Assistant.Format,
 			Decisions:       flowAIDecisions(cfg),
+			Pages:           flowai.NewLinkReader(cfg.Assistant.JinaAPIKey),
 		})
 	}
 

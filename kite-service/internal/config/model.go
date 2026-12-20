@@ -275,6 +275,10 @@ type AssistantConfig struct {
 	// Format is how the flow AI changes flows: "edits", or "code" to write
 	// the whole flow as code.
 	Format string `toml:"format" validate:"omitempty,oneof=edits code"`
+	// JinaAPIKey is for Jina Reader, which reads the links users give the
+	// flow AI. It's optional: without one, Jina allows 20 requests a minute
+	// per IP, and with one 500.
+	JinaAPIKey string `toml:"jina_api_key"`
 }
 
 // PrescreenConfig configures the AI that screens templates submitted to the

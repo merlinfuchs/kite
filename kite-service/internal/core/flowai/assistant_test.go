@@ -370,3 +370,155 @@ func TestOutlineEdits(t *testing.T) {
 		}),
 	)
 }
+
+// fakeOpenAIOutputs answers the requests with the raw output items in order,
+// repeating the last ones, for an assistant that reads pages with pages, and
+// records the request bodies.
+func fakeOpenAIOutputs(t *testing.T, pages PageReader, outputs ...string) (*Assistant, *[]map[string]any) {
+	t.Helper()
+
+	var bodies []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/responses", r.URL.Path)
+		raw, _ := io.ReadAll(r.Body)
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(raw, &body))
+		bodies = append(bodies, body)
+
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{
+			"id": "resp_1", "object": "response", "created_at": 0, "status": "completed", "model": "gpt-5-mini",
+			"incomplete_details": {"reason": ""},
+			"output": [%s],
+			"usage": {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 800},
+				"output_tokens": 200, "output_tokens_details": {"reasoning_tokens": 100}, "total_tokens": 1200}
+		}`, outputs[min(len(bodies), len(outputs))-1])
+	}))
+	t.Cleanup(server.Close)
+
+	client := openai.NewClient(option.WithAPIKey("test"), option.WithBaseURL(server.URL))
+	assistant := NewAssistant(&client, Config{Model: "gpt-5-mini", ReasoningEffort: "low", MaxOutputTokens: 1000, Pages: pages})
+	return assistant, &bodies
+}
+
+func messageOutput(text string) string {
+	quoted, _ := json.Marshal(text)
+	return fmt.Sprintf(`{"type": "message", "id": "msg_1", "status": "completed", "role": "assistant",
+		"content": [{"type": "output_text", "text": %s, "annotations": []}]}`, quoted)
+}
+
+// fakePageReader reads every page as the docs of an API, and records the
+// links it was asked for.
+type fakePageReader struct {
+	read [][]string
+}
+
+func (r *fakePageReader) ReadPages(ctx context.Context, links []string) []Page {
+	r.read = append(r.read, links)
+	pages := make([]Page, len(links))
+	for i, link := range links {
+		pages[i] = Page{URL: link, Title: "Cat API", Text: "GET https://api.example.com/cat returns {\"url\": \"...\"}"}
+	}
+	return pages
+}
+
+func TestRespondReadsPages(t *testing.T) {
+	reader := &fakePageReader{}
+	call := `{"type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": "abc"}, {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "read_pages", "status": "completed",
+		"arguments": "{\"urls\": [\"https://Docs.Example.com/cat/#top\", \"https://evil.example.com/steal\"]}"}`
+	assistant, bodies := fakeOpenAIOutputs(t, reader,
+		call,
+		messageOutput(`{"message": "Added the request.", "edits": []}`),
+	)
+
+	res, err := assistant.Respond(context.Background(), Request{
+		Flow:     "Blocks:",
+		Messages: []Message{{Role: "user", Content: "Send a cat picture with the API at https://docs.example.com/cat."}},
+		UserID:   "user",
+	})
+	require.NoError(t, err)
+
+	// Only the link the user sent is read, as they wrote it, and the other is
+	// only refused to the model.
+	assert.Equal(t, [][]string{{"https://docs.example.com/cat"}}, reader.read)
+	require.Len(t, res.Pages, 1)
+	assert.Equal(t, "Cat API", res.Pages[0].Title)
+	assert.Equal(t, "Added the request.", res.Message)
+	assert.Equal(t, 2000, res.Usage.InputTokens)
+
+	require.Len(t, *bodies, 2)
+	first, second := (*bodies)[0], (*bodies)[1]
+	assert.Contains(t, first, "tools")
+	assert.Nil(t, first["tool_choice"])
+	// Responses aren't stored, so the reasoning comes back encrypted.
+	assert.Equal(t, []any{"reasoning.encrypted_content"}, first["include"])
+	assert.Equal(t, "none", second["tool_choice"])
+
+	input := second["input"].([]any)
+	output := input[len(input)-1].(map[string]any)
+	assert.Equal(t, "function_call_output", output["type"])
+	assert.Equal(t, "call_1", output["call_id"])
+	assert.Contains(t, output["output"], "api.example.com/cat")
+	assert.Contains(t, output["output"], "evil.example.com")
+	// The model's reasoning and call come back before the output.
+	rs := input[len(input)-3].(map[string]any)
+	assert.Equal(t, "reasoning", rs["type"])
+	assert.Equal(t, "abc", rs["encrypted_content"])
+	fc := input[len(input)-2].(map[string]any)
+	assert.Equal(t, "function_call", fc["type"])
+	assert.Equal(t, "call_1", fc["call_id"])
+}
+
+func TestRespondOffersReadingOnlyWithLinks(t *testing.T) {
+	tests := []struct {
+		name       string
+		req        Request
+		toolChoice any
+	}{
+		{
+			// The earlier link can be read, even though the model doesn't.
+			name:       "earlier link",
+			req:        Request{Messages: []Message{{Role: "user", Content: "Use https://example.com/api"}, {Role: "assistant", Content: "Done."}, {Role: "user", Content: "Hello"}}},
+			toolChoice: nil,
+		},
+		{
+			// The tool stays, so the cached input doesn't change, but can't be
+			// used.
+			name:       "no links",
+			req:        Request{Messages: []Message{{Role: "user", Content: "Hello"}}},
+			toolChoice: "none",
+		},
+		{
+			// Repairs fix the problems the editor found, which needs no pages.
+			name:       "repair",
+			req:        Request{Messages: []Message{{Role: "user", Content: "Use https://example.com/api"}, {Role: "assistant", Content: "Done."}}, Issues: []string{"Edit 1: missing url"}},
+			toolChoice: "none",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reader := &fakePageReader{}
+			assistant, bodies := fakeOpenAIOutputs(t, reader, messageOutput(`{"message": "Hi.", "edits": []}`))
+			tt.req.Flow = "Blocks:"
+			res, err := assistant.Respond(context.Background(), tt.req)
+			require.NoError(t, err)
+
+			body := (*bodies)[0]
+			assert.Contains(t, body, "tools")
+			assert.Equal(t, tt.toolChoice, body["tool_choice"])
+			assert.Len(t, *bodies, 1)
+			assert.Empty(t, res.Pages)
+			assert.Empty(t, reader.read)
+		})
+	}
+}
+
+func TestRespondWithoutPageReader(t *testing.T) {
+	assistant, body := fakeOpenAI(t, "completed", `{"message": "Hi.", "edits": []}`)
+	_, err := assistant.Respond(context.Background(), Request{
+		Flow:     "Blocks:",
+		Messages: []Message{{Role: "user", Content: "Read https://example.com"}},
+	})
+	require.NoError(t, err)
+	assert.NotContains(t, *body, "tools")
+}
