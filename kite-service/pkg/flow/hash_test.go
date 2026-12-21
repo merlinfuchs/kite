@@ -32,10 +32,11 @@ func TestContentHash(t *testing.T) {
 
 	moved := base()
 	moved.Nodes[1].Position = FlowNodePosition{X: 300, Y: 50}
+	moved.Nodes[1].Data.Compact = true
 	moved.Nodes[0], moved.Nodes[1] = moved.Nodes[1], moved.Nodes[0]
 	moved.Edges[0].ID = "other"
 	if got := hash(t, moved); got != want {
-		t.Errorf("moving blocks changed the hash")
+		t.Errorf("moving or toggling compact on blocks changed the hash")
 	}
 
 	edited := base()

@@ -371,6 +371,7 @@ type FlowNodeData struct {
 	Name           string `json:"name,omitempty"`
 	Description    string `json:"description,omitempty"`
 	CustomLabel    string `json:"custom_label,omitempty"`
+	Compact        bool   `json:"compact,omitempty"`
 	AuditLogReason string `json:"audit_log_reason,omitempty"`
 
 	// Temporary Variables

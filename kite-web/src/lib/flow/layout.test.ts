@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Edge, Node } from "@xyflow/react";
-import { getLayoutedElements } from "./layout";
+import { getLayoutedElements, nodeSize, setNodesCompact } from "./layout";
 
 const node = (id: string, type: string, data: any = {}): Node => ({
   id,
@@ -149,5 +149,42 @@ describe("getLayoutedElements", () => {
     const p = layout(nodes, edges);
     expect(p.size).toBe(2);
     expect([...p.values()].every((v) => Number.isFinite(v.x))).toBe(true);
+  });
+
+  it("uses compact dimensions for unmeasured compact nodes", () => {
+    const full = nodeSize(node("a", "action_log"));
+    const compact = nodeSize(node("b", "action_log", { compact: true }));
+    expect(compact.width).toBeLessThan(full.width);
+    expect(compact.height).toBeLessThan(full.height);
+    expect(compact).toEqual({ width: 64, height: 64 });
+  });
+});
+
+describe("setNodesCompact", () => {
+  it("toggles compact mode while keeping blocks centered and leaving notes alone", () => {
+    const flowBlock: Node = {
+      ...node("a", "action_log"),
+      position: { x: 100, y: 200 },
+      measured: { width: 220, height: 70 },
+    };
+    const note: Node = {
+      ...node("n", "note", { note_text: "hi" }),
+      position: { x: 50, y: 50 },
+    };
+
+    const shrunk = setNodesCompact([flowBlock, note], ["a", "n"], true);
+    expect(shrunk[0].data.compact).toBe(true);
+    // Center stays at 100 + 220/2 = 210, so x = 210 - 64/2 = 178.
+    expect(shrunk[0].position.x).toBe(178);
+    expect(shrunk[0].position.y).toBe(200);
+    expect(shrunk[1]).toBe(note);
+
+    const expanded = setNodesCompact(
+      [{ ...shrunk[0], measured: { width: 64, height: 64 } }, note],
+      ["a"],
+      false
+    );
+    expect("compact" in expanded[0].data).toBe(false);
+    expect(expanded[0].position.x).toBe(100);
   });
 });

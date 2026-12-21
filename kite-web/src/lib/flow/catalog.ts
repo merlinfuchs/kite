@@ -70,6 +70,8 @@ function withoutHiddenFields(
     properties?: Record<string, unknown>;
     required?: string[];
   };
+  delete res.properties?.compact;
+  res.required = res.required?.filter((name) => name !== "compact");
   for (const field of getBlockDefinition(type)?.fields ?? []) {
     if (!field.hidden_from_ai) continue;
     delete res.properties?.[field.name];

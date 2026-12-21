@@ -774,4 +774,20 @@ describe("validateFlow", () => {
       "Unknown block type 'toString'.",
     ]);
   });
+
+  it("allows compact display on strict blocks", () => {
+    expect(
+      errors(
+        [
+          { ...entry, data: { ...entry.data, compact: true } },
+          node("cooldown", "option_command_cooldown", {
+            cooldown_duration_seconds: "30",
+            compact: true,
+          }),
+          node("end", "control_flow_end", { compact: true }),
+        ],
+        [edge("cooldown", "entry"), edge("entry", "end")]
+      )
+    ).toEqual([]);
+  });
 });
