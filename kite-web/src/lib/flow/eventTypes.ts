@@ -34,7 +34,8 @@ export type EventGroup =
   | "message_id"
   | "emoji"
   | "audit_log"
-  | "voice";
+  | "voice"
+  | "invite";
 
 export interface DiscordEventType {
   value: string;
@@ -119,8 +120,8 @@ export const discordEventTypes: DiscordEventType[] = [
     description: "A member joins the server",
     icon: LogInIcon,
     category: "Members",
-    placeholders: ["user", "server"],
-    note: membersIntent,
+    placeholders: ["user", "invite", "server"],
+    note: `${membersIntent} The invite they joined with needs the Manage Server permission.`,
   },
   {
     value: "guild_member_remove",

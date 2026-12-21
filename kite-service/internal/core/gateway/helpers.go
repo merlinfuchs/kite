@@ -12,6 +12,8 @@ import (
 )
 
 const (
+	GATEWAY_PRESENCE                = 1 << 12
+	GATEWAY_PRESENCE_LIMITED        = 1 << 13
 	GATEWAY_GUILD_MEMBERS           = 1 << 14
 	GATEWAY_GUILD_MEMBERS_LIMITED   = 1 << 15
 	GATEWAY_MESSAGE_CONTENT         = 1 << 18
@@ -52,6 +54,9 @@ func intentsForRequirements(reqs model.AppGatewayRequirements, flags discord.App
 	}
 	if flags&GATEWAY_GUILD_MEMBERS == 0 && flags&GATEWAY_GUILD_MEMBERS_LIMITED == 0 {
 		res &^= gateway.IntentGuildMembers
+	}
+	if flags&GATEWAY_PRESENCE == 0 && flags&GATEWAY_PRESENCE_LIMITED == 0 {
+		res &^= gateway.IntentGuildPresences
 	}
 
 	return res

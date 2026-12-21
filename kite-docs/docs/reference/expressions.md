@@ -47,6 +47,9 @@ user:
   is_owner: bool # Whether the user owns the server
   is_admin: bool # Whether the user owns the server or has the Administrator permission
   permissions: []string # Lowercased permission names, like ban_members or manage_messages
+  status: string # online, idle, dnd or offline, needs the Presence Intent
+  activity: string # What the user is playing, streaming, listening to or watching, like Minecraft
+  custom_status: string # The text of the user's custom status
 
 message?: # For message events
   id: string
@@ -70,8 +73,17 @@ channel:
   mention: string
   type: string # text, voice, category, announcement, thread, stage, forum, media, dm, group_dm, or unknown for newer types
   guild_id: string # The server the channel is in, empty for direct messages and if it isn't known
+  topic: string # Empty if the channel has no topic
+  slowmode: int # The seconds members wait between messages, 0 if slowmode is off
+  is_nsfw: bool # Whether the channel is age-restricted
+  position: int # The position of the channel in the channel list
+  created_at: int # When the channel was created, as a Unix timestamp in seconds
   category_id: string # Empty outside of a category, for a thread the category of its channel
   category_name: string
+  parent_id: string # For a thread, the channel it's in, empty for other channels
+  parent_name: string
+  parent_mention: string
+  voice_member_count: int # The members in the voice or stage channel
 
 guild?: # For events and interactions inside a server, elsewhere guild is empty and so are its fields
   id: string # The id of the server
@@ -85,9 +97,17 @@ guild?: # For events and interactions inside a server, elsewhere guild is empty 
   banner_url: string # Empty if the server has no banner
   description: string
   vanity_url: string # The custom invite link, empty if the server has none
+  splash_url: string # The background of the server's invites, empty if the server has none
+  verification_level: string # none, low, medium, high or very_high
+  locale: string # The language of a Community server, like en-US
+  features: []string # Lowercased Discord server features, like community or partnered
   role_count: int # Without @everyone
   channel_count: int # Without categories and threads
   emoji_count: int
+  sticker_count: int
+  online_count: int # Discord's approximate number of members that aren't offline
+  human_count: int # The members that aren't bots
+  bot_count: int # The members that are bots
   rules_channel: # Empty if the server has no rules channel
     id: string
     name: string
@@ -96,6 +116,15 @@ guild?: # For events and interactions inside a server, elsewhere guild is empty 
     id: string
     name: string
     mention: string
+
+invite?: # For Member Join events, the invite the member joined with. Empty if it isn't known
+  code: string
+  url: string
+  uses: int # How often the invite was used, with this join
+  inviter: # Who created the invite, with the same fields as user. Empty for the vanity invite
+    id: string
+    mention: string
+  is_vanity: bool # Whether the member joined with the server's custom invite link
 
 interaction?: # For commands and interactive components
   id: string
@@ -124,6 +153,9 @@ app:
   member_count: int # The members of all those servers added up
   latency: int # The number of milliseconds Discord took to answer your app's last heartbeat
   user_install_count: int # Discord's approximate number of users that installed your app
+  invite_url: string # The link that adds your app to a server
+  credits_used: int # The credits your app used this month
+  credits_left: int # The credits your app has left this month
 ```
 
 There are also a few special variables for accessing dynamic variables:
@@ -146,6 +178,14 @@ The ID of a block is shown in its settings. New blocks get a short ID that says 
 `guild.member_count` follows members joining and leaving while your app has a Member Join or Member Leave event listener. Without one, it's the count from when your app last connected to Discord.
 
 `app.member_count` adds up the member count of each server like `guild.member_count`, so a user who is in several of your app's servers is counted once for each. `app.user_install_count` is updated about once a day, and is `0` until Discord first reports it after your app is created. `app.latency` is `0` while your app connects to Discord. Until Discord answers the first heartbeat after that, it's how long Discord took to accept the connection.
+
+`user.status`, `user.activity` and `user.custom_status` need the "Presence Intent", which you turn on in the [Discord Developer Portal](https://discord.dev). Kite only asks Discord for statuses when one of your flows uses them, as there are a lot of them. Without the intent, everyone is `offline`. Like `top_role`, they fail for a member from `result('id')` or a variable.
+
+`guild.online_count`, `human_count`, `bot_count` and `sticker_count` ask Discord when a flow uses them. `human_count` and `bot_count` list the members of the server, which needs the "Server Members Intent", and only work in servers of up to 25,000 members. For a server from `result('id')` or a variable they fail.
+
+`channel.voice_member_count` counts who is in a voice or stage channel. Kite only follows who is in voice channels when one of your flows uses it, so your app reconnects to Discord shortly after you add it, and it's `0` until then.
+
+`app.credits_left` is `0` once your app used all of its credits, and both count the credits of the current month, without the run that reads them.
 
 In [sub-flows](/reference/sub-flows), `origin` and `previous` give access to the interaction or event from before the sub-flow, e.g. `origin.user.id`. Outside of sub-flows they are the current interaction or event, so `origin.user.id` is the same as `user.id`.
 
@@ -385,6 +425,14 @@ This will show how many servers your app is in and its ping, for commands like `
 
 ```python
 In {{ app.guild_count }} servers with {{ app.member_count }} members, ping {{ app.latency }}ms
+```
+
+### Show who invited a member
+
+In a Member Join event listener, this will say who created the invite the new member used. Without the invite, it says so instead.
+
+```python
+{{ invite.inviter.id != "" ? "Invited by " + invite.inviter.mention + " (" + string(invite.uses) + " uses)" : "Joined with " + (invite.code != "" ? invite.url : "an unknown invite") }}
 ```
 
 ### Do some math

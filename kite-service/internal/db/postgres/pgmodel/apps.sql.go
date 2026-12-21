@@ -541,17 +541,31 @@ SELECT
     EXISTS (
         SELECT 1 FROM commands c
         WHERE c.app_id = $1 AND c.enabled
-            AND c.flow_source::text LIKE '%"action_voice_audio_play"%'
+            AND c.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%'])
         UNION ALL
         SELECT 1 FROM event_listeners el
         WHERE el.app_id = $1 AND el.enabled
-            AND el.flow_source::text LIKE '%"action_voice_audio_play"%'
+            AND el.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%'])
         UNION ALL
         SELECT 1 FROM messages m
         JOIN message_instances mi ON mi.message_id = m.id
         WHERE m.app_id = $1
-            AND mi.flow_sources::text LIKE '%"action_voice_audio_play"%'
+            AND mi.flow_sources::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%'])
     ) AS uses_voice,
+    EXISTS (
+        SELECT 1 FROM commands c
+        WHERE c.app_id = $1 AND c.enabled
+            AND c.flow_source::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M'
+        UNION ALL
+        SELECT 1 FROM event_listeners el
+        WHERE el.app_id = $1 AND el.enabled
+            AND el.flow_source::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M'
+        UNION ALL
+        SELECT 1 FROM messages m
+        JOIN message_instances mi ON mi.message_id = m.id
+        WHERE m.app_id = $1
+            AND mi.flow_sources::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M'
+    ) AS uses_presences,
     coalesce((
         SELECT array_agg(DISTINCT (w.node->>'type') || ':' || coalesce(w.node->'data'->>'wait_location', 'channel'))
         FROM (
@@ -579,6 +593,7 @@ type GetAppGatewayRequirementsRow struct {
 	PluginResources     []string
 	HasMessageInstances bool
 	UsesVoice           bool
+	UsesPresences       bool
 	WaitBlocks          []string
 }
 
@@ -591,7 +606,13 @@ type GetAppGatewayRequirementsRow struct {
 // that cleanup no longer depends on the gateway.
 //
 // uses_voice turns GUILD_VOICE_STATES on for apps with flows that play audio,
-// which needs the bot's own voice state updates to join voice channels.
+// which needs the bot's own voice state updates to join voice channels, or
+// that count the members in a voice channel, which the cache only knows with
+// voice states.
+//
+// uses_presences turns GUILD_PRESENCES on for apps with flows that read the
+// status, activity or custom status of members. Discord sends a lot of
+// presence updates, so other apps don't get them.
 //
 // wait_blocks are the wait blocks of the app's flows as "type:location", like
 // "suspend_wait_message:dm". A wait turns on the DM intents for its event, as
@@ -605,6 +626,7 @@ func (q *Queries) GetAppGatewayRequirements(ctx context.Context, appID string) (
 		&i.PluginResources,
 		&i.HasMessageInstances,
 		&i.UsesVoice,
+		&i.UsesPresences,
 		&i.WaitBlocks,
 	)
 	return i, err
@@ -642,17 +664,20 @@ const getAppIDsWithGatewayRequirementsChangedSince = `-- name: GetAppIDsWithGate
 SELECT el.app_id FROM event_listeners el
 WHERE el.updated_at > $1
     AND (el.source = 'discord'
-        OR el.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%']))
+        OR el.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%', '%"suspend_wait_%'])
+        OR el.flow_source::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M')
 UNION
 SELECT pi.app_id FROM plugin_instances pi WHERE pi.updated_at > $1
 UNION
 SELECT c.app_id FROM commands c
 WHERE c.enabled AND c.updated_at > $1
-    AND c.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%'])
+    AND (c.flow_source::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%', '%"suspend_wait_%'])
+        OR c.flow_source::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M')
 UNION
 SELECT m.app_id FROM message_instances mi JOIN messages m ON m.id = mi.message_id
 WHERE mi.updated_at > $1
-    AND mi.flow_sources::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%"suspend_wait_%'])
+    AND (mi.flow_sources::text LIKE ANY (ARRAY['%"action_voice_audio_play"%', '%voice_member_count%', '%"suspend_wait_%'])
+        OR mi.flow_sources::text ~ '(user\.status|\.activity|\.custom_status|(arg|picked|pickedAll)\([^)]*\)\.status)\M')
 `
 
 // Apps whose gateway intent requirements may have changed.
@@ -663,9 +688,11 @@ WHERE mi.updated_at > $1
 // the next reconnect -- wasteful, but never dropping events. Additions and
 // updates, which widen the requirements, are caught reliably.
 //
-// Flows that play audio need the voice states intent. Only commands, listeners
-// and sent messages whose flows have the block are reported, so editing other
-// flows doesn't recompute intents.
+// Flows that play audio or count the members in a voice channel need the voice
+// states intent, and flows that read the status of members the presences
+// intent. Only commands, listeners and sent messages whose flows have the
+// block or placeholder are reported, so editing other flows doesn't recompute
+// intents.
 //
 // Commands are filtered on enabled so the partial commands_enabled_updated_at
 // index applies. Disabling a command that plays audio isn't noticed, which is

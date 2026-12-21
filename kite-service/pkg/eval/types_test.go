@@ -32,6 +32,7 @@ var typeNames = map[reflect.Type]string{
 	reflect.TypeOf(HTTPResponseEnv{}): "http_response",
 	reflect.TypeOf(RobloxUserEnv{}):   "roblox_user",
 	reflect.TypeOf(AppEnv{}):          "app",
+	reflect.TypeOf(InviteEnv{}):       "invite",
 }
 
 type typeField struct {

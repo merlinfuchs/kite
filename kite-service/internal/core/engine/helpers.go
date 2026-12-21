@@ -57,6 +57,9 @@ type Env struct {
 	// Waits knows which apps have flows that wait for a message or reaction.
 	// Without it, those flows only time out.
 	Waits *WaitTracker
+	// Invites works out which invite members joined with. Without it, the
+	// invite of Member Join flows is empty.
+	Invites *InviteTracker
 }
 
 type entityLinks struct {
@@ -229,8 +232,8 @@ func (s Env) FlowContextWithProviders(
 		state,
 	)
 
-	// The install count is only loaded when a flow uses it, within the
-	// timeout of the flow.
+	// The install count and credits are only loaded when a flow uses them,
+	// within the timeout of the flow.
 	if app != nil {
 		appStore := s.AppStore
 		app.SetUserInstallCount(func() (int, error) {
@@ -240,6 +243,28 @@ func (s Env) FlowContextWithProviders(
 			}
 			return int(count.Int64), nil
 		})
+
+		usageStore, features := s.UsageStore, s.FeatureProvider
+		if usageStore != nil && features != nil {
+			app.SetCredits(func() (eval.AppCredits, error) {
+				start, end := util.StartAndEndOfMonth(time.Now().UTC())
+				used, err := usageStore.UsageCreditsUsedBetween(fCtx, appID, start, end)
+				if err != nil {
+					return eval.AppCredits{}, fmt.Errorf("failed to get credits used: %w", err)
+				}
+				appFeatures, err := features.AppFeatures(fCtx, appID)
+				if err != nil {
+					return eval.AppCredits{}, fmt.Errorf("failed to get credit limit: %w", err)
+				}
+				return eval.AppCredits{Used: used, Limit: appFeatures.UsageCreditsPerMonth}, nil
+			})
+		}
+	}
+
+	// A Member Join listener that uses the invite waited for it before the
+	// flow started.
+	if invite := inviteFromContext(ctx); invite != nil {
+		evalCtx.SetInvite(invite)
 	}
 
 	return fCtx

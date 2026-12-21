@@ -16,6 +16,11 @@
         "type": "user"
       },
       {
+        "name": "invite_url",
+        "type": "string",
+        "description": "The link that adds the app to a server"
+      },
+      {
         "name": "guild_count",
         "type": "int",
         "description": "The number of servers the app is in"
@@ -34,6 +39,16 @@
         "name": "user_install_count",
         "type": "int",
         "description": "Discord's approximate number of users that installed the app, updated about once a day. 0 until Discord first reports it"
+      },
+      {
+        "name": "credits_used",
+        "type": "int",
+        "description": "The credits the app used this month"
+      },
+      {
+        "name": "credits_left",
+        "type": "int",
+        "description": "The credits the app has left this month"
       }
     ],
     "attachment": [
@@ -88,6 +103,41 @@
         "description": "The ID of the server the channel is in, empty for direct messages and if it isn't known"
       },
       {
+        "name": "topic",
+        "type": "string",
+        "description": "Empty if the channel has no topic"
+      },
+      {
+        "name": "slowmode",
+        "type": "int",
+        "description": "The seconds members wait between messages, 0 if slowmode is off"
+      },
+      {
+        "name": "is_nsfw",
+        "type": "bool",
+        "description": "Whether the channel is age-restricted"
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "description": "The position of the channel in the channel list"
+      },
+      {
+        "name": "created_at",
+        "type": "int",
+        "description": "When the channel was created, as a Unix timestamp in seconds"
+      },
+      {
+        "name": "parent_id",
+        "type": "string",
+        "description": "For a thread, the ID of the channel it's in, empty for other channels"
+      },
+      {
+        "name": "parent_mention",
+        "type": "string",
+        "description": "For a thread, the mention of the channel it's in, empty for other channels"
+      },
+      {
         "name": "category_id",
         "type": "string",
         "description": "Empty outside of a category, for a thread the category of its channel"
@@ -95,6 +145,16 @@
       {
         "name": "category_name",
         "type": "string"
+      },
+      {
+        "name": "parent_name",
+        "type": "string",
+        "description": "For a thread, the name of the channel it's in, empty for other channels"
+      },
+      {
+        "name": "voice_member_count",
+        "type": "int",
+        "description": "The members in the voice or stage channel, 0 for other channels"
       }
     ],
     "emoji": [
@@ -170,6 +230,27 @@
         "description": "The custom invite link, empty if the server has none"
       },
       {
+        "name": "splash_url",
+        "type": "string",
+        "description": "The background of the server's invites, empty if the server has none"
+      },
+      {
+        "name": "verification_level",
+        "type": "string",
+        "description": "none, low, medium, high or very_high, empty if it isn't known"
+      },
+      {
+        "name": "locale",
+        "type": "string",
+        "description": "The language of a Community server, like en-US"
+      },
+      {
+        "name": "features",
+        "type": "string",
+        "list": true,
+        "description": "Lowercased Discord server features, like community or partnered"
+      },
+      {
         "name": "role_count",
         "type": "int",
         "description": "Without @everyone"
@@ -182,6 +263,25 @@
       {
         "name": "emoji_count",
         "type": "int"
+      },
+      {
+        "name": "sticker_count",
+        "type": "int"
+      },
+      {
+        "name": "online_count",
+        "type": "int",
+        "description": "Discord's approximate number of members that aren't offline"
+      },
+      {
+        "name": "human_count",
+        "type": "int",
+        "description": "The members that aren't bots. Needs the Server Members Intent, in servers of up to 25,000 members"
+      },
+      {
+        "name": "bot_count",
+        "type": "int",
+        "description": "The members that are bots. Needs the Server Members Intent, in servers of up to 25,000 members"
       },
       {
         "name": "rules_channel",
@@ -215,6 +315,32 @@
         "type": "any",
         "call": true,
         "description": "Body of the response parsed as JSON"
+      }
+    ],
+    "invite": [
+      {
+        "name": "code",
+        "type": "string",
+        "description": "Empty if it isn't known which invite the member used"
+      },
+      {
+        "name": "url",
+        "type": "string"
+      },
+      {
+        "name": "uses",
+        "type": "int",
+        "description": "How often the invite was used, with this join"
+      },
+      {
+        "name": "inviter",
+        "type": "user",
+        "description": "Who created the invite, empty for the vanity invite"
+      },
+      {
+        "name": "is_vanity",
+        "type": "bool",
+        "description": "Whether the member joined with the server's custom invite link"
       }
     ],
     "member": [
@@ -340,6 +466,24 @@
         "list": true,
         "needs_server": true,
         "description": "Lowercased permission names, like ban_members or manage_messages"
+      },
+      {
+        "name": "status",
+        "type": "string",
+        "needs_server": true,
+        "description": "online, idle, dnd or offline. Needs the Presence Intent, without it everyone is offline"
+      },
+      {
+        "name": "activity",
+        "type": "string",
+        "needs_server": true,
+        "description": "The name of what the user is playing, streaming, listening to or watching, like Minecraft, empty without one"
+      },
+      {
+        "name": "custom_status",
+        "type": "string",
+        "needs_server": true,
+        "description": "The text of the user's custom status, empty without one"
       }
     ],
     "message": [
