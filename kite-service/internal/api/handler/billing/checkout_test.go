@@ -432,6 +432,24 @@ func TestSubscriptionMove(t *testing.T) {
 		})
 	}
 
+	t.Run("rejects an unpaid subscription of an app with a new plan", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		sub := lemonSqueezySub()
+		sub.Status = model.SubscriptionStatusUnpaid
+		server.subStore.byApp = []*model.Subscription{sub, {
+			ID:          "sub-2",
+			UserID:      "user-1",
+			DisplayName: "Kite Plus",
+			Source:      model.SubscriptionSourcePaddle,
+			Status:      model.SubscriptionStatusActive,
+		}}
+
+		code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/subscriptions/sub-1/move", "")
+		assert.Equal(t, http.StatusBadRequest, code)
+		assert.Equal(t, "already_subscribed", resp.Error.Code)
+		assert.Empty(t, server.requests)
+	})
+
 	for name, tt := range map[string]struct {
 		cfg    BillingHandlerConfig
 		change func(s *model.Subscription)

@@ -73,6 +73,12 @@ func (h *BillingHandler) startMove(
 		return nil, errUnmovable
 	}
 
+	// An unpaid plan doesn't stop the app from getting a new one, which
+	// the move would charge for again.
+	if err := h.checkNotPaid(c.Context(), appID, subscription.ID); err != nil {
+		return nil, err
+	}
+
 	user, err := h.userStore.User(c.Context(), subscription.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get user: %w", err)

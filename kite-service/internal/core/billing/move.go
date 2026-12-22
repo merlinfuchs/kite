@@ -257,6 +257,16 @@ func (m *SubscriptionManager) completeMove(
 		return nil, m.cancelMove(ctx, sub, "lemon squeezy subscription %s has no price on Paddle", lemonSqueezyID)
 	}
 
+	// Lemon Squeezy retries a failed payment, and one can have gone through
+	// since the checkout of an overdue move charged the plan.
+	if moveCharged(sub) && lemonSqueezySub.Status == model.SubscriptionStatusActive {
+		slog.Warn(
+			"Lemon Squeezy renewed an overdue subscription that moved and paid on Paddle, refund one of the payments",
+			slog.String("lemonsqueezy_id", lemonSqueezyID),
+			slog.String("paddle_id", sub.ID),
+		)
+	}
+
 	if status := lemonSqueezySub.Status; status != model.SubscriptionStatusCancelled && status != model.SubscriptionStatusExpired {
 		res, _, err = m.client.Subscriptions.Cancel(ctx, lemonSqueezyID)
 		if err != nil {
@@ -283,22 +293,13 @@ func (m *SubscriptionManager) completeMove(
 		ProrationBillingMode: paddle.NewPatchField(paddle.ProrationBillingModeDoNotBill),
 	}
 
-	paidUntil := lemonSqueezySub.PaidUntil()
-	if moveCharged(sub) {
-		// Lemon Squeezy retries a failed payment, and one can have gone
-		// through before it was cancelled.
-		if paidUntil.Valid && paidUntil.Time.After(time.Now()) {
-			slog.Warn(
-				"Lemon Squeezy renewed an overdue subscription that moved and paid on Paddle, refund one of the payments",
-				slog.String("lemonsqueezy_id", lemonSqueezyID),
-				slog.String("paddle_id", sub.ID),
-			)
-		}
-	} else {
+	// The checkout of an overdue move charged the plan, so it keeps Paddle's
+	// billing date.
+	if !moveCharged(sub) {
 		// The paid period on Lemon Squeezy can have ended by now, if the
 		// webhook took that long to arrive.
 		firstBilledAt := time.Now().UTC().Add(MoveLead)
-		if paidUntil.Valid && paidUntil.Time.After(firstBilledAt) {
+		if paidUntil := lemonSqueezySub.PaidUntil(); paidUntil.Valid && paidUntil.Time.After(firstBilledAt) {
 			firstBilledAt = paidUntil.Time
 		}
 		req.NextBilledAt = paddle.NewPatchField(firstBilledAt.Format(time.RFC3339))
