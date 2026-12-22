@@ -25,16 +25,23 @@ const (
 	moveFromKey = "moved_from_lemonsqueezy_id"
 	// movedKey is set once the move is complete.
 	movedKey = "moved"
+	// moveChargedKey is set on the move of an overdue subscription, whose
+	// checkout charged the plan's price, see MoveTarget.Overdue.
+	moveChargedKey = "move_charged"
 )
 
 // ErrInvalidMove is returned for a move from Lemon Squeezy that can't be
 // completed, like one of another user's subscription.
 var ErrInvalidMove = errors.New("invalid move from Lemon Squeezy")
 
-// MoveCustomData is the custom data of the checkout that moves subscription,
-// next to the user and app.
-func MoveCustomData(subscription *model.Subscription) paddle.CustomData {
-	return paddle.CustomData{moveFromKey: subscription.LemonsqueezySubscriptionID.String}
+// MoveCustomData is the custom data of the checkout that moves subscription
+// to target, next to the user and app.
+func MoveCustomData(subscription *model.Subscription, target *MoveTarget) paddle.CustomData {
+	data := paddle.CustomData{moveFromKey: subscription.LemonsqueezySubscriptionID.String}
+	if target.Overdue {
+		data[moveChargedKey] = true
+	}
+	return data
 }
 
 // MovePrice is the Paddle price a Lemon Squeezy subscription to plan moves to,
@@ -57,6 +64,12 @@ func MovePrice(plan *model.Plan, subscription *model.Subscription) (priceID stri
 type MoveTarget struct {
 	Plan   *model.Plan
 	Yearly bool
+	// PriceID is the Paddle price of the plan and interval.
+	PriceID string
+	// Overdue is whether the last payment on Lemon Squeezy failed. Its
+	// checkout charges the plan's price, and it renews from then on, instead
+	// of costing $0 until the next payment.
+	Overdue bool
 }
 
 // Amount is what the subscription costs on Paddle each interval.
@@ -75,18 +88,26 @@ func (t *MoveTarget) Interval() string {
 	return "month"
 }
 
-// Movable is what an active Lemon Squeezy subscription to plan moves to Paddle
-// with, nil if it can't move now. It can't for a while before it renews, so it
-// doesn't renew on Lemon Squeezy while the customer checks out, or without a
-// price on Paddle, see MovePrice.
+// Movable is what a Lemon Squeezy subscription to plan moves to Paddle with,
+// nil if it can't move now. An active one can't for a while before it renews,
+// so it doesn't renew on Lemon Squeezy while the customer checks out. One whose
+// renewal failed moves overdue. None moves without a price on Paddle, see
+// MovePrice.
 func Movable(plan *model.Plan, subscription *model.Subscription, now time.Time) *MoveTarget {
-	if subscription.Source != model.SubscriptionSourceLemonSqueezy ||
-		subscription.Status != model.SubscriptionStatusActive {
+	if subscription.Source != model.SubscriptionSourceLemonSqueezy {
 		return nil
 	}
 
-	paidUntil := subscription.PaidUntil()
-	if !paidUntil.Valid || paidUntil.Time.Before(now.Add(MoveLead)) {
+	var overdue bool
+	switch subscription.Status {
+	case model.SubscriptionStatusActive:
+		paidUntil := subscription.PaidUntil()
+		if !paidUntil.Valid || paidUntil.Time.Before(now.Add(MoveLead)) {
+			return nil
+		}
+	case model.SubscriptionStatusPastDue, model.SubscriptionStatusUnpaid:
+		overdue = true
+	default:
 		return nil
 	}
 
@@ -94,7 +115,7 @@ func Movable(plan *model.Plan, subscription *model.Subscription, now time.Time) 
 	if priceID == "" {
 		return nil
 	}
-	return &MoveTarget{Plan: plan, Yearly: yearly}
+	return &MoveTarget{Plan: plan, Yearly: yearly, PriceID: priceID, Overdue: overdue}
 }
 
 // MovedPeriodError is returned for a plan change of a subscription moved from
@@ -115,7 +136,8 @@ func (e *MovedPeriodError) Error() string {
 // Paddle.
 func movedPeriodEnd(sub *paddle.Subscription) (time.Time, bool) {
 	from, _ := sub.CustomData[moveFromKey].(string)
-	if from == "" || sub.StartedAt == nil || sub.CurrentBillingPeriod == nil {
+	charged, _ := sub.CustomData[moveChargedKey].(bool)
+	if from == "" || charged || sub.StartedAt == nil || sub.CurrentBillingPeriod == nil {
 		return time.Time{}, false
 	}
 
@@ -139,7 +161,9 @@ func movePending(sub *paddle.Subscription) bool {
 // hasn't paid anything yet. This cancels the Lemon Squeezy subscription, which
 // stays active until the end of its paid period, switches to the plan's price
 // without billing it, and moves the first payment on Paddle to that date.
-// Nothing changes on Paddle until Lemon Squeezy won't renew anymore.
+// Nothing changes on Paddle until Lemon Squeezy won't renew anymore. The
+// checkout of an overdue subscription charged the plan's price, so its billing
+// date stays.
 //
 // Paddle sends several webhooks of a subscription, also at once, and can send
 // each more than once. Moves run one at a time, and each step is skipped once
@@ -220,21 +244,36 @@ func (m *SubscriptionManager) completeMove(
 		}
 	}
 
-	// The paid period on Lemon Squeezy can have ended by now, if the webhook
-	// took that long to arrive.
-	firstBilledAt := time.Now().UTC().Add(MoveLead)
-	if paidUntil := lemonSqueezySub.PaidUntil(); paidUntil.Valid && paidUntil.Time.After(firstBilledAt) {
-		firstBilledAt = paidUntil.Time
-	}
-
 	customData := maps.Clone(sub.CustomData)
 	customData[movedKey] = true
-	sub, err = m.paddle.UpdateSubscription(ctx, &paddle.UpdateSubscriptionRequest{
+	req := &paddle.UpdateSubscriptionRequest{
 		SubscriptionID:       sub.ID,
-		NextBilledAt:         paddle.NewPatchField(firstBilledAt.Format(time.RFC3339)),
 		CustomData:           paddle.NewPatchField(customData),
 		ProrationBillingMode: paddle.NewPatchField(paddle.ProrationBillingModeDoNotBill),
-	})
+	}
+
+	paidUntil := lemonSqueezySub.PaidUntil()
+	if charged, _ := sub.CustomData[moveChargedKey].(bool); charged {
+		// Lemon Squeezy retries a failed payment, and one can have gone
+		// through before it was cancelled.
+		if paidUntil.Valid && paidUntil.Time.After(time.Now()) {
+			slog.Warn(
+				"Lemon Squeezy renewed an overdue subscription that moved and paid on Paddle, refund one of the payments",
+				slog.String("lemonsqueezy_id", lemonSqueezyID),
+				slog.String("paddle_id", sub.ID),
+			)
+		}
+	} else {
+		// The paid period on Lemon Squeezy can have ended by now, if the
+		// webhook took that long to arrive.
+		firstBilledAt := time.Now().UTC().Add(MoveLead)
+		if paidUntil.Valid && paidUntil.Time.After(firstBilledAt) {
+			firstBilledAt = paidUntil.Time
+		}
+		req.NextBilledAt = paddle.NewPatchField(firstBilledAt.Format(time.RFC3339))
+	}
+
+	sub, err = m.paddle.UpdateSubscription(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to move the billing date of moved subscription in Paddle: %w", err)
 	}

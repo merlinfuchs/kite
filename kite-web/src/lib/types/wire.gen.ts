@@ -479,6 +479,11 @@ export interface Subscription {
    */
   movable: boolean;
   /**
+   * MoveOverdue is whether it moves after a failed payment, which the move
+   * charges right away instead of keeping the billing date.
+   */
+  move_overdue: boolean;
+  /**
    * Resumable is whether the subscription is cancelled at the end of its
    * period and can renew again instead.
    */

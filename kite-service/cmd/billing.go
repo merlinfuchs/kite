@@ -153,8 +153,14 @@ func billingMoveDMsCMD(c *cli.Context) error {
 		log := slog.With(slog.String("subscription_id", sub.ID), slog.String("user_id", sub.UserID))
 
 		target := billing.Movable(planManager.PlanBySubscription(sub), sub, now)
+		if target != nil && target.Overdue {
+			// The DM says the next payment stays on its date, which passed.
+			log.Warn("Skipping overdue subscription", slog.String("status", sub.Status))
+			skipped++
+			continue
+		}
 		if target == nil {
-			// Only active ones move, so this also skips cancelled ones.
+			// Cancelled ones don't move, and aren't worth a warning.
 			if sub.Status == model.SubscriptionStatusActive {
 				log.Warn("Skipping subscription that can't move", slog.Any("paid_until", sub.PaidUntil()))
 				skipped++

@@ -98,6 +98,9 @@ type Subscription struct {
 	// Movable is whether the subscription can move from Lemon Squeezy to
 	// Paddle now, keeping its plan and billing date.
 	Movable bool `json:"movable"`
+	// MoveOverdue is whether it moves after a failed payment, which the move
+	// charges right away instead of keeping the billing date.
+	MoveOverdue bool `json:"move_overdue"`
 	// Resumable is whether the subscription is cancelled at the end of its
 	// period and can renew again instead.
 	Resumable bool `json:"resumable"`

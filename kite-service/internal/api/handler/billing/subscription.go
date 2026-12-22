@@ -29,7 +29,10 @@ func (h *BillingHandler) HandleAppSubscriptionList(c *handler.Context) (*wire.Su
 
 func (h *BillingHandler) subscriptionToWire(subscription *model.Subscription, userID string) *wire.Subscription {
 	res := wire.SubscriptionToWire(subscription, userID, h.planManager.PlanBySubscription(subscription))
-	res.Movable = subscription.UserID == userID && h.moveTarget(subscription) != nil
+	if target := h.moveTarget(subscription); target != nil && subscription.UserID == userID {
+		res.Movable = true
+		res.MoveOverdue = target.Overdue
+	}
 	res.Resumable = subscription.UserID == userID && h.resumable(subscription)
 	return res
 }

@@ -15,7 +15,8 @@ import (
 // $0 and only saves the payment details. The webhook of the new subscription
 // then puts it on the plan's price, billed from when the Lemon Squeezy
 // subscription would renew, and cancels that one. See
-// corebilling.SubscriptionManager.completeMove.
+// corebilling.SubscriptionManager.completeMove. The checkout of an overdue
+// subscription charges the plan's price instead.
 func (h *BillingHandler) HandleSubscriptionMove(c *handler.Context) (*wire.SubscriptionMoveResponse, error) {
 	subscription, err := h.appSubscription(c.Context(), c.App.ID, c.Param("subscriptionID"))
 	if err != nil {
@@ -79,24 +80,34 @@ func (h *BillingHandler) startMove(
 	}
 
 	req := &paddle.CreateTransactionRequest{
-		Items: []paddle.CreateTransactionItems{
-			*paddle.NewCreateTransactionItemsTransactionItemCreateWithPrice(&paddle.TransactionItemCreateWithPrice{
+		CustomData: corebilling.MoveCustomData(subscription, target),
+	}
+	if target.Overdue {
+		req.Items = []paddle.CreateTransactionItems{
+			*paddle.NewCreateTransactionItemsTransactionItemFromCatalog(&paddle.TransactionItemFromCatalog{
+				PriceID:  target.PriceID,
 				Quantity: 1,
-				Price: paddle.TransactionPriceCreateWithProductID{
-					Description: "Moves a Lemon Squeezy subscription",
-					// Shown in the checkout, which would otherwise only say
-					// it costs $0.
-					Name: ptr(fmt.Sprintf(
-						"$0 today, then $%.2f a %s from %s",
-						target.Amount(), target.Interval(), subscription.PaidUntil().Time.Format("January 2, 2006"),
-					)),
-					ProductID:    target.Plan.PaddleProductID,
-					BillingCycle: &paddle.Duration{Interval: paddle.Interval(target.Interval()), Frequency: 1},
-					UnitPrice:    paddle.Money{Amount: "0", CurrencyCode: paddle.CurrencyCodeUSD},
-				},
 			}),
-		},
-		CustomData: corebilling.MoveCustomData(subscription),
+		}
+		return h.openPaddleTransaction(c, user, appID, req, successURL)
+	}
+
+	req.Items = []paddle.CreateTransactionItems{
+		*paddle.NewCreateTransactionItemsTransactionItemCreateWithPrice(&paddle.TransactionItemCreateWithPrice{
+			Quantity: 1,
+			Price: paddle.TransactionPriceCreateWithProductID{
+				Description: "Moves a Lemon Squeezy subscription",
+				// Shown in the checkout, which would otherwise only say
+				// it costs $0.
+				Name: ptr(fmt.Sprintf(
+					"$0 today, then $%.2f a %s from %s",
+					target.Amount(), target.Interval(), subscription.PaidUntil().Time.Format("January 2, 2006"),
+				)),
+				ProductID:    target.Plan.PaddleProductID,
+				BillingCycle: &paddle.Duration{Interval: paddle.Interval(target.Interval()), Frequency: 1},
+				UnitPrice:    paddle.Money{Amount: "0", CurrencyCode: paddle.CurrencyCodeUSD},
+			},
+		}),
 	}
 
 	return h.openPaddleTransaction(c, user, appID, req, successURL)

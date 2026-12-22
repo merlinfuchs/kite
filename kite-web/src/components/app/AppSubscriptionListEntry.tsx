@@ -51,14 +51,25 @@ export default function AppSubscriptionListEntry({
           </div>
         </div>
       </CardHeader>
-      {subscription.movable && subscription.renews_at && (
+      {subscription.movable && subscription.move_overdue ? (
         <CardContent className="text-sm text-muted-foreground">
-          Lemon Squeezy, which bills this subscription, shuts down on March 31,
-          2027. Move it to Paddle to keep your plan after that. You pay nothing
-          today, and your next payment stays on{" "}
-          {formatDate(new Date(subscription.renews_at))}. We cancel the Lemon
-          Squeezy subscription for you.
+          Lemon Squeezy, which bills this subscription, couldn&apos;t charge
+          your last payment, and it shuts down on March 31, 2027. Move it to
+          Paddle to keep your plan. You pay for your plan at checkout, and it
+          renews from that day on. We cancel the Lemon Squeezy subscription for
+          you.
         </CardContent>
+      ) : (
+        subscription.movable &&
+        subscription.renews_at && (
+          <CardContent className="text-sm text-muted-foreground">
+            Lemon Squeezy, which bills this subscription, shuts down on March
+            31, 2027. Move it to Paddle to keep your plan after that. You pay
+            nothing today, and your next payment stays on{" "}
+            {formatDate(new Date(subscription.renews_at))}. We cancel the Lemon
+            Squeezy subscription for you.
+          </CardContent>
+        )
       )}
       {subscription.resumable && subscription.ends_at && (
         <CardContent className="text-sm text-muted-foreground">
