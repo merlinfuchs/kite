@@ -51,7 +51,7 @@ export default function AppSubscriptionListEntry({
           </div>
         </div>
       </CardHeader>
-      {subscription.movable && subscription.move_overdue ? (
+      {subscription.move_overdue && (
         <CardContent className="text-sm text-muted-foreground">
           Lemon Squeezy, which bills this subscription, couldn&apos;t charge
           your last payment, and it shuts down on March 31, 2027. Move it to
@@ -59,8 +59,9 @@ export default function AppSubscriptionListEntry({
           renews from that day on. We cancel the Lemon Squeezy subscription for
           you.
         </CardContent>
-      ) : (
-        subscription.movable &&
+      )}
+      {subscription.movable &&
+        !subscription.move_overdue &&
         subscription.renews_at && (
           <CardContent className="text-sm text-muted-foreground">
             Lemon Squeezy, which bills this subscription, shuts down on March
@@ -69,8 +70,7 @@ export default function AppSubscriptionListEntry({
             {formatDate(new Date(subscription.renews_at))}. We cancel the Lemon
             Squeezy subscription for you.
           </CardContent>
-        )
-      )}
+        )}
       {subscription.resumable && subscription.ends_at && (
         <CardContent className="text-sm text-muted-foreground">
           Your plan ends on {formatDate(new Date(subscription.ends_at))}. Resume

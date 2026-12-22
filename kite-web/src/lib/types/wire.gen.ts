@@ -475,7 +475,7 @@ export interface Subscription {
   manageable: boolean;
   /**
    * Movable is whether the subscription can move from Lemon Squeezy to
-   * Paddle now, keeping its plan and billing date.
+   * Paddle now, keeping its plan and, unless it's overdue, its billing date.
    */
   movable: boolean;
   /**

@@ -34,14 +34,42 @@ const (
 // completed, like one of another user's subscription.
 var ErrInvalidMove = errors.New("invalid move from Lemon Squeezy")
 
-// MoveCustomData is the custom data of the checkout that moves subscription
-// to target, next to the user and app.
-func MoveCustomData(subscription *model.Subscription, target *MoveTarget) paddle.CustomData {
-	data := paddle.CustomData{moveFromKey: subscription.LemonsqueezySubscriptionID.String}
-	if target.Overdue {
-		data[moveChargedKey] = true
+// MoveTransaction is the checkout that moves subscription to target, without
+// the user and app. It's for $0 and only saves the payment details, see
+// completeMove. The one of an overdue subscription charges the plan's price.
+func MoveTransaction(subscription *model.Subscription, target *MoveTarget) *paddle.CreateTransactionRequest {
+	req := &paddle.CreateTransactionRequest{
+		CustomData: paddle.CustomData{moveFromKey: subscription.LemonsqueezySubscriptionID.String},
 	}
-	return data
+	if target.Overdue {
+		req.CustomData[moveChargedKey] = true
+		req.Items = []paddle.CreateTransactionItems{
+			*paddle.NewCreateTransactionItemsTransactionItemFromCatalog(&paddle.TransactionItemFromCatalog{
+				PriceID:  target.Plan.PriceID(model.SubscriptionSourcePaddle, target.Yearly),
+				Quantity: 1,
+			}),
+		}
+		return req
+	}
+
+	req.Items = []paddle.CreateTransactionItems{
+		*paddle.NewCreateTransactionItemsTransactionItemCreateWithPrice(&paddle.TransactionItemCreateWithPrice{
+			Quantity: 1,
+			Price: paddle.TransactionPriceCreateWithProductID{
+				Description: "Moves a Lemon Squeezy subscription",
+				// Shown in the checkout, which would otherwise only say it
+				// costs $0.
+				Name: paddle.PtrTo(fmt.Sprintf(
+					"$0 today, then $%.2f a %s from %s",
+					target.Amount(), target.Interval(), subscription.PaidUntil().Time.Format("January 2, 2006"),
+				)),
+				ProductID:    target.Plan.PaddleProductID,
+				BillingCycle: &paddle.Duration{Interval: paddle.Interval(target.Interval()), Frequency: 1},
+				UnitPrice:    paddle.Money{Amount: "0", CurrencyCode: paddle.CurrencyCodeUSD},
+			},
+		}),
+	}
+	return req
 }
 
 // MovePrice is the Paddle price a Lemon Squeezy subscription to plan moves to,
@@ -64,8 +92,6 @@ func MovePrice(plan *model.Plan, subscription *model.Subscription) (priceID stri
 type MoveTarget struct {
 	Plan   *model.Plan
 	Yearly bool
-	// PriceID is the Paddle price of the plan and interval.
-	PriceID string
 	// Overdue is whether the last payment on Lemon Squeezy failed. Its
 	// checkout charges the plan's price, and it renews from then on, instead
 	// of costing $0 until the next payment.
@@ -115,7 +141,7 @@ func Movable(plan *model.Plan, subscription *model.Subscription, now time.Time) 
 	if priceID == "" {
 		return nil
 	}
-	return &MoveTarget{Plan: plan, Yearly: yearly, PriceID: priceID, Overdue: overdue}
+	return &MoveTarget{Plan: plan, Yearly: yearly, Overdue: overdue}
 }
 
 // MovedPeriodError is returned for a plan change of a subscription moved from
@@ -136,8 +162,7 @@ func (e *MovedPeriodError) Error() string {
 // Paddle.
 func movedPeriodEnd(sub *paddle.Subscription) (time.Time, bool) {
 	from, _ := sub.CustomData[moveFromKey].(string)
-	charged, _ := sub.CustomData[moveChargedKey].(bool)
-	if from == "" || charged || sub.StartedAt == nil || sub.CurrentBillingPeriod == nil {
+	if from == "" || moveCharged(sub) || sub.StartedAt == nil || sub.CurrentBillingPeriod == nil {
 		return time.Time{}, false
 	}
 
@@ -148,6 +173,12 @@ func movedPeriodEnd(sub *paddle.Subscription) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return periodEnd, true
+}
+
+// moveCharged is whether the checkout of the move charged the plan's price.
+func moveCharged(sub *paddle.Subscription) bool {
+	charged, _ := sub.CustomData[moveChargedKey].(bool)
+	return charged
 }
 
 func movePending(sub *paddle.Subscription) bool {
@@ -253,7 +284,7 @@ func (m *SubscriptionManager) completeMove(
 	}
 
 	paidUntil := lemonSqueezySub.PaidUntil()
-	if charged, _ := sub.CustomData[moveChargedKey].(bool); charged {
+	if moveCharged(sub) {
 		// Lemon Squeezy retries a failed payment, and one can have gone
 		// through before it was cancelled.
 		if paidUntil.Valid && paidUntil.Time.After(time.Now()) {
