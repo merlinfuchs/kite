@@ -399,6 +399,57 @@ func TestSubscriptionMove(t *testing.T) {
 		}, txn.CustomData)
 	})
 
+	for _, status := range []string{model.SubscriptionStatusPastDue, model.SubscriptionStatusUnpaid} {
+		t.Run("charges the plan's price of a subscription that's "+status, func(t *testing.T) {
+			server := newTestBillingServer(t, cfg)
+			sub := lemonSqueezySub()
+			sub.Status = status
+			sub.RenewsAt = null.TimeFrom(time.Now().Add(-48 * time.Hour))
+			server.subStore.byApp = []*model.Subscription{sub}
+			server.response = `{"id": "txn_1"}`
+
+			_, list := request[wire.SubscriptionListResponse](t, server, http.MethodGet, "/v1/subscriptions", "")
+			require.Len(t, list.Data, 1)
+			assert.True(t, list.Data[0].Movable)
+			assert.True(t, list.Data[0].MoveOverdue)
+
+			code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/subscriptions/sub-1/move", "")
+			require.Equal(t, http.StatusOK, code, resp.Error)
+
+			require.Len(t, server.requests, 1)
+			var txn struct {
+				Items      []map[string]any `json:"items"`
+				CustomData map[string]any   `json:"custom_data"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(strings.TrimPrefix(server.requests[0], "POST /transactions ")), &txn))
+			assert.Equal(t, []map[string]any{{"price_id": "pri_plus_yearly", "quantity": float64(1)}}, txn.Items)
+			assert.Equal(t, map[string]any{
+				"user_id":                    "user-1",
+				"app_id":                     "app-1",
+				"moved_from_lemonsqueezy_id": "ls_1",
+				"move_charged":               true,
+			}, txn.CustomData)
+		})
+	}
+
+	t.Run("rejects an unpaid subscription of an app with a new plan", func(t *testing.T) {
+		server := newTestBillingServer(t, cfg)
+		sub := lemonSqueezySub()
+		sub.Status = model.SubscriptionStatusUnpaid
+		server.subStore.byApp = []*model.Subscription{sub, {
+			ID:          "sub-2",
+			UserID:      "user-1",
+			DisplayName: "Kite Plus",
+			Source:      model.SubscriptionSourcePaddle,
+			Status:      model.SubscriptionStatusActive,
+		}}
+
+		code, resp := request[wire.SubscriptionMoveResponse](t, server, http.MethodPost, "/v1/subscriptions/sub-1/move", "")
+		assert.Equal(t, http.StatusBadRequest, code)
+		assert.Equal(t, "already_subscribed", resp.Error.Code)
+		assert.Empty(t, server.requests)
+	})
+
 	for name, tt := range map[string]struct {
 		cfg    BillingHandlerConfig
 		change func(s *model.Subscription)

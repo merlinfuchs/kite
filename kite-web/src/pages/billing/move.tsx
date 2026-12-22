@@ -58,8 +58,10 @@ function MoveForm({ token }: { token: string }) {
       <PageMessage title="Move your subscription to Paddle">
         Lemon Squeezy, which bills your Kite subscription, shuts down on March
         31, 2027. Move it to Paddle to keep your plan after that. You pay
-        nothing today, and your next payment stays on the same date. We cancel
-        the Lemon Squeezy subscription for you.
+        nothing today, and your next payment stays on the same date. If Lemon
+        Squeezy couldn&apos;t charge your last payment, you pay for your plan at
+        checkout instead, and it renews from that day on. We cancel the Lemon
+        Squeezy subscription for you.
       </PageMessage>
       <Button onClick={move} disabled={isPending}>
         Move to Paddle

@@ -204,6 +204,46 @@ func TestMoveFromLemonSqueezy(t *testing.T) {
 	})
 }
 
+func TestMoveOverdueFromLemonSqueezy(t *testing.T) {
+	m, subStore, api := newMoveManager(t, "user-1")
+	api.paddle["items"] = moveItems("pri_plus")
+	api.paddle["custom_data"].(map[string]any)["move_charged"] = true
+	api.lemonSqueezyStatus = "past_due"
+
+	sub, err := m.RefreshPaddle(context.Background(), "sub_1")
+	require.NoError(t, err)
+
+	// The checkout charged the plan, so Paddle bills it from then on.
+	assert.Equal(t, []string{
+		"GET /subscriptions/sub_1 ",
+		"GET /subscriptions/sub_1 ",
+		"GET /subscriptions ",
+		"GET /v1/subscriptions/ls_1 ",
+		"DELETE /v1/subscriptions/ls_1 ",
+		`PATCH /subscriptions/sub_1 {"custom_data":{"app_id":"app-1","move_charged":true,"moved":true,"moved_from_lemonsqueezy_id":"ls_1","user_id":"user-1"},"proration_billing_mode":"do_not_bill"}`,
+	}, api.requests)
+	assert.Equal(t, "pri_plus", sub.PaddlePriceID.String)
+	assert.Equal(t, model.SubscriptionStatusCancelled, subStore.lemonSqueezy.Status)
+
+	t.Run("changes plan right away", func(t *testing.T) {
+		api.requests = nil
+		api.paddle["started_at"] = "2026-11-28T10:00:00Z"
+		api.paddle["current_billing_period"] = map[string]any{
+			"starts_at": "2026-11-28T10:00:00Z",
+			"ends_at":   "2026-12-28T10:00:00Z",
+		}
+
+		_, err := m.ChangePlan(context.Background(), &model.Subscription{
+			UserID:               "user-1",
+			Source:               model.SubscriptionSourcePaddle,
+			PaddleSubscriptionID: null.StringFrom("sub_1"),
+		}, "pri_premium", "app-1")
+		var movedErr *MovedPeriodError
+		assert.NotErrorAs(t, err, &movedErr)
+		assert.Contains(t, api.requests, `PATCH /subscriptions/sub_1 {"items":[{"price_id":"pri_premium","quantity":1}],"proration_billing_mode":"prorated_immediately"}`)
+	})
+}
+
 func TestMoveFromLemonSqueezyRetry(t *testing.T) {
 	// A webhook before failed after switching the price.
 	m, _, api := newMoveManager(t, "user-1")

@@ -28,7 +28,7 @@ func (h *BillingHandler) HandleAppCheckout(c *handler.Context, req wire.BillingC
 		return nil, handler.ErrBadRequest("unknown_plan", fmt.Sprintf("The plan can't be bought %s", req.Interval))
 	}
 
-	if err := h.checkNotPaid(c.Context(), c.App.ID); err != nil {
+	if err := h.checkNotPaid(c.Context(), c.App.ID, ""); err != nil {
 		return nil, err
 	}
 
@@ -97,13 +97,18 @@ func (h *BillingHandler) HandleAppCheckout(c *handler.Context, req wire.BillingC
 // would charge for the same time twice, like when the checkout was opened
 // twice, or a cancelled subscription has time left. Plans are switched on the
 // subscription instead, see HandleSubscriptionPlanUpdate.
-func (h *BillingHandler) checkNotPaid(ctx context.Context, appID string) error {
+//
+// The subscription with exceptID doesn't count, like the one a move replaces.
+func (h *BillingHandler) checkNotPaid(ctx context.Context, appID string, exceptID string) error {
 	subscriptions, err := h.subscriptionStore.SubscriptionsByAppID(ctx, appID)
 	if err != nil {
 		return fmt.Errorf("failed to get subscriptions: %w", err)
 	}
 
 	for _, s := range subscriptions {
+		if exceptID != "" && s.ID == exceptID {
+			continue
+		}
 		if s.IsActive() {
 			return handler.ErrBadRequest("already_subscribed", fmt.Sprintf(
 				"This app already has %s. Switch plans instead of buying a second one.", s.DisplayName,

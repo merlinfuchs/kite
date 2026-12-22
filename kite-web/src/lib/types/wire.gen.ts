@@ -475,9 +475,14 @@ export interface Subscription {
   manageable: boolean;
   /**
    * Movable is whether the subscription can move from Lemon Squeezy to
-   * Paddle now, keeping its plan and billing date.
+   * Paddle now, keeping its plan and, unless it's overdue, its billing date.
    */
   movable: boolean;
+  /**
+   * MoveOverdue is whether it moves after a failed payment, which the move
+   * charges right away instead of keeping the billing date.
+   */
+  move_overdue: boolean;
   /**
    * Resumable is whether the subscription is cancelled at the end of its
    * period and can renew again instead.
