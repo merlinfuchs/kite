@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/diamondburned/arikawa/v3/api"
 	"github.com/diamondburned/arikawa/v3/discord"
 	"github.com/diamondburned/arikawa/v3/gateway"
 	"github.com/diamondburned/arikawa/v3/state"
@@ -508,6 +509,7 @@ type EventEnv struct {
 	Webhook  *WebhookEnv  `expr:"webhook" json:"webhook"`
 	AuditLog *AuditLogEnv `expr:"audit_log" json:"audit_log"`
 	Voice    *VoiceEnv    `expr:"voice" json:"voice"`
+	Invite   *InviteEnv   `expr:"invite" json:"invite"`
 }
 
 // VoiceEnv is what changed for a member in voice. The channel of the event is
@@ -709,6 +711,8 @@ func NewEventEnv(event ws.Event, session *state.State) *EventEnv {
 		env.Member = guild(e.GuildID).memberEnv(e.Member)
 		env.User = env.Member
 		env.Guild = guild(e.GuildID).guildEnv()
+		// The engine sets the invite once it knows which one was used.
+		env.Invite = NewEmptyInviteEnv()
 	case *gateway.GuildMemberRemoveEvent:
 		env.User = NewUserEnv(e.User)
 		env.Member = env.User
@@ -887,6 +891,7 @@ func NewContextFromEvent(event ws.Event, session *state.State) Context {
 			"webhook":   env.Webhook,
 			"audit_log": env.AuditLog,
 			"voice":     env.Voice,
+			"invite":    env.Invite,
 			"app":       NewAppEnv(session),
 		},
 	}
@@ -943,6 +948,11 @@ type userLazyFields struct {
 	IsOwner      bool     `expr:"is_owner" scope:"server" desc:"Whether the user owns the server"`
 	IsAdmin      bool     `expr:"is_admin" scope:"server" desc:"Whether the user owns the server or has the Administrator permission"`
 	Permissions  []string `expr:"permissions" scope:"server" desc:"Lowercased permission names, like ban_members or manage_messages"`
+
+	// The presence of a member is only in the cache with the Presence Intent.
+	Status       string `expr:"status" scope:"server" desc:"online, idle, dnd or offline. Needs the Presence Intent, without it everyone is offline"`
+	Activity     string `expr:"activity" scope:"server" desc:"The name of what the user is playing, streaming, listening to or watching, like Minecraft, empty without one"`
+	CustomStatus string `expr:"custom_status" scope:"server" desc:"The text of the user's custom status, empty without one"`
 }
 
 func (u UserEnv) lazyFields() any {
@@ -955,7 +965,7 @@ func (u UserEnv) lazyField(name string) (any, bool, error) {
 	switch name {
 	case "top_role":
 		return &RoleEnv{}, true, nil
-	case "role_mentions", "role_names", "color":
+	case "role_mentions", "role_names", "color", "status", "activity", "custom_status":
 		return "", true, nil
 	case "is_owner", "is_admin":
 		return false, true, nil
@@ -1017,6 +1027,9 @@ type MemberEnv struct {
 	// roles is only called when a placeholder needs the roles of the server,
 	// as it copies all of them from the cache.
 	roles func() (memberRoles, error)
+	// presence is nil if the member is offline or the app doesn't get
+	// presences.
+	presence func() (*discord.Presence, error)
 }
 
 // memberRoles is what the roles of the server tell about a member.
@@ -1086,6 +1099,8 @@ func newMemberEnv(member discord.Member, roles func() (memberRoles, error)) *Mem
 // that a channel grants or denies aren't part of permissions.
 func (m MemberEnv) lazyField(name string) (any, bool, error) {
 	switch name {
+	case "status", "activity", "custom_status":
+		return m.presenceField(name)
 	case "top_role", "role_mentions", "role_names", "color", "is_owner", "is_admin", "permissions":
 	default:
 		return nil, false, nil
@@ -1151,6 +1166,45 @@ func (m MemberEnv) lazyField(name string) (any, bool, error) {
 			permissions = ^discord.Permissions(0)
 		}
 		return permissionNames(permissions), true, nil
+	}
+}
+
+// presenceField has the fields of the presence of the member. Discord only
+// sends the presence of members that aren't offline, so a member without one
+// in the cache is offline.
+func (m MemberEnv) presenceField(name string) (any, bool, error) {
+	if m.presence == nil {
+		return nil, true, fmt.Errorf("%s isn't known %w", name, errMemberWithoutServer)
+	}
+	presence, err := m.presence()
+	if err != nil {
+		return nil, true, fmt.Errorf("%s isn't known %w", name, err)
+	}
+
+	switch name {
+	case "status":
+		if presence == nil || presence.Status == discord.UnknownStatus || presence.Status == discord.InvisibleStatus {
+			return string(discord.OfflineStatus), true, nil
+		}
+		return string(presence.Status), true, nil
+	case "activity":
+		if presence != nil {
+			for _, activity := range presence.Activities {
+				if activity.Type != discord.CustomActivity {
+					return activity.Name, true, nil
+				}
+			}
+		}
+		return "", true, nil
+	default:
+		if presence != nil {
+			for _, activity := range presence.Activities {
+				if activity.Type == discord.CustomActivity {
+					return activity.State, true, nil
+				}
+			}
+		}
+		return "", true, nil
 	}
 }
 
@@ -1299,9 +1353,26 @@ func (l guildLookup) member(userID discord.UserID) (discord.Member, bool) {
 }
 
 func (l guildLookup) memberEnv(member discord.Member) *MemberEnv {
-	return newMemberEnv(member, sync.OnceValues(func() (memberRoles, error) {
+	env := newMemberEnv(member, sync.OnceValues(func() (memberRoles, error) {
 		return l.memberRoles(member)
 	}))
+	env.presence = func() (*discord.Presence, error) {
+		return l.presence(member.User.ID)
+	}
+	return env
+}
+
+// presence is nil for a member without a presence in the cache, who is
+// offline, or whose presence the app doesn't get without the Presence Intent.
+func (l guildLookup) presence(userID discord.UserID) (*discord.Presence, error) {
+	if !l.cached() {
+		return nil, errServerNotCached
+	}
+	presence, err := l.session.Cabinet.Presence(l.guildID, userID)
+	if err != nil {
+		return nil, nil
+	}
+	return presence, nil
 }
 
 func (l guildLookup) memberRoles(member discord.Member) (memberRoles, error) {
@@ -1359,9 +1430,22 @@ type ChannelEnv struct {
 	Type    string `expr:"type" json:"type" desc:"text, voice, category, announcement, thread, stage, forum, media, dm, group_dm, or unknown for newer types, empty if it isn't known"`
 	GuildID string `expr:"guild_id" json:"guild_id" desc:"The ID of the server the channel is in, empty for direct messages and if it isn't known"`
 
+	Topic     string `expr:"topic" json:"topic" desc:"Empty if the channel has no topic"`
+	Slowmode  int    `expr:"slowmode" json:"slowmode" desc:"The seconds members wait between messages, 0 if slowmode is off"`
+	IsNSFW    bool   `expr:"is_nsfw" json:"is_nsfw" desc:"Whether the channel is age-restricted"`
+	Position  int    `expr:"position" json:"position" desc:"The position of the channel in the channel list"`
+	CreatedAt int64  `expr:"created_at" json:"created_at" desc:"When the channel was created, as a Unix timestamp in seconds"`
+
+	// The parent of a thread is the channel the thread is in. The parent of
+	// other channels is their category, which is category_id.
+	ParentID      string `expr:"parent_id" json:"parent_id" desc:"For a thread, the ID of the channel it's in, empty for other channels"`
+	ParentMention string `expr:"parent_mention" json:"parent_mention" desc:"For a thread, the mention of the channel it's in, empty for other channels"`
+
 	// category is only called when a placeholder needs the category, as it
 	// can take two more cache lookups.
 	category func() channelCategory
+	// session is the cache the lazy fields read, nil if there is none.
+	session *state.State
 }
 
 // channelCategory is empty for channels outside of a category. For a thread
@@ -1385,13 +1469,24 @@ func newChannelEnv(session *state.State, channel discord.Channel) *ChannelEnv {
 		Name:    channel.Name,
 		Mention: fmt.Sprintf("<#%s>", channel.ID.String()),
 
+		Topic:     channel.Topic,
+		Slowmode:  int(channel.UserRateLimit),
+		IsNSFW:    channel.NSFW,
+		Position:  channel.Position,
+		CreatedAt: snowflakeUnix(discord.Snowflake(channel.ID)),
+
 		category: sync.OnceValue(func() channelCategory {
 			return lookupCategory(session, channel)
 		}),
+		session: session,
 	}
 
 	if channel.GuildID.IsValid() {
 		env.GuildID = channel.GuildID.String()
+	}
+	if IsThread(channel.Type) && channel.ParentID.IsValid() {
+		env.ParentID = channel.ParentID.String()
+		env.ParentMention = channel.ParentID.Mention()
 	}
 
 	// A channel that only has an ID would otherwise claim to be a text
@@ -1405,6 +1500,9 @@ func newChannelEnv(session *state.State, channel discord.Channel) *ChannelEnv {
 type channelLazyFields struct {
 	CategoryID   string `expr:"category_id" desc:"Empty outside of a category, for a thread the category of its channel"`
 	CategoryName string `expr:"category_name"`
+	ParentName   string `expr:"parent_name" desc:"For a thread, the name of the channel it's in, empty for other channels"`
+
+	VoiceMemberCount int `expr:"voice_member_count" desc:"The members in the voice or stage channel, 0 for other channels"`
 }
 
 func (c ChannelEnv) lazyFields() any {
@@ -1412,7 +1510,19 @@ func (c ChannelEnv) lazyFields() any {
 }
 
 func (c ChannelEnv) lazyField(name string) (any, bool, error) {
-	if name != "category_id" && name != "category_name" {
+	switch name {
+	case "parent_name":
+		if c.ParentID == "" {
+			return "", true, nil
+		}
+		if parent, ok := cachedChannel(c.session, c.og.ParentID); ok {
+			return parent.Name, true, nil
+		}
+		return "", true, nil
+	case "voice_member_count":
+		return c.voiceMemberCount(), true, nil
+	case "category_id", "category_name":
+	default:
 		return nil, false, nil
 	}
 
@@ -1424,6 +1534,29 @@ func (c ChannelEnv) lazyField(name string) (any, bool, error) {
 		return category.id, true, nil
 	}
 	return category.name, true, nil
+}
+
+// voiceMemberCount counts the voice states in the channel. The cache only
+// has them while the app gets voice state events, which apps whose flows
+// use voice_member_count do.
+func (c ChannelEnv) voiceMemberCount() int {
+	if c.session == nil || c.session.Cabinet == nil || !c.og.GuildID.IsValid() {
+		return 0
+	}
+	if c.og.Type != discord.GuildVoice && c.og.Type != discord.GuildStageVoice {
+		return 0
+	}
+	states, err := c.session.Cabinet.VoiceStates(c.og.GuildID)
+	if err != nil {
+		return 0
+	}
+	var res int
+	for _, state := range states {
+		if state.ChannelID == c.og.ID {
+			res++
+		}
+	}
+	return res
 }
 
 // IsThread reports whether channels of the type are threads.
@@ -1645,11 +1778,38 @@ type GuildEnv struct {
 	BannerURL   string `expr:"banner_url" json:"banner_url" desc:"Empty if the server has no banner"`
 	Description string `expr:"description" json:"description"`
 	VanityURL   string `expr:"vanity_url" json:"vanity_url" desc:"The custom invite link, empty if the server has none"`
+	SplashURL   string `expr:"splash_url" json:"splash_url" desc:"The background of the server's invites, empty if the server has none"`
+
+	VerificationLevel string   `expr:"verification_level" json:"verification_level" desc:"none, low, medium, high or very_high, empty if it isn't known"`
+	Locale            string   `expr:"locale" json:"locale" desc:"The language of a Community server, like en-US"`
+	Features          []string `expr:"features" json:"features" desc:"Lowercased Discord server features, like community or partnered"`
 
 	// extra is only called when a placeholder needs it, as it copies all
 	// roles and channels of the server from the cache.
 	extra func() guildExtra
+	// counts and stickers ask Discord, so they are only called when a
+	// placeholder needs them, once per flow run.
+	counts   func() (guildCounts, error)
+	members  func() (guildMembers, error)
+	stickers func() (int, error)
 }
+
+// guildCounts are Discord's approximate counts of the server.
+type guildCounts struct {
+	online int
+}
+
+// guildMembers counts the members of the server by whether they are bots.
+type guildMembers struct {
+	humans int
+	bots   int
+}
+
+// maxCountedMembers is the most members human_count and bot_count count, as
+// Discord lists 1000 members per request.
+const maxCountedMembers = 25000
+
+var errNoSession = errors.New("isn't known for a server from a block result or variable")
 
 type guildExtra struct {
 	// roleCount doesn't count @everyone, and channelCount neither categories
@@ -1681,10 +1841,25 @@ func (l guildLookup) newGuildEnv(guild discord.Guild) *GuildEnv {
 		CreatedAt:   snowflakeUnix(discord.Snowflake(guild.ID)),
 		BannerURL:   guild.BannerURL(),
 		Description: guild.Description,
+		SplashURL:   guild.SplashURL(),
+		Locale:      guild.PreferredLocale,
+		Features:    make([]string, len(guild.Features)),
 
 		extra: sync.OnceValue(func() guildExtra {
 			return l.guildExtra(guild)
 		}),
+		counts:   sync.OnceValues(l.counts),
+		members:  sync.OnceValues(l.countMembers),
+		stickers: sync.OnceValues(l.stickerCount),
+	}
+
+	for i, feature := range guild.Features {
+		env.Features[i] = strings.ToLower(string(feature))
+	}
+	// A server that only has an ID would otherwise claim to need no
+	// verification, as that's level 0.
+	if guild.Name != "" {
+		env.VerificationLevel = verificationLevelName(guild.Verification)
 	}
 
 	if guild.OwnerID.IsValid() {
@@ -1700,6 +1875,10 @@ type guildLazyFields struct {
 	RoleCount     int         `expr:"role_count" desc:"Without @everyone"`
 	ChannelCount  int         `expr:"channel_count" desc:"Without categories and threads"`
 	EmojiCount    int         `expr:"emoji_count"`
+	StickerCount  int         `expr:"sticker_count"`
+	OnlineCount   int         `expr:"online_count" desc:"Discord's approximate number of members that aren't offline"`
+	HumanCount    int         `expr:"human_count" desc:"The members that aren't bots. Needs the Server Members Intent, in servers of up to 25,000 members"`
+	BotCount      int         `expr:"bot_count" desc:"The members that are bots. Needs the Server Members Intent, in servers of up to 25,000 members"`
 	RulesChannel  *ChannelEnv `expr:"rules_channel" desc:"Empty if the server has no rules channel"`
 	SystemChannel *ChannelEnv `expr:"system_channel" desc:"Where Discord posts join and boost messages, empty if turned off"`
 }
@@ -1727,8 +1906,100 @@ func (g GuildEnv) lazyField(name string) (any, bool, error) {
 		return extra().rulesChannel, true, nil
 	case "system_channel":
 		return extra().systemChannel, true, nil
+	case "sticker_count":
+		if g.stickers == nil {
+			return 0, true, nil
+		}
+		count, err := g.stickers()
+		return count, true, err
+	case "online_count":
+		if g.counts == nil {
+			return 0, true, nil
+		}
+		counts, err := g.counts()
+		return counts.online, true, err
+	case "human_count", "bot_count":
+		if g.members == nil {
+			return 0, true, nil
+		}
+		members, err := g.members()
+		if name == "human_count" {
+			return members.humans, true, err
+		}
+		return members.bots, true, err
 	}
 	return nil, false, nil
+}
+
+// counts asks Discord for the approximate counts of the server, which need no
+// intent.
+func (l guildLookup) counts() (guildCounts, error) {
+	if l.session == nil || !l.guildID.IsValid() {
+		return guildCounts{}, fmt.Errorf("online_count %w", errNoSession)
+	}
+	guild, err := l.session.GuildWithCount(l.guildID)
+	if err != nil {
+		return guildCounts{}, fmt.Errorf("failed to get the online count of the server: %w", err)
+	}
+	return guildCounts{online: int(guild.ApproximatePresences)}, nil
+}
+
+// countMembers lists the members of the server, as the cache only has all of
+// them in small servers. Listing members needs the Server Members Intent.
+func (l guildLookup) countMembers() (guildMembers, error) {
+	if l.session == nil || !l.guildID.IsValid() {
+		return guildMembers{}, fmt.Errorf("human_count and bot_count %w", errNoSession)
+	}
+	if guild, ok := l.guild(); ok && guild.ApproximateMembers > maxCountedMembers {
+		return guildMembers{}, fmt.Errorf("human_count and bot_count only work in servers of up to %d members", maxCountedMembers)
+	}
+
+	members, err := l.session.MembersAfter(l.guildID, 0, maxCountedMembers+1)
+	if err != nil {
+		return guildMembers{}, fmt.Errorf("failed to list the members of the server, turn on the Server Members Intent of your bot: %w", err)
+	}
+	if len(members) > maxCountedMembers {
+		return guildMembers{}, fmt.Errorf("human_count and bot_count only work in servers of up to %d members", maxCountedMembers)
+	}
+
+	var res guildMembers
+	for _, member := range members {
+		if member.User.Bot {
+			res.bots++
+		} else {
+			res.humans++
+		}
+	}
+	return res, nil
+}
+
+// stickerCount asks Discord, as the cache doesn't keep stickers.
+func (l guildLookup) stickerCount() (int, error) {
+	if l.session == nil || !l.guildID.IsValid() {
+		return 0, fmt.Errorf("sticker_count %w", errNoSession)
+	}
+	var stickers []json.RawMessage
+	err := l.session.RequestJSON(&stickers, "GET", api.EndpointGuilds+l.guildID.String()+"/stickers")
+	if err != nil {
+		return 0, fmt.Errorf("failed to get the stickers of the server: %w", err)
+	}
+	return len(stickers), nil
+}
+
+func verificationLevelName(level discord.Verification) string {
+	switch level {
+	case discord.NoVerification:
+		return "none"
+	case discord.LowVerification:
+		return "low"
+	case discord.MediumVerification:
+		return "medium"
+	case discord.HighVerification:
+		return "high"
+	case discord.VeryHighVerification:
+		return "very_high"
+	}
+	return ""
 }
 
 // countRoles leaves out @everyone, which every server has.
@@ -1950,12 +2221,25 @@ type AppEnv struct {
 	session      *state.State
 	guilds       func() appGuilds
 	userInstalls func() (int, error)
+	credits      func() (AppCredits, error)
 
-	User *UserEnv `expr:"user" json:"user"`
+	User      *UserEnv `expr:"user" json:"user"`
+	InviteURL string   `expr:"invite_url" json:"invite_url" desc:"The link that adds the app to a server"`
+}
+
+// AppCredits are the credits of the app in the current month.
+type AppCredits struct {
+	Used  int
+	Limit int
 }
 
 func NewAppEnv(session *state.State) *AppEnv {
-	return newAppEnv(session, session.Ready().User)
+	ready := session.Ready()
+	env := newAppEnv(session, ready.User)
+	if ready.Application.ID.IsValid() {
+		env.InviteURL = appInviteURL(discord.Snowflake(ready.Application.ID))
+	}
+	return env
 }
 
 func newAppEnv(session *state.State, user discord.User) *AppEnv {
@@ -1966,13 +2250,31 @@ func newAppEnv(session *state.State, user discord.User) *AppEnv {
 		}),
 
 		User: NewUserEnv(user),
+		// The ID of the application is the ID of its bot for apps created
+		// since 2016, NewAppEnv sets the ID of the application.
+		InviteURL: appInviteURL(discord.Snowflake(user.ID)),
 	}
+}
+
+// appInviteURL is the link the dashboard gives for adding an app to a
+// server.
+func appInviteURL(clientID discord.Snowflake) string {
+	if !clientID.IsValid() {
+		return ""
+	}
+	return "https://discord.com/oauth2/authorize?client_id=" + clientID.String() + "&integration_type=0&scope=bot%20applications.commands&permissions=8"
 }
 
 // SetUserInstallCount sets where user_install_count comes from. fn is only
 // called once, when an expression first reads it.
 func (a *AppEnv) SetUserInstallCount(fn func() (int, error)) {
 	a.userInstalls = sync.OnceValues(fn)
+}
+
+// SetCredits sets where credits_used and credits_left come from. fn is only
+// called once, when an expression first reads one of them.
+func (a *AppEnv) SetCredits(fn func() (AppCredits, error)) {
+	a.credits = sync.OnceValues(fn)
 }
 
 type appGuilds struct {
@@ -2002,6 +2304,9 @@ type appLazyFields struct {
 	Latency     int64 `expr:"latency" desc:"The number of milliseconds Discord took to answer the last heartbeat of the app"`
 
 	UserInstallCount int `expr:"user_install_count" desc:"Discord's approximate number of users that installed the app, updated about once a day. 0 until Discord first reports it"`
+
+	CreditsUsed int `expr:"credits_used" desc:"The credits the app used this month"`
+	CreditsLeft int `expr:"credits_left" desc:"The credits the app has left this month"`
 }
 
 func (a AppEnv) lazyFields() any {
@@ -2029,6 +2334,15 @@ func (a AppEnv) lazyField(name string) (any, bool, error) {
 		}
 		count, err := a.userInstalls()
 		return count, true, err
+	case "credits_used", "credits_left":
+		if a.credits == nil {
+			return 0, true, nil
+		}
+		credits, err := a.credits()
+		if name == "credits_used" {
+			return credits.Used, true, err
+		}
+		return max(credits.Limit-credits.Used, 0), true, err
 	}
 	return nil, false, nil
 }
@@ -2044,6 +2358,47 @@ func (a *AppEnv) latency() time.Duration {
 		return 0
 	}
 	return max(gw.Latency(), 0)
+}
+
+// InviteEnv is the invite a member joined with, in Member Join event
+// listeners. All fields are empty if it isn't known which invite they used.
+type InviteEnv struct {
+	Code     string   `expr:"code" json:"code" desc:"Empty if it isn't known which invite the member used"`
+	URL      string   `expr:"url" json:"url"`
+	Uses     int      `expr:"uses" json:"uses" desc:"How often the invite was used, with this join"`
+	Inviter  *UserEnv `expr:"inviter" json:"inviter" desc:"Who created the invite, empty for the vanity invite"`
+	IsVanity bool     `expr:"is_vanity" json:"is_vanity" desc:"Whether the member joined with the server's custom invite link"`
+}
+
+// NewEmptyInviteEnv is the invite of a join when it isn't known which invite
+// was used.
+func NewEmptyInviteEnv() *InviteEnv {
+	return &InviteEnv{Inviter: &UserEnv{RoleIDs: []string{}}}
+}
+
+// NewInviteEnv is an invite that was used to join. uses counts the join.
+func NewInviteEnv(invite discord.Invite, vanity bool) *InviteEnv {
+	env := NewEmptyInviteEnv()
+	env.Code = invite.Code
+	env.URL = invite.URL()
+	env.Uses = invite.Uses
+	env.IsVanity = vanity
+	if invite.Inviter != nil && invite.Inviter.ID.IsValid() {
+		env.Inviter = NewUserEnv(*invite.Inviter)
+	}
+	return env
+}
+
+func (i InviteEnv) String() string {
+	return i.Code
+}
+
+// SetInvite sets the invite of a Member Join event.
+func (c Context) SetInvite(invite *InviteEnv) {
+	c.Env["invite"] = invite
+	if event, ok := c.Env["event"].(*EventEnv); ok {
+		event.Invite = invite
+	}
 }
 
 type RobloxUserEnv struct {

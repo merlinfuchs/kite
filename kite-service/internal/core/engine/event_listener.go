@@ -24,6 +24,9 @@ type EventListener struct {
 
 	// schedule is only set for scheduled listeners.
 	schedule *listenerSchedule
+	// usesInvites is set for Member Join listeners whose flow reads the
+	// invite the member joined with.
+	usesInvites bool
 }
 
 // NewEventListener compiles a listener. catchUp lets a scheduled listener run
@@ -45,9 +48,10 @@ func NewEventListener(
 	}
 
 	res := &EventListener{
-		listener: listener,
-		flow:     flow,
-		env:      env,
+		listener:    listener,
+		flow:        flow,
+		env:         env,
+		usesInvites: usesInvitePlaceholders(listener),
 	}
 
 	if listener.Source == model.EventSourceSchedule {
@@ -96,9 +100,15 @@ func (l *EventListener) eventTypes() []model.EventListenerType {
 }
 
 func (l *EventListener) handleEvent(_ model.EventListenerType, session *state.State, event gateway.Event) {
+	ctx := context.Background()
+	if e, ok := event.(*gateway.GuildMemberAddEvent); ok && l.usesInvites {
+		invite := l.env.Invites.Invite(ctx, l.listener.AppID, e.GuildID, e.User.ID)
+		ctx = withInvite(ctx, invite)
+	}
+
 	// TODO: check listener specific filters as well
 	l.env.executeFlowEvent(
-		context.Background(),
+		ctx,
 		l.listener.AppID,
 		l.flow,
 		session,

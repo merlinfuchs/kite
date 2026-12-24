@@ -9205,6 +9205,10 @@
         "user": {
           "$ref": "#/types/user"
         },
+        "invite_url": {
+          "type": "string",
+          "description": "The link that adds the app to a server"
+        },
         "guild_count": {
           "type": "integer",
           "description": "The number of servers the app is in"
@@ -9220,6 +9224,14 @@
         "user_install_count": {
           "type": "integer",
           "description": "Discord's approximate number of users that installed the app, updated about once a day. 0 until Discord first reports it"
+        },
+        "credits_used": {
+          "type": "integer",
+          "description": "The credits the app used this month"
+        },
+        "credits_left": {
+          "type": "integer",
+          "description": "The credits the app has left this month"
         }
       }
     },
@@ -9268,12 +9280,48 @@
           "type": "string",
           "description": "The ID of the server the channel is in, empty for direct messages and if it isn't known"
         },
+        "topic": {
+          "type": "string",
+          "description": "Empty if the channel has no topic"
+        },
+        "slowmode": {
+          "type": "integer",
+          "description": "The seconds members wait between messages, 0 if slowmode is off"
+        },
+        "is_nsfw": {
+          "type": "boolean",
+          "description": "Whether the channel is age-restricted"
+        },
+        "position": {
+          "type": "integer",
+          "description": "The position of the channel in the channel list"
+        },
+        "created_at": {
+          "type": "integer",
+          "description": "When the channel was created, as a Unix timestamp in seconds"
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "For a thread, the ID of the channel it's in, empty for other channels"
+        },
+        "parent_mention": {
+          "type": "string",
+          "description": "For a thread, the mention of the channel it's in, empty for other channels"
+        },
         "category_id": {
           "type": "string",
           "description": "Empty outside of a category, for a thread the category of its channel"
         },
         "category_name": {
           "type": "string"
+        },
+        "parent_name": {
+          "type": "string",
+          "description": "For a thread, the name of the channel it's in, empty for other channels"
+        },
+        "voice_member_count": {
+          "type": "integer",
+          "description": "The members in the voice or stage channel, 0 for other channels"
         }
       }
     },
@@ -9339,6 +9387,25 @@
           "type": "string",
           "description": "The custom invite link, empty if the server has none"
         },
+        "splash_url": {
+          "type": "string",
+          "description": "The background of the server's invites, empty if the server has none"
+        },
+        "verification_level": {
+          "type": "string",
+          "description": "none, low, medium, high or very_high, empty if it isn't known"
+        },
+        "locale": {
+          "type": "string",
+          "description": "The language of a Community server, like en-US"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lowercased Discord server features, like community or partnered"
+        },
         "role_count": {
           "type": "integer",
           "description": "Without @everyone"
@@ -9349,6 +9416,21 @@
         },
         "emoji_count": {
           "type": "integer"
+        },
+        "sticker_count": {
+          "type": "integer"
+        },
+        "online_count": {
+          "type": "integer",
+          "description": "Discord's approximate number of members that aren't offline"
+        },
+        "human_count": {
+          "type": "integer",
+          "description": "The members that aren't bots. Needs the Server Members Intent, in servers of up to 25,000 members"
+        },
+        "bot_count": {
+          "type": "integer",
+          "description": "The members that are bots. Needs the Server Members Intent, in servers of up to 25,000 members"
         },
         "rules_channel": {
           "$ref": "#/types/channel",
@@ -9376,6 +9458,30 @@
         },
         "data": {
           "description": "Call it as data(). Body of the response parsed as JSON"
+        }
+      }
+    },
+    "invite": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Empty if it isn't known which invite the member used"
+        },
+        "url": {
+          "type": "string"
+        },
+        "uses": {
+          "type": "integer",
+          "description": "How often the invite was used, with this join"
+        },
+        "inviter": {
+          "$ref": "#/types/user",
+          "description": "Who created the invite, empty for the vanity invite"
+        },
+        "is_vanity": {
+          "type": "boolean",
+          "description": "Whether the member joined with the server's custom invite link"
         }
       }
     },

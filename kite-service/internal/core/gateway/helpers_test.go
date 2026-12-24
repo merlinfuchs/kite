@@ -15,7 +15,7 @@ import (
 // which is why intents have to be driven by what the app uses rather than by
 // what it is permitted to have.
 const allPrivilegedFlags = discord.ApplicationFlags(
-	GATEWAY_MESSAGE_CONTENT | GATEWAY_GUILD_MEMBERS,
+	GATEWAY_MESSAGE_CONTENT | GATEWAY_GUILD_MEMBERS | GATEWAY_PRESENCE,
 )
 
 func TestIntentsForRequirements(t *testing.T) {
@@ -173,6 +173,24 @@ func TestIntentsForRequirements(t *testing.T) {
 			},
 			flags: allPrivilegedFlags,
 			want:  gateway.IntentGuilds | gateway.IntentGuildVoiceStates,
+		},
+		{
+			name: "flows that read member statuses add presences",
+			reqs: model.AppGatewayRequirements{
+				UsesPresences: true,
+			},
+			flags: allPrivilegedFlags,
+			want:  gateway.IntentGuilds | gateway.IntentGuildPresences,
+		},
+		{
+			// Identifying with a privileged intent that isn't turned on is
+			// rejected, so statuses stay offline instead.
+			name: "presences need the presence intent turned on",
+			reqs: model.AppGatewayRequirements{
+				UsesPresences: true,
+			},
+			flags: GATEWAY_GUILD_MEMBERS,
+			want:  gateway.IntentGuilds,
 		},
 		{
 			name: "starboard plugin adds reactions but not messages",

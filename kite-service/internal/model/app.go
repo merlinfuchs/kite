@@ -168,9 +168,15 @@ type AppGatewayRequirements struct {
 	// longer relies on gateway events, it can be dropped and these apps will
 	// stop receiving message traffic they otherwise have no use for.
 	HasMessageInstances bool
-	// UsesVoice reports whether the app has flows that play audio. Joining a
-	// voice channel for that needs the bot's own voice state updates.
+	// UsesVoice reports whether the app has flows that play audio or count
+	// the members in a voice channel. Joining a voice channel needs the bot's
+	// own voice state updates, and the cache only knows who is in a voice
+	// channel with voice state updates.
 	UsesVoice bool
+	// UsesPresences reports whether the app has flows that read the status,
+	// activity or custom status of members, which the cache only has with
+	// presence updates.
+	UsesPresences bool
 	// WaitsForMessages and WaitsForReactions report whether the app has flows
 	// that wait for a message or reaction. A wait in a channel is in a DM when
 	// the flow runs in one, so these need the DM intents.
@@ -209,7 +215,16 @@ func (r AppGatewayRequirements) Intents() Intents {
 	if r.NeedsDirectMessageReactions() {
 		res |= Intents(gateway.IntentDirectMessageReactions)
 	}
+	if r.NeedsGuildPresences() {
+		res |= Intents(gateway.IntentGuildPresences)
+	}
 	return res
+}
+
+// NeedsGuildPresences reports whether the app reads the presences of members.
+// It's a privileged intent, which the app only gets if it's turned on.
+func (r AppGatewayRequirements) NeedsGuildPresences() bool {
+	return r.UsesPresences
 }
 
 // NeedsGuildMessages reports whether the app consumes guild message events.

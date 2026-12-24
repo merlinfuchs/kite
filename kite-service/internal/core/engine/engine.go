@@ -52,6 +52,9 @@ func NewEngine(
 	if env.Waits == nil && env.ResumePointStore != nil {
 		env.Waits = NewWaitTracker(env.ResumePointStore)
 	}
+	if env.Invites == nil {
+		env.Invites = NewInviteTracker()
+	}
 
 	return &Engine{
 		env:           env,

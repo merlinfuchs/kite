@@ -56,6 +56,9 @@ export function getAvailablePlaceholders(
         { label: "App Member Count", value: "app.member_count" },
         { label: "App Latency (ms)", value: "app.latency" },
         { label: "App User Install Count", value: "app.user_install_count" },
+        { label: "App Invite URL", value: "app.invite_url" },
+        { label: "App Credits Used", value: "app.credits_used" },
+        { label: "App Credits Left", value: "app.credits_left" },
       ],
     },
   ];
@@ -245,6 +248,12 @@ function buildInteractionPlaceholders(
         },
       ],
     },
+    invite: {
+      label: `${labelPrefix}Invite`,
+      placeholders: withFields(
+        typedPlaceholder("Invite", `${prefix}invite`, "invite")
+      ),
+    },
     voice: {
       label: `${labelPrefix}Voice`,
       placeholders: [
@@ -420,6 +429,7 @@ const labelWords: Record<string, string> = {
   id: "ID",
   ids: "IDs",
   url: "URL",
+  nsfw: "NSFW",
 };
 
 // Sub-flows run with the interaction that resumed them, so placeholders of the

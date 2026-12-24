@@ -96,6 +96,9 @@ describe("getAvailablePlaceholders", () => {
       "app.member_count",
       "app.latency",
       "app.user_install_count",
+      "app.invite_url",
+      "app.credits_used",
+      "app.credits_left",
     ]);
   });
 
@@ -114,25 +117,51 @@ describe("getAvailablePlaceholders", () => {
       "guild.banner_url",
       "guild.description",
       "guild.vanity_url",
+      "guild.splash_url",
+      "guild.verification_level",
+      "guild.locale",
+      "guild.features",
       "guild.role_count",
       "guild.channel_count",
       "guild.emoji_count",
+      "guild.sticker_count",
+      "guild.online_count",
+      "guild.human_count",
+      "guild.bot_count",
       "guild.rules_channel",
       "guild.rules_channel.id",
       "guild.rules_channel.name",
       "guild.rules_channel.mention",
       "guild.rules_channel.type",
       "guild.rules_channel.guild_id",
+      "guild.rules_channel.topic",
+      "guild.rules_channel.slowmode",
+      "guild.rules_channel.is_nsfw",
+      "guild.rules_channel.position",
+      "guild.rules_channel.created_at",
+      "guild.rules_channel.parent_id",
+      "guild.rules_channel.parent_mention",
       "guild.rules_channel.category_id",
       "guild.rules_channel.category_name",
+      "guild.rules_channel.parent_name",
+      "guild.rules_channel.voice_member_count",
       "guild.system_channel",
       "guild.system_channel.id",
       "guild.system_channel.name",
       "guild.system_channel.mention",
       "guild.system_channel.type",
       "guild.system_channel.guild_id",
+      "guild.system_channel.topic",
+      "guild.system_channel.slowmode",
+      "guild.system_channel.is_nsfw",
+      "guild.system_channel.position",
+      "guild.system_channel.created_at",
+      "guild.system_channel.parent_id",
+      "guild.system_channel.parent_mention",
       "guild.system_channel.category_id",
       "guild.system_channel.category_name",
+      "guild.system_channel.parent_name",
+      "guild.system_channel.voice_member_count",
     ]);
     expect(groups["Channel"]).toEqual([
       "channel",
@@ -141,8 +170,17 @@ describe("getAvailablePlaceholders", () => {
       "channel.mention",
       "channel.type",
       "channel.guild_id",
+      "channel.topic",
+      "channel.slowmode",
+      "channel.is_nsfw",
+      "channel.position",
+      "channel.created_at",
+      "channel.parent_id",
+      "channel.parent_mention",
       "channel.category_id",
       "channel.category_name",
+      "channel.parent_name",
+      "channel.voice_member_count",
     ]);
     expect(groups["User"]).toEqual(
       expect.arrayContaining([
@@ -349,6 +387,28 @@ describe("getAvailablePlaceholders", () => {
     expect(modalInputs("later")).toEqual(expected);
   });
 
+  it("lists the invite for member join events", () => {
+    const groups = getAvailablePlaceholders(
+      undefined,
+      [node("entry", "entry_event", { event_type: "guild_member_add" })],
+      [],
+      "event_discord"
+    );
+    const invite = groups.find((g) => g.label === "Invite")!;
+    expect(
+      flattenPlaceholders(invite.placeholders).map((p) => p.value)
+    ).toEqual(
+      expect.arrayContaining([
+        "invite",
+        "invite.code",
+        "invite.url",
+        "invite.uses",
+        "invite.inviter.mention",
+        "invite.is_vanity",
+      ])
+    );
+  });
+
   it("lists the reaction emoji for discord events", () => {
     const groups = getAvailablePlaceholders(undefined, [], [], "event_discord");
     expect(groups.find((g) => g.label === "Emoji")?.placeholders).toEqual([
@@ -378,7 +438,12 @@ describe("getAvailablePlaceholders", () => {
         "event_discord"
       ).map((g) => g.label);
 
-    expect(labels("guild_member_add")).toEqual(["User", "Server", "App"]);
+    expect(labels("guild_member_add")).toEqual([
+      "User",
+      "Invite",
+      "Server",
+      "App",
+    ]);
     expect(labels("guild_create")).toEqual(["Server", "App"]);
     expect(labels("direct_message_create")).toEqual([
       "User",

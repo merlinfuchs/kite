@@ -65,6 +65,7 @@ type AppGatewayRequirementsRow struct {
 	PluginResources     []string
 	HasMessageInstances bool
 	UsesVoice           bool
+	UsesPresences       bool
 
 	WaitsForMessages            bool
 	WaitsForReactions           bool

@@ -43,6 +43,9 @@ type App struct {
 	commandsByKey   map[command.Key]commandHandler
 	listenersByType map[model.EventListenerType][]eventRoute
 	scheduled       []*EventListener
+	// tracksInvites is set if a Member Join listener reads the invite members
+	// joined with.
+	tracksInvites bool
 	// waitReplies continues waiting flows in the order messages and
 	// reactions came in.
 	waitReplies waitReplyQueue
@@ -82,7 +85,9 @@ func (a *App) rebuildCommandIndex() {
 func (a *App) rebuildListenerIndex() {
 	index := make(map[model.EventListenerType][]eventRoute, len(a.listeners))
 	var scheduled []*EventListener
+	tracksInvites := false
 	for _, listener := range a.listeners {
+		tracksInvites = tracksInvites || listener.usesInvites
 		for _, eventType := range listener.eventTypes() {
 			index[eventType] = append(index[eventType], eventRoute{eventType: eventType, handler: listener})
 		}
@@ -92,6 +97,7 @@ func (a *App) rebuildListenerIndex() {
 	}
 	a.listenersByType = index
 	a.scheduled = scheduled
+	a.tracksInvites = tracksInvites
 }
 
 func (a *App) scheduledEventListeners() []*EventListener {
@@ -350,11 +356,31 @@ func (a *App) HandleEvent(appID string, session *state.State, event gateway.Even
 		case *gateway.MessageCreateEvent, *gateway.MessageReactionAddEvent:
 			a.queueWaitReply(session, event, botID, time.Now().UTC())
 		}
+		a.trackInvites(session, event)
 
 		routes, event := a.routesForEvent(event, botID)
 		for _, route := range routes {
 			go route.handler.handleEvent(route.eventType, session, event)
 		}
+	}
+}
+
+// trackInvites lists the invites of servers when the app connects and when a
+// member joins, if a listener reads the invite members joined with. Joins are
+// started here, before the listeners run, so they find the join.
+func (a *App) trackInvites(session *state.State, event gateway.Event) {
+	a.RLock()
+	tracks := a.tracksInvites
+	a.RUnlock()
+	if !tracks {
+		return
+	}
+
+	switch e := event.(type) {
+	case *gateway.GuildCreateEvent:
+		a.env.Invites.Load(a.id, session, e.ID)
+	case *gateway.GuildMemberAddEvent:
+		a.env.Invites.Join(a.id, session, e.GuildID, e.User.ID)
 	}
 }
 

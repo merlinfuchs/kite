@@ -316,6 +316,7 @@ func (c *Client) AppGatewayRequirements(ctx context.Context, appID string) (*sto
 		PluginResources:     row.PluginResources,
 		HasMessageInstances: row.HasMessageInstances,
 		UsesVoice:           row.UsesVoice,
+		UsesPresences:       row.UsesPresences,
 	}
 	for _, block := range row.WaitBlocks {
 		nodeType, location, _ := strings.Cut(block, ":")

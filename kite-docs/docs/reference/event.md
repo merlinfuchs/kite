@@ -29,6 +29,7 @@ With event listeners you can listen for events inside the Discord servers that y
 - Reaction events provide the emoji as `{{emoji}}`, with `{{emoji.id}}`, `{{emoji.name}}` and `{{emoji.mention}}`. `{{emoji.id}}` is empty for unicode emojis.
 - Reaction Remove only knows the user's ID, so only `{{user.id}}`, `{{user.mention}}` and `{{user.created_at}}` are available there. Fields like `{{user.username}}` are empty; use a Get User block if you need them.
 - Member events are only available when you enable the "Server Members Intent" in the [Discord Developer Portal](https://discord.dev).
+- Member Join has the invite the member joined with as `{{invite}}`, like `{{invite.code}}`, `{{invite.uses}}` and `{{invite.inviter.mention}}`. Discord doesn't say which invite was used, so Kite compares how often each invite was used before and after the member joined. That needs the "Manage Server" permission for your bot. The invite is empty for the first member who joins after your app connects or you add the placeholder, when several members join at the same moment, and without the permission. `{{invite.is_vanity}}` is true for the server's custom invite link, which has no inviter.
 - Bot left server only provides `{{guild.id}}`, as the bot no longer knows anything else about the server.
 - Discord doesn't say what a deleted message contained, so Message delete gets `{{message.content}}` and the author as `{{user}}` from messages Kite saw before. That works for messages sent while your app was online, among the last 100 messages of each channel. For other messages only `{{message.id}}`, `{{channel}}` and `{{guild}}` are known. The content also needs the "Message Content Intent".
 - The deleted message and its author stay available after the flow waits, e.g. as `{{origin.message.content}}` and `{{origin.user}}` after a button click. An Event Filter on the user ID compares with the author.
@@ -125,7 +126,7 @@ Rarer actions, like onboarding or soundboard changes, also run the event. Their 
 
 ## Placeholders
 
-The placeholder picker only lists the placeholders the event fills in. For example, Member Join has `{{user}}` and `{{guild}}`, but no channel or message.
+The placeholder picker only lists the placeholders the event fills in. For example, Member Join has `{{user}}`, `{{invite}}` and `{{guild}}`, but no channel or message.
 
 ## Scheduled tasks {#scheduled-event-listeners}
 
