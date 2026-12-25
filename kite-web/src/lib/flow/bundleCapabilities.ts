@@ -64,7 +64,7 @@ export const capabilityGroups = [
   },
   {
     label: "Sends direct messages",
-    types: ["action_private_message_create"],
+    types: ["action_private_message_create", "action_private_message_edit"],
   },
   {
     label: "Sends messages with another name and avatar",
