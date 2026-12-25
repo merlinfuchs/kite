@@ -250,6 +250,7 @@ func (h *FlowAIHandler) HandleFlowAIChat(c *handler.Context, req wire.FlowAIChat
 		Fields:      wire.FlowAIFieldsToWire(res.Fields),
 		Edits:       res.Edits,
 		Code:        res.Code,
+		Links:       wire.FlowAILinksToWire(res.Pages),
 		Usage:       h.usage(count, limit),
 	}, nil
 }

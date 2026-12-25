@@ -1,6 +1,10 @@
 import { Edge } from "@xyflow/react";
 import { describe, expect, it } from "vitest";
-import { FlowAIChatRequest, FlowAIChatResponse } from "../types/wire.gen";
+import {
+  FlowAIChatRequest,
+  FlowAIChatResponse,
+  FlowAILink,
+} from "../types/wire.gen";
 import { composeFieldAnswers, diffFlow, runFlowAIPrompt } from "./ai";
 import { testEdge, testNode } from "./testUtils";
 
@@ -41,6 +45,7 @@ function fakeAPI(
         fields: [],
         edits: typeof round === "function" ? round(req) : round,
         code: "",
+        links: [] as FlowAILink[],
         usage,
       },
     };
@@ -95,6 +100,7 @@ describe("runFlowAIPrompt", () => {
             code: `entry_command({ $id: "entry", name: "test", description: "Test" }, [
               action_log({ $id: "log", log_level: "info", log_message: "hi" }),
             ])`,
+            links: [],
             usage,
           },
         };
@@ -138,6 +144,31 @@ describe("runFlowAIPrompt", () => {
     expect(log.data).toEqual({ log_level: "info", log_message: "hi" });
     expect(res.changedNodeIds).toEqual([log.id]);
     expect(res.editor.changedNodeIds).toEqual([log.id]);
+  });
+
+  it("keeps the pages read for the prompt through repairs", async () => {
+    const api = fakeAPI([
+      addLog,
+      (req) => [
+        {
+          op: "update_node",
+          id: req.flow.match(/- (\S+): action_log/)![1],
+          data: { log_level: "info", log_message: "hi" },
+        },
+      ],
+    ]);
+    const link = { url: "https://docs.example.com", title: "Docs", error: "" };
+    const send: typeof api.send = async (req) => {
+      const res = await api.send(req);
+      // Only the prompt reads pages, not its repairs.
+      if (res.success && api.requests.length === 1) res.data.links = [link];
+      return res;
+    };
+
+    const res = await run({ ...api, send });
+
+    expect(api.requests).toHaveLength(2);
+    expect(res.links).toEqual([link]);
   });
 
   it("doesn't send problems the flow had before", async () => {

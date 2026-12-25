@@ -5,6 +5,7 @@ import {
   FlowAIChatRequest,
   FlowAIChatResponse,
   FlowAIField,
+  FlowAILink,
 } from "../types/wire.gen";
 import { FlowContextType } from "./context";
 import { NodeData } from "./dataSchema";
@@ -45,6 +46,8 @@ interface FlowAIResult {
   issues: string[];
   // The blocks that were added or whose settings changed.
   changedNodeIds: string[];
+  // The pages the AI read for the prompt, or couldn't.
+  links: FlowAILink[];
 }
 
 // Asks the AI to change the flow and applies its edits to the flow as it is
@@ -126,6 +129,7 @@ export async function runFlowAIPrompt({
     build_prompt: buildPrompt,
     template_id: templateId,
     fields,
+    links,
   } = res;
   const changed = new Set<string>();
   let result: FlowAIResult = {
@@ -136,6 +140,7 @@ export async function runFlowAIPrompt({
     repairs: 0,
     issues: [],
     changedNodeIds: [],
+    links: links ?? [],
   };
   let applied: Flow | undefined;
   // The errors the AI's edits caused, rather than the user.

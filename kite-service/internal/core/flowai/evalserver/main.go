@@ -44,6 +44,8 @@ func main() {
 		ReasoningEffort: *effort,
 		MaxOutputTokens: 16000,
 		Format:          *format,
+		// The key is optional, see config.AssistantConfig.
+		Pages: flowai.NewLinkReader(os.Getenv("JINA_API_KEY")),
 	})
 
 	// The editor's wire types, plus the tokens used and how long it took.
@@ -103,6 +105,7 @@ func main() {
 				Fields:      wire.FlowAIFieldsToWire(res.Fields),
 				Edits:       res.Edits,
 				Code:        res.Code,
+				Links:       wire.FlowAILinksToWire(res.Pages),
 			},
 			Eval: evalInfo{Model: *modelName, Tokens: res.Usage, MS: time.Since(start).Milliseconds()},
 		})

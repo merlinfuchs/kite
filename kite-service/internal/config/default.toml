@@ -44,6 +44,9 @@ reasoning_effort = "medium"
 max_output_tokens = 16000
 max_repairs = 2
 format = "edits"
+# Links users give the flow AI are read with Jina Reader (jina.ai/reader).
+# Without a key it allows 20 requests a minute per IP. A key raises that to 500.
+jina_api_key = ""
 
 [prescreen]
 model = "gpt-6-luna"

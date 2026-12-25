@@ -83,8 +83,10 @@ type FlowAIChatResponse struct {
 	Edits []map[string]any `json:"edits"`
 	// Code is the whole flow as code, applied with the editor's
 	// applyFlowCode instead of edits, if the AI writes code.
-	Code  string      `json:"code"`
-	Usage FlowAIUsage `json:"usage"`
+	Code string `json:"code"`
+	// Links are the pages the AI read for the answer, or couldn't.
+	Links []FlowAILink `json:"links"`
+	Usage FlowAIUsage  `json:"usage"`
 }
 
 type FlowAIUsage struct {
@@ -115,6 +117,22 @@ func FlowAIFieldsToWire(fields []flowai.Field) []FlowAIField {
 	res := make([]FlowAIField, len(fields))
 	for i, f := range fields {
 		res[i] = FlowAIField(f)
+	}
+	return res
+}
+
+// FlowAILink is a page the user linked that the AI read.
+type FlowAILink struct {
+	URL   string `json:"url"`
+	Title string `json:"title"`
+	// Error says why the page couldn't be read, or is empty if it could.
+	Error string `json:"error"`
+}
+
+func FlowAILinksToWire(pages []flowai.Page) []FlowAILink {
+	res := make([]FlowAILink, len(pages))
+	for i, p := range pages {
+		res[i] = FlowAILink{URL: p.URL, Title: p.Title, Error: p.Error}
 	}
 	return res
 }

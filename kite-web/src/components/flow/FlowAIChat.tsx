@@ -15,6 +15,7 @@ import {
   BillingPlan,
   FlowAIChatMessage,
   FlowAIField,
+  FlowAILink,
   FlowAIUsage,
 } from "@/lib/types/wire.gen";
 import { cn, formatMonthlyResetDate } from "@/lib/utils";
@@ -23,6 +24,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   CrownIcon,
+  GlobeIcon,
   LoaderCircleIcon,
   MinusIcon,
   PencilIcon,
@@ -30,6 +32,7 @@ import {
   SendHorizontalIcon,
   SparklesIcon,
   SquarePenIcon,
+  TriangleAlertIcon,
   Undo2Icon,
   XIcon,
 } from "lucide-react";
@@ -59,6 +62,8 @@ interface ChatEntry extends FlowAIChatMessage {
   templateId?: string;
   // What the AI asks the user to fill in.
   fields?: FlowAIField[];
+  // The pages the AI read for the prompt, or couldn't.
+  links?: FlowAILink[];
   // Problems left with the AI's changes.
   issues?: string[];
   repaired?: boolean;
@@ -296,6 +301,8 @@ export default memo(function FlowAIChat({
           asked_fields: res.fields?.length ?? 0,
           suggested_build: !!res.buildPrompt && !res.templateId,
           suggested_template: !!res.templateId,
+          read_links: res.links.filter((l) => !l.error).length,
+          failed_links: res.links.filter((l) => l.error).length,
         });
         if (res.templateId) {
           track("flow_ai_template_suggested", {
@@ -319,6 +326,7 @@ export default memo(function FlowAIChat({
             buildPrompt: res.buildPrompt,
             templateId: res.templateId,
             fields: res.fields,
+            links: res.links,
             issues: res.issues,
             repaired: res.repairs > 0 && res.issues.length === 0,
             change,
@@ -440,6 +448,10 @@ export default memo(function FlowAIChat({
             <p>
               Describe what the flow should do, like &quot;Ban the user from the
               argument and log why&quot;. Select blocks to ask about them.
+            </p>
+            <p>
+              Paste links to an API&apos;s docs, your rules or any other page,
+              and the AI reads them to build from what they say.
             </p>
             <p>
               Changes show up in the flow right away, for you to keep or undo.
@@ -578,6 +590,7 @@ const ChatBubble = memo(function ChatBubble({
 
   return (
     <div className={cn("mr-8 space-y-2", entry.failed && "text-destructive")}>
+      {!!entry.links?.length && <LinkList links={entry.links} />}
       {entry.failed ? (
         <p className="whitespace-pre-wrap">{entry.content}</p>
       ) : (
@@ -623,6 +636,43 @@ const ChatBubble = memo(function ChatBubble({
     </div>
   );
 });
+
+// The pages the AI read for a prompt, and why others couldn't be.
+function LinkList({ links }: { links: FlowAILink[] }) {
+  return (
+    <div className="space-y-1 text-xs">
+      {links.map((link) => (
+        <div key={link.url} className="flex items-start gap-1.5">
+          {link.error ? (
+            <TriangleAlertIcon className="size-3.5 mt-px flex-none text-amber-600 dark:text-amber-500" />
+          ) : (
+            <GlobeIcon className="size-3.5 mt-px flex-none text-muted-foreground" />
+          )}
+          <div className="min-w-0">
+            {/^https?:\/\//i.test(link.url) ? (
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="block truncate text-muted-foreground hover:text-foreground hover:underline"
+                title={link.url}
+              >
+                {link.title || link.url}
+              </a>
+            ) : (
+              <span className="block truncate text-muted-foreground">
+                {link.title || link.url}
+              </span>
+            )}
+            {link.error && (
+              <div className="text-muted-foreground">{link.error}</div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function isSameFlow(a: FlowSnapshot, b: FlowSnapshot) {
   return a.nodes === b.nodes && a.edges === b.edges;
