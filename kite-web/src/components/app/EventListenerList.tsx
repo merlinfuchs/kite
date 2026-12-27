@@ -8,7 +8,7 @@ import AppEmptyPlaceholder, {
 } from "./AppEmptyPlaceholder";
 import EventListenerCreateDialog from "./EventListenerCreateDialog";
 import FlowImportDialog from "./FlowImportDialog";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { EventListenerSource, eventSourceName } from "@/lib/flow/eventTypes";
 import {
   ClockIcon,
@@ -23,6 +23,12 @@ import {
   useItemGroupOf,
 } from "./ItemFolders";
 import { useAppId } from "@/lib/hooks/params";
+import {
+  useEventListenersBulkDeleteMutation,
+  useEventListenersBulkUpdateEnabledMutation,
+} from "@/lib/api/mutations";
+import BulkItemActions from "./BulkItemActions";
+import { toast } from "sonner";
 import {
   PlanLimitCount,
   PlanLimitGate,
@@ -61,6 +67,9 @@ export default function EventListenerList({
     [allListeners, source]
   );
   const appId = useAppId();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const bulkDelete = useEventListenersBulkDeleteMutation(appId);
+  const bulkEnabled = useEventListenersBulkUpdateEnabledMutation(appId);
   const groupOf = useItemGroupOf();
 
   const name = eventSourceName(source);
@@ -99,7 +108,97 @@ export default function EventListenerList({
           footer={<AppEmptyTemplatesLink />}
         />
       ) : (
-        <FolderItemsProvider kind="event-listeners" items={listeners}>
+        <FolderItemsProvider
+          kind="event-listeners"
+          items={listeners}
+          selectedIds={selectedIds}
+          setSelectedIds={setSelectedIds}
+        >
+          <BulkItemActions
+            allIds={listeners.map((listener) => listener.id)}
+            selectedIds={selectedIds.filter((id) =>
+              listeners.some((listener) => listener.id === id)
+            )}
+            setSelectedIds={setSelectedIds}
+            noun={name.singular}
+            folderKind="event-listeners"
+            busy={bulkDelete.isPending || bulkEnabled.isPending}
+            onDisable={() =>
+              bulkEnabled.mutate(
+                { ids: selectedIds, enabled: false },
+                {
+                  onSuccess: (results) => {
+                    const failed = results.filter((result) => !result.success);
+                    if (failed.length)
+                      toast.error(
+                        `Failed to disable ${name.plural.toLowerCase()}: ${
+                          failed[0].error.message
+                        }`
+                      );
+                    else {
+                      toast.success(
+                        `${
+                          selectedIds.length
+                        } ${name.plural.toLowerCase()} disabled.`
+                      );
+                      setSelectedIds([]);
+                    }
+                  },
+                }
+              )
+            }
+            onEnable={() =>
+              bulkEnabled.mutate(
+                { ids: selectedIds, enabled: true },
+                {
+                  onSuccess: (results) => {
+                    const failed = results.filter((result) => !result.success);
+                    if (failed.length)
+                      toast.error(
+                        `Failed to enable ${name.plural.toLowerCase()}: ${
+                          failed[0].error.message
+                        }`
+                      );
+                    else {
+                      toast.success(
+                        `${
+                          selectedIds.length
+                        } ${name.plural.toLowerCase()} enabled.`
+                      );
+                      setSelectedIds([]);
+                    }
+                  },
+                }
+              )
+            }
+            onDelete={() =>
+              bulkDelete.mutate(selectedIds, {
+                onSuccess: (results) => {
+                  const failed = results.filter((result) => !result.success);
+                  if (failed.length)
+                    toast.error(
+                      `Failed to delete ${name.plural.toLowerCase()}: ${
+                        failed[0].error.message
+                      }`
+                    );
+                  else {
+                    toast.success(
+                      `${
+                        selectedIds.length
+                      } ${name.plural.toLowerCase()} deleted.`
+                    );
+                    setSelectedIds([]);
+                  }
+                },
+                onError: (error) =>
+                  toast.error(
+                    `Failed to delete ${name.plural.toLowerCase()}: ${
+                      error.message
+                    }`
+                  ),
+              })
+            }
+          />
           <SearchableList
             items={listeners}
             fields={(listener) => [
@@ -113,6 +212,14 @@ export default function EventListenerList({
                 limit={limit}
                 noun={noun}
                 from={from}
+                selected={selectedIds.includes(listener.id)}
+                onSelectedChange={(checked) =>
+                  setSelectedIds((ids) =>
+                    checked
+                      ? [...new Set([...ids, listener.id])]
+                      : ids.filter((id) => id !== listener.id)
+                  )
+                }
                 key={listener.id}
               />
             )}

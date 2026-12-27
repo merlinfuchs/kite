@@ -34,8 +34,17 @@ import MessageDuplicateDialog from "./MessageDuplicateDialog";
 import FlowExportDialog from "./FlowExportDialog";
 import { messageToShared } from "@/lib/flow/messageTemplates";
 import { useMoveToFolder } from "./ItemFolders";
+import { Checkbox } from "../ui/checkbox";
 
-export default function MessageListEntry({ message }: { message: Message }) {
+export default function MessageListEntry({
+  message,
+  selected = false,
+  onSelectedChange,
+}: {
+  message: Message;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
+}) {
   const router = useRouter();
 
   const deleteMutation = useMessageDeleteMutation(useAppId(), message.id);
@@ -91,6 +100,14 @@ export default function MessageListEntry({ message }: { message: Message }) {
             Manage
           </Link>
         </Button>
+        {onSelectedChange && (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(checked) => onSelectedChange(checked === true)}
+            aria-label={`Select ${message.name}`}
+            className="rounded-[35%]"
+          />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost">

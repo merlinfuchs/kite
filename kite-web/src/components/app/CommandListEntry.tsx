@@ -43,6 +43,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { Switch } from "../ui/switch";
+import { Checkbox } from "../ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import {
   commandDeployState,
@@ -63,9 +64,13 @@ const commandTypeIcons = {
 export default function CommandListEntry({
   command,
   limit,
+  selected = false,
+  onSelectedChange,
 }: {
   command: Command;
   limit?: PlanLimit;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
 }) {
   const router = useRouter();
 
@@ -159,6 +164,14 @@ export default function CommandListEntry({
             Manage
           </Link>
         </Button>
+        {onSelectedChange && (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(checked) => onSelectedChange(checked === true)}
+            aria-label={`Select ${command.name}`}
+            className="rounded-[35%]"
+          />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost">

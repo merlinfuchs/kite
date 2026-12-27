@@ -13,6 +13,7 @@ import {
   FolderMinusIcon,
   FolderPlusIcon,
   PencilIcon,
+  ListChecksIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -56,20 +57,31 @@ export function useItemGroupOf() {
 const FolderItemsContext = createContext<{
   kind: FolderItemKind;
   items: FolderItem[];
+  selectedIds?: string[];
+  setSelectedIds?: (ids: string[]) => void;
 }>({ kind: "messages", items: [] });
 
 export function FolderItemsProvider({
   kind,
   items,
+  selectedIds,
+  setSelectedIds,
   children,
 }: {
   kind: FolderItemKind;
   items: (FolderItem | null | undefined)[];
+  selectedIds?: string[];
+  setSelectedIds?: (ids: string[]) => void;
   children: ReactNode;
 }) {
   return (
     <FolderItemsContext.Provider
-      value={{ kind, items: items.flatMap((i) => (i ? [i] : [])) }}
+      value={{
+        kind,
+        items: items.flatMap((i) => (i ? [i] : [])),
+        selectedIds,
+        setSelectedIds,
+      }}
     >
       {children}
     </FolderItemsContext.Provider>
@@ -162,12 +174,19 @@ export function useMoveToFolder(item: FolderItem) {
 // lists them without a folder.
 export function FolderActions({ group }: { group: ItemGroup }) {
   const [open, setOpen] = useState(false);
-  const { kind, items } = useContext(FolderItemsContext);
+  const {
+    kind,
+    items,
+    selectedIds = [],
+    setSelectedIds,
+  } = useContext(FolderItemsContext);
   const { update, pending } = useUpdateFolder(kind);
-
-  if (group.template) return null;
-
-  const ids = items.filter((i) => i.folder === group.name).map((i) => i.id);
+  const groupOf = useItemGroupOf();
+  const ids = items
+    .filter((item) => groupOf(item)?.name === group.name)
+    .map((item) => item.id);
+  const allSelected =
+    ids.length > 0 && ids.every((id) => selectedIds.includes(id));
 
   return (
     <>
@@ -183,22 +202,110 @@ export function FolderActions({ group }: { group: ItemGroup }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setOpen(true)}>
-            <PencilIcon className="h-4 w-4 mr-2 text-muted-foreground" />
-            Rename folder
-          </DropdownMenuItem>
+          {setSelectedIds && (
+            <DropdownMenuItem
+              onSelect={() =>
+                setSelectedIds(
+                  allSelected
+                    ? selectedIds.filter((id) => !ids.includes(id))
+                    : [...new Set([...selectedIds, ...ids])]
+                )
+              }
+            >
+              <ListChecksIcon className="h-4 w-4 mr-2 text-muted-foreground" />
+              {allSelected ? "Deselect folder" : "Select folder"}
+            </DropdownMenuItem>
+          )}
+          {!group.template && (
+            <>
+              {setSelectedIds && <DropdownMenuSeparator />}
+              <DropdownMenuItem onSelect={() => setOpen(true)}>
+                <PencilIcon className="h-4 w-4 mr-2 text-muted-foreground" />
+                Rename folder
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => update(ids, null)}>
+                <FolderMinusIcon className="h-4 w-4 mr-2 text-muted-foreground" />
+                Remove folder
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {!group.template && (
+        <FolderNameDialog
+          open={open}
+          onOpenChange={setOpen}
+          title="Rename folder"
+          initialName={group.name}
+          submitLabel="Rename folder"
+          pending={pending}
+          onSubmit={(name) => update(ids, name, () => setOpen(false))}
+        />
+      )}
+    </>
+  );
+}
+
+export function BulkFolderActions({
+  ids,
+  className,
+}: {
+  ids: string[];
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const { kind, items } = useContext(FolderItemsContext);
+  const groupOf = useItemGroupOf();
+  const { update, pending } = useUpdateFolder(kind);
+  const noun =
+    kind === "commands"
+      ? "command"
+      : kind === "messages"
+      ? "message template"
+      : "event listener";
+  const targets = [
+    ...new Set(items.flatMap((item) => groupOf(item)?.name ?? [])),
+  ].sort((a, b) => a.localeCompare(b));
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            className={className}
+            disabled={!ids.length || pending}
+          >
+            <FolderInputIcon className="mr-2 size-4" />
+            Move to folder
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
+          {targets.map((name) => (
+            <DropdownMenuItem key={name} onSelect={() => update(ids, name)}>
+              <FolderIcon className="mr-2 size-4 text-muted-foreground" />
+              <span className="max-w-56 truncate">{name}</span>
+            </DropdownMenuItem>
+          ))}
+          {targets.length > 0 && <DropdownMenuSeparator />}
           <DropdownMenuItem onSelect={() => update(ids, null)}>
-            <FolderMinusIcon className="h-4 w-4 mr-2 text-muted-foreground" />
-            Remove folder
+            <FolderMinusIcon className="mr-2 size-4 text-muted-foreground" />
+            No folder
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setOpen(true)}>
+            <FolderPlusIcon className="mr-2 size-4 text-muted-foreground" />
+            New folder
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <FolderNameDialog
         open={open}
         onOpenChange={setOpen}
-        title="Rename folder"
-        initialName={group.name}
-        submitLabel="Rename folder"
+        title="New folder"
+        description={`Move ${ids.length} selected ${noun}${
+          ids.length === 1 ? "" : "s"
+        } into a new folder.`}
+        submitLabel="Move to folder"
         pending={pending}
         onSubmit={(name) => update(ids, name, () => setOpen(false))}
       />

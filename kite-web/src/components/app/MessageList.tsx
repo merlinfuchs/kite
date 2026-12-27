@@ -15,12 +15,18 @@ import {
 } from "./ItemFolders";
 import { useAppId } from "@/lib/hooks/params";
 import { PlanLimitCount, PlanLimitGate, usePlanLimit } from "./PlanLimit";
+import { useState } from "react";
+import { useMessagesBulkDeleteMutation } from "@/lib/api/mutations";
+import BulkItemActions from "./BulkItemActions";
+import { toast } from "sonner";
 
 export default function MessageList() {
   const messages = useMessages();
   const limit = usePlanLimit("max_messages", messages?.length);
   const appId = useAppId();
   const groupOf = useItemGroupOf();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const bulkDelete = useMessagesBulkDeleteMutation(appId);
 
   const messageActions = (
     <PlanLimitGate limit={limit} noun="message templates" from="messages">
@@ -49,12 +55,59 @@ export default function MessageList() {
           action={<ListActions>{messageActions}</ListActions>}
         />
       ) : (
-        <FolderItemsProvider kind="messages" items={messages}>
+        <FolderItemsProvider
+          kind="messages"
+          items={messages}
+          selectedIds={selectedIds}
+          setSelectedIds={setSelectedIds}
+        >
+          <BulkItemActions
+            allIds={messages.map((message) => message.id)}
+            selectedIds={selectedIds.filter((id) =>
+              messages.some((message) => message.id === id)
+            )}
+            setSelectedIds={setSelectedIds}
+            noun="message template"
+            folderKind="messages"
+            busy={bulkDelete.isPending}
+            onDelete={() =>
+              bulkDelete.mutate(selectedIds, {
+                onSuccess: (results) => {
+                  const failed = results.filter((result) => !result.success);
+                  if (failed.length)
+                    toast.error(
+                      `Failed to delete message templates: ${failed[0].error.message}`
+                    );
+                  else {
+                    toast.success(
+                      `${selectedIds.length} message templates deleted.`
+                    );
+                    setSelectedIds([]);
+                  }
+                },
+                onError: (error) =>
+                  toast.error(
+                    `Failed to delete message templates: ${error.message}`
+                  ),
+              })
+            }
+          />
           <SearchableList
             items={messages}
             fields={(message) => [message.name, message.description]}
             renderItem={(message) => (
-              <MessageListEntry message={message} key={message.id} />
+              <MessageListEntry
+                message={message}
+                selected={selectedIds.includes(message.id)}
+                onSelectedChange={(checked) =>
+                  setSelectedIds((ids) =>
+                    checked
+                      ? [...new Set([...ids, message.id])]
+                      : ids.filter((id) => id !== message.id)
+                  )
+                }
+                key={message.id}
+              />
             )}
             placeholder="Search message templates"
             actions={messageActions}
