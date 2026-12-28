@@ -90,7 +90,8 @@
   }
 
   * {
-    scrollbar-color: hsl(var(--muted-foreground) / 0.55) hsl(var(--muted) / 0.45);
+    scrollbar-color: hsl(var(--muted-foreground) / 0.55)
+      hsl(var(--muted) / 0.45);
     scrollbar-width: thin;
   }
 

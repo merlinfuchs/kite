@@ -32,6 +32,10 @@ import Portal from "../common/Portal";
 
 export default function CommandList() {
   const commands = useCommands();
+  const availableCommands =
+    commands?.filter(
+      (command): command is NonNullable<typeof command> => !!command
+    ) ?? [];
   const appId = useAppId();
   const groupOf = useItemGroupOf();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -80,7 +84,7 @@ export default function CommandList() {
               setSelectedIds={setSelectedIds}
             >
               {(() => {
-                const selected = commands.filter((command) =>
+                const selected = availableCommands.filter((command) =>
                   selectedIds.includes(command.id)
                 );
                 const hasSelection = selected.length > 0;
@@ -122,7 +126,7 @@ export default function CommandList() {
                           onCheckedChange={(checked) =>
                             setSelectedIds(
                               checked === true
-                                ? commands.map((command) => command.id)
+                                ? availableCommands.map((command) => command.id)
                                 : []
                             )
                           }

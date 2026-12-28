@@ -22,6 +22,10 @@ import { toast } from "sonner";
 
 export default function MessageList() {
   const messages = useMessages();
+  const availableMessages =
+    messages?.filter(
+      (message): message is NonNullable<typeof message> => !!message
+    ) ?? [];
   const limit = usePlanLimit("max_messages", messages?.length);
   const appId = useAppId();
   const groupOf = useItemGroupOf();
@@ -62,9 +66,9 @@ export default function MessageList() {
           setSelectedIds={setSelectedIds}
         >
           <BulkItemActions
-            allIds={messages.map((message) => message.id)}
+            allIds={availableMessages.map((message) => message.id)}
             selectedIds={selectedIds.filter((id) =>
-              messages.some((message) => message.id === id)
+              availableMessages.some((message) => message.id === id)
             )}
             setSelectedIds={setSelectedIds}
             noun="message template"

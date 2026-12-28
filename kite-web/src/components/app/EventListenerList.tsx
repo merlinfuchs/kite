@@ -63,7 +63,11 @@ export default function EventListenerList({
 }) {
   const allListeners = useEventListeners();
   const listeners = useMemo(
-    () => allListeners?.filter((l) => l?.source === source),
+    () =>
+      allListeners?.filter(
+        (listener): listener is NonNullable<typeof listener> =>
+          !!listener && listener.source === source
+      ),
     [allListeners, source]
   );
   const appId = useAppId();
