@@ -32,8 +32,8 @@ import { copyFlowNodes } from "@/lib/flow/clipboard";
 import { FlowData, NodeData } from "@/lib/flow/dataSchema";
 import { getFlowChangeKind, getFlowMergeKey } from "@/lib/flow/history";
 import { canInsertIntoEdge, insertIntoEdge } from "@/lib/flow/insert";
-import { getFlowLayout } from "@/lib/flow/layout";
-import { createNoteNode, defaultNoteSize } from "@/lib/flow/notes";
+import { getFlowLayout, setNodesCompact } from "@/lib/flow/layout";
+import { createNoteNode, defaultNoteSize, isNoteNode } from "@/lib/flow/notes";
 import {
   canConnect,
   createNode,
@@ -383,14 +383,26 @@ export default function FlowEditor({
     (ids: string[]): FlowContextMenuTarget => {
       const nodes = getNodes();
       const edges = getEdges();
+      const idSet = new Set(ids);
+      const flowNodes = nodes.filter((n) => idSet.has(n.id) && !isNoteNode(n));
       return {
         type: "selection",
         ids,
         canCopy: !!copyFlowNodes(nodes, edges, ids),
         canDelete: getDeletedNodeIds(ids, nodes, edges).size > 0,
+        compactCount: flowNodes.length,
+        isCompact:
+          flowNodes.length > 0 && flowNodes.every((n) => !!n.data?.compact),
       };
     },
     [getNodes, getEdges]
+  );
+
+  const toggleCompact = useCallback(
+    (ids: string[], compact: boolean) => {
+      editNodes((nodes) => setNodesCompact(nodes, ids, compact));
+    },
+    [editNodes]
   );
 
   // The menu is for the block, connection or canvas it's opened on. A block
@@ -487,6 +499,7 @@ export default function FlowEditor({
         onCopy={copy}
         onCut={cut}
         onDuplicate={duplicate}
+        onToggleCompact={toggleCompact}
         onDelete={deleteNodes}
         onDeleteEdge={deleteEdge}
         onInsertIntoEdge={setInsertEdgeId}

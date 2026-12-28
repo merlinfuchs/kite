@@ -301,6 +301,35 @@ describe("applyFlowCode", () => {
     );
     expect(res.errors[0]).toMatch(/is a action_log, not/);
   });
+
+  it("hides compact from printed code and preserves it across edits", () => {
+    const a = node("a", "action_log", {
+      log_level: "info",
+      log_message: "before",
+      compact: true,
+    });
+    const printed = printFlowCode([entry, a], [edge("entry", "a")], "command");
+    expect(printed).not.toContain("compact");
+
+    const unchanged = apply(
+      [entry, a],
+      [edge("entry", "a")],
+      `entry_command({ $id: "entry", name: "test", description: "Test" }, [
+        action_log({ $id: "a", log_level: "info", log_message: "before" }),
+      ])`
+    );
+    expect(unchanged.byId("a")).toBe(a);
+
+    const updated = apply(
+      [entry, a],
+      [edge("entry", "a")],
+      `entry_command({ $id: "entry", name: "test", description: "Test" }, [
+        action_log({ $id: "a", log_level: "info", log_message: "after" }),
+      ])`
+    );
+    expect(updated.byId("a")?.data.log_message).toBe("after");
+    expect(updated.byId("a")?.data.compact).toBe(true);
+  });
 });
 
 describe("parseFlowCode", () => {

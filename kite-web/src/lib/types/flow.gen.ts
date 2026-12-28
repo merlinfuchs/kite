@@ -194,6 +194,7 @@ export interface FlowNodeData {
   name?: string;
   description?: string;
   custom_label?: string;
+  compact?: boolean;
   audit_log_reason?: string;
   /**
    * Temporary Variables

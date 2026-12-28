@@ -13,6 +13,9 @@ const treeGap = 200;
 // Blocks that haven't been rendered yet have no measured size.
 const defaultWidth = 350;
 const defaultHeight = 110;
+const compactWidth = 64;
+const compactHeight = 64;
+const estimatedFullWidth = 220;
 const componentRowHeight = 52;
 const branchLabelsHeight = 30;
 
@@ -197,11 +200,15 @@ function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
 }
 
 export function nodeSize(node: AnyNode) {
-  const width = node.measured?.width ?? node.width ?? defaultWidth;
+  const compact = !!(node.data as NodeData | undefined)?.compact;
+  const width =
+    node.measured?.width ??
+    node.width ??
+    (compact ? compactWidth : defaultWidth);
   const measuredHeight = node.measured?.height ?? node.height;
   if (measuredHeight) return { width, height: measuredHeight };
 
-  let height = defaultHeight;
+  let height = compact ? compactHeight : defaultHeight;
   height +=
     collectComponentGroups(
       (node.data as NodeData | undefined)?.message_data?.components ?? []
@@ -335,6 +342,35 @@ export function isFlowLaidOut(nodes: Node<NodeData>[], edges: Edge[]) {
       Math.abs(n.position.x - (nodes[i].position?.x ?? 0)) < 1 &&
       Math.abs(n.position.y - (nodes[i].position?.y ?? 0)) < 1
   );
+}
+
+// Toggles compact icon-only display on the given flow blocks and shifts them so
+// each block stays centered horizontally.
+export function setNodesCompact<N extends Node<NodeData>>(
+  nodes: N[],
+  ids: Iterable<string>,
+  compact: boolean
+): N[] {
+  const idSet = ids instanceof Set ? ids : new Set(ids);
+  return nodes.map((node) => {
+    if (!idSet.has(node.id) || isNoteNode(node)) return node;
+    const wasCompact = !!node.data.compact;
+    if (wasCompact === compact) return node;
+
+    const currentWidth = nodeSize(node).width;
+    const nextWidth = compact ? compactWidth : estimatedFullWidth;
+    const { compact: _removed, ...restData } = node.data;
+    const nextData = compact ? { ...restData, compact: true } : restData;
+
+    return {
+      ...node,
+      position: {
+        ...node.position,
+        x: node.position.x + (currentWidth - nextWidth) / 2,
+      },
+      data: nextData,
+    };
+  });
 }
 
 function overlaps(a: Rect, b: Rect) {

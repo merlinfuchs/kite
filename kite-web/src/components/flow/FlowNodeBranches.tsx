@@ -10,7 +10,7 @@ export default function FlowNodeBranches(props: NodeProps) {
   const block = getBlockDefinition(props.type);
 
   return (
-    <div className="relative">
+    <div className="relative flex flex-col items-center">
       <FlowNodeBase {...props}>
         <FlowNodeHandle type="target" position={Position.Top} />
       </FlowNodeBase>

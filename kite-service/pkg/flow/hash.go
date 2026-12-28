@@ -25,7 +25,9 @@ func (d FlowData) ContentHash() (string, error) {
 
 	nodes := make([]node, len(d.Nodes))
 	for i, n := range d.Nodes {
-		nodes[i] = node{ID: n.ID, Type: n.Type, Data: n.Data}
+		data := n.Data
+		data.Compact = false
+		nodes[i] = node{ID: n.ID, Type: n.Type, Data: data}
 	}
 	slices.SortFunc(nodes, func(a, b node) int { return strings.Compare(a.ID, b.ID) })
 

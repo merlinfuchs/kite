@@ -12,6 +12,7 @@ import {
   CopyIcon,
   CopyPlusIcon,
   Maximize2Icon,
+  Minimize2Icon,
   ListTreeIcon,
   Redo2Icon,
   ScissorsIcon,
@@ -22,7 +23,14 @@ import {
 import { ReactNode, useRef, useState } from "react";
 
 export type FlowContextMenuTarget =
-  | { type: "selection"; ids: string[]; canCopy: boolean; canDelete: boolean }
+  | {
+      type: "selection";
+      ids: string[];
+      canCopy: boolean;
+      canDelete: boolean;
+      compactCount: number;
+      isCompact: boolean;
+    }
   | { type: "edge"; edgeId: string; canInsert: boolean }
   | { type: "pane"; position: { x: number; y: number } };
 
@@ -42,6 +50,7 @@ interface Props {
   onCopy: (ids: string[]) => void;
   onCut: (ids: string[]) => void;
   onDuplicate: (ids: string[]) => void;
+  onToggleCompact: (ids: string[], compact: boolean) => void;
   onDelete: (ids: string[]) => void;
   onDeleteEdge: (edgeId: string) => void;
   onInsertIntoEdge: (edgeId: string) => void;
@@ -61,6 +70,7 @@ export default function FlowContextMenu({
   onCopy,
   onCut,
   onDuplicate,
+  onToggleCompact,
   onDelete,
   onDeleteEdge,
   onInsertIntoEdge,
@@ -156,6 +166,27 @@ export default function FlowContextMenu({
             >
               Duplicate
             </Item>
+            {target.compactCount > 0 && (
+              <>
+                <ContextMenuSeparator />
+                <Item
+                  icon={
+                    target.isCompact ? <Maximize2Icon /> : <Minimize2Icon />
+                  }
+                  onSelect={() =>
+                    onToggleCompact(target.ids, !target.isCompact)
+                  }
+                >
+                  {target.isCompact
+                    ? target.compactCount > 1
+                      ? "Show full blocks"
+                      : "Show full block"
+                    : target.compactCount > 1
+                    ? "Shrink to icons"
+                    : "Shrink to icon"}
+                </Item>
+              </>
+            )}
             <ContextMenuSeparator />
             <Item
               icon={<Trash2Icon />}

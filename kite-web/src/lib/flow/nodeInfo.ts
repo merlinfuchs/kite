@@ -16,13 +16,27 @@ export type NodeInfo = {
 // Info about a block shown by the docs.
 export function getNodeInfo(nodeType: string): NodeInfo {
   const values = getNodeValues(nodeType);
+  let dataSchema: JsonSchema | null = null;
+  if (values.dataSchema) {
+    dataSchema = toJsonSchema(values.dataSchema);
+    const schemaObj = dataSchema as {
+      properties?: Record<string, unknown>;
+      required?: string[];
+    };
+    delete schemaObj.properties?.compact;
+    if (schemaObj.required) {
+      schemaObj.required = schemaObj.required.filter(
+        (name) => name !== "compact"
+      );
+    }
+  }
 
   return {
     title: values.defaultTitle,
     description: values.defaultDescription,
     color: values.color,
     icon: values.icon,
-    dataSchema: values.dataSchema ? toJsonSchema(values.dataSchema) : null,
+    dataSchema,
     resultSchema: values.result
       ? resultJsonSchema(values.result, inlineTypeJsonSchema)
       : null,
