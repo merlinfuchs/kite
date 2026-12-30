@@ -258,7 +258,8 @@ export default function PrivacyPolicyPage() {
           OpenAI and OpenRouter so that they and the model providers don&apos;t
           use them to train models. OpenAI may keep requests for a limited time
           to detect abuse. OpenRouter only sends requests to model providers
-          that don&apos;t keep them, and keeps none itself. For the flow AI and
+          that don&apos;t keep them, or that keep them for a limited time only
+          to detect abuse. OpenRouter keeps none itself. For the flow AI and
           support bot, the legal basis is Art. 6(1)(b) GDPR. For AI blocks, it
           is the instruction of the bot&apos;s owner (see{" "}
           <a href="#bot-data">section 6</a>), and on the Kite bot Art. 6(1)(f)

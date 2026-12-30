@@ -685,7 +685,12 @@ func (p *AIProvider) CreateResponse(ctx context.Context, opts provider.CreateRes
 			client = p.searchClient
 			// The tiers are OpenAI's models.
 			model = "openai/" + opts.Model
-			reqOpts = append(reqOpts, openaioption.WithJSONSet("tools", openRouterWebSearch(opts.MaxToolCalls)))
+			reqOpts = append(reqOpts,
+				openaioption.WithJSONSet("tools", openRouterWebSearch(opts.MaxToolCalls)),
+				// Zero data retention endpoints only, even if the account's
+				// privacy settings don't require it.
+				openaioption.WithJSONSet("provider", map[string]any{"zdr": true}),
+			)
 		} else {
 			tools = append(tools, responses.ToolParamOfWebSearch(responses.WebSearchToolTypeWebSearch))
 		}
