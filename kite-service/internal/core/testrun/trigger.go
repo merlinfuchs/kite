@@ -553,6 +553,23 @@ func (s *testSession) listenerEvent(root *flow.CompiledFlowNode, test Test) (gat
 			"action_type": discord.GuildUpdate,
 		}
 		return decodeEvent[gateway.GuildAuditLogEntryCreateEvent](base, test.Event)
+	case model.EventListenerTypeDiscordAutoModerationActionExecution:
+		// A keyword rule that blocked a message. Rules aren't fetched in
+		// tests, so the rule has a made up name.
+		base := map[string]any{
+			"guild_id":          s.guildID.String(),
+			"user_id":           s.userID.String(),
+			"channel_id":        s.channelID.String(),
+			"rule_id":           flow.TestSnowflake().String(),
+			"rule_trigger_type": discord.AutoModerationKeyword,
+			"action":            map[string]any{"type": discord.AutoModerationBlockMessage},
+			"content":           "Test message",
+		}
+		e, err := decodeEvent[gateway.AutoModerationActionExecutionEvent](base, test.Event)
+		if err != nil {
+			return nil, err
+		}
+		return &guildevent.AutoModAction{AutoModerationActionExecutionEvent: *e, RuleName: "Test rule"}, nil
 	}
 	return nil, testErrorf("test runs don't support %s event listeners yet", eventType)
 }

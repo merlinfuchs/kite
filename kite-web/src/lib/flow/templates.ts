@@ -441,6 +441,7 @@ export const templateFileSchema = z.object({
         "guild_messages",
         "guild_message_reactions",
         "direct_messages",
+        "auto_moderation_execution",
         "message_content",
       ])
     )

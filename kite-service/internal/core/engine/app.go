@@ -396,10 +396,13 @@ func (a *App) routesForEvent(event gateway.Event, botID discord.UserID) ([]event
 // boost listeners on top of the message create ones. Discord's MESSAGE_DELETE
 // goes to no listeners, they get guildevent.MessageDelete instead, which has
 // the same type. The same goes for MESSAGE_UPDATE and guildevent.MessageEdit,
-// so link previews and pins don't run Message Update listeners.
+// so link previews and pins don't run Message Update listeners, for
+// VOICE_STATE_UPDATE and guildevent.VoiceStateUpdate, and for
+// AUTO_MODERATION_ACTION_EXECUTION and guildevent.AutoModAction, which has the
+// name of the rule.
 func (a *App) listenersForEvent(event gateway.Event) []eventRoute {
 	switch event.(type) {
-	case *gateway.MessageDeleteEvent, *gateway.MessageUpdateEvent, *gateway.VoiceStateUpdateEvent:
+	case *gateway.MessageDeleteEvent, *gateway.MessageUpdateEvent, *gateway.VoiceStateUpdateEvent, *gateway.AutoModerationActionExecutionEvent:
 		return nil
 	}
 

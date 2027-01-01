@@ -19,16 +19,16 @@ Click **Add value** under the filter value to compare with more than one value. 
 
 With **Not equal**, the flow runs when the event matches none of the values. For a Member role filter, **Has role** runs it when the member has at least one of the roles, and **Doesn't have role** when they have none of them.
 
-A filter can have up to 25 values, and every value can use [parameters](../../parameters.md). Empty values are skipped. If every value is empty, for example because a parameter has no value, **Contains**, **Starts with**, and **Ends with** only match messages without text. Yes or no filters have no value. Reaction emojis, audit log actions, and voice actions are picked from a list, so they don't have **Add value**.
+A filter can have up to 25 values, and every value can use [parameters](../../parameters.md). Empty values are skipped. If every value is empty, for example because a parameter has no value, **Contains**, **Starts with**, and **Ends with** only match messages without text. Yes or no filters have no value. Reaction emojis, audit log actions, voice actions, and AutoMod actions are picked from a list, so they don't have **Add value**.
 
 ## Filter targets
 
 | Target                 | Value                                                        | Events                                                                                                     |
 | ---------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| Message content        | Text, compared with the filter mode                          | Message create, Message update, Message delete, Direct message received                                    |
+| Message content        | Text, compared with the filter mode                          | Message create, Message update, Message delete, Direct message received, AutoMod action                    |
 | User ID                | A user ID                                                    | All except Bot joined server and Bot left server                                                           |
 | Server ID              | A server ID                                                  | All except Direct message received                                                                         |
-| Channel ID             | A channel ID                                                 | Messages, reactions, Server boost, Audit log entry                                                         |
+| Channel ID             | A channel ID                                                 | Messages, reactions, Server boost, Audit log entry, AutoMod action                                         |
 | Message ID             | A message ID                                                 | Messages, reactions, Server boost                                                                          |
 | Member role            | A role ID or mention, with `Has role` or `Doesn't have role` | Message create, Message update, Message reaction add, Server member add, Server boost, Server boost remove |
 | Reaction emoji         | An emoji, picked with the emoji picker                       | Message reaction add, Message reaction remove                                                              |
@@ -37,6 +37,7 @@ A filter can have up to 25 values, and every value can use [parameters](../../pa
 | User is bot            | Yes or No. Choose No to ignore bots                          | Server member add, Server member remove, Message reaction add                                              |
 | Audit log action       | The actions, picked from a list                              | Audit log entry                                                                                            |
 | Voice action           | The actions, picked from a list                              | Voice state update                                                                                         |
+| AutoMod action         | The actions, picked from a list                              | AutoMod action                                                                                             |
 
 The editor only offers the targets the event of your listener has. A filter on something the event doesn't have, like the message content of a Member Join, would stop the listener from ever running, so it can't be saved. Messages from bots are always ignored, which is why User is bot isn't offered for message events.
 
@@ -46,7 +47,7 @@ Message Content filters are case-sensitive. Enable `Ignore Case` so that `!help`
 
 Values that aren't picked from a list can use [parameters](../../parameters.md), like `{{params.suggestion_channel}}` for a Channel ID or `{{params.staff_role}}` for a Member role. Other placeholders don't work in filters, because filters run before the flow starts.
 
-For [Audit log entry](../../event.md#audit-log-entry) listeners, filter on the **Audit log action** and pick the actions the flow runs for, like Member Banned and Member Kicked.
+For [Audit log entry](../../event.md#audit-log-entry) listeners, filter on the **Audit log action** and pick the actions the flow runs for, like Member Banned and Member Kicked. For [AutoMod action](../../event.md#automod-action) listeners, filter on the **AutoMod action**, for example only Blocked a message, so a rule that also sends an alert doesn't run the flow twice.
 
 On Message delete, the message content and the user ID of the author are only known for messages Kite saw before they were deleted.
 

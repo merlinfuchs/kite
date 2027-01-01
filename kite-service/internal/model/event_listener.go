@@ -40,6 +40,9 @@ const (
 	// bot can view the audit log.
 	EventListenerTypeDiscordGuildAuditLogEntryCreate EventListenerType = "guild_audit_log_entry_create"
 	EventListenerTypeDiscordVoiceStateUpdate         EventListenerType = "voice_state_update"
+	// AUTO_MODERATION_ACTION_EXECUTION, which only arrives in servers where
+	// the bot has the Manage Server permission.
+	EventListenerTypeDiscordAutoModerationActionExecution EventListenerType = "auto_moderation_action_execution"
 
 	EventListenerTypeScheduleCron EventListenerType = EventListenerType(flow.EventTypeScheduleCron)
 	EventListenerTypeWebhook      EventListenerType = EventListenerType(flow.EventTypeWebhook)

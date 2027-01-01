@@ -23,6 +23,7 @@ func TestDiscordEventTypesHaveEventFilterTargets(t *testing.T) {
 		EventListenerTypeDiscordGuildBoostRemove,
 		EventListenerTypeDiscordDirectMessageCreate,
 		EventListenerTypeDiscordGuildAuditLogEntryCreate,
+		EventListenerTypeDiscordAutoModerationActionExecution,
 		EventListenerTypeDiscordVoiceStateUpdate,
 	} {
 		if len(flow.EventFilterTargets(string(eventType))) == 0 {

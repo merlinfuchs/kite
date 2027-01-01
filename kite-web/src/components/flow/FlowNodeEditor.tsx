@@ -1,6 +1,7 @@
 import { discordEmojiUrl } from "@/tools/common/utils/discordCdn";
 import { discordEventTypes } from "@/lib/flow/eventTypes";
 import { auditLogActions } from "@/lib/flow/auditLogActions";
+import { autoModActions } from "@/lib/flow/autoModActions";
 import { voiceStateActions } from "@/lib/flow/voiceStateActions";
 import {
   decodePermissionsBitset,
@@ -1294,7 +1295,9 @@ function EventFilterModeInput({ data, updateData, errors }: InputProps) {
         { value: "equal", label: "Is" },
         { value: "not_equal", label: "Is not" },
       ]
-    : target === "audit_log_action" || target === "voice_state_action"
+    : target === "audit_log_action" ||
+      target === "voice_state_action" ||
+      target === "automod_action"
     ? oneOfModes
     : [
         { value: "equal", label: "Equal" },
@@ -1331,7 +1334,7 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
   // Yes or no filters pick yes or no as their mode instead.
   if (booleanEventFilterTargets.includes(target)) return null;
 
-  if (target === "audit_log_action") {
+  if (target === "audit_log_action" || target === "automod_action") {
     return (
       <BaseMultiSelect
         field="event_filter_value"
@@ -1342,7 +1345,7 @@ function EventFilterValueInput({ data, updateData, errors }: InputProps) {
             .map((v) => v.trim())
             .filter(Boolean) ?? []
         }
-        options={auditLogActions}
+        options={target === "automod_action" ? autoModActions : auditLogActions}
         updateValues={(v) =>
           updateData({ event_filter_value: v.join(",") || undefined })
         }

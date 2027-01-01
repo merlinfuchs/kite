@@ -203,6 +203,9 @@ func (r AppGatewayRequirements) Intents() Intents {
 	if r.NeedsGuildModeration() {
 		res |= Intents(gateway.IntentGuildModeration)
 	}
+	if r.NeedsAutoModerationExecution() {
+		res |= Intents(gateway.IntentAutoModerationExecution)
+	}
 	if r.NeedsGuildVoiceStates() {
 		res |= Intents(gateway.IntentGuildVoiceStates)
 	}
@@ -310,6 +313,12 @@ func (r AppGatewayRequirements) NeedsDirectMessageReactions() bool {
 // NeedsGuildModeration reports whether the app consumes audit log events.
 func (r AppGatewayRequirements) NeedsGuildModeration() bool {
 	return slices.Contains(r.EventListenerTypes, EventListenerTypeDiscordGuildAuditLogEntryCreate)
+}
+
+// NeedsAutoModerationExecution reports whether the app consumes AutoMod
+// action events.
+func (r AppGatewayRequirements) NeedsAutoModerationExecution() bool {
+	return slices.Contains(r.EventListenerTypes, EventListenerTypeDiscordAutoModerationActionExecution)
 }
 
 // NeedsGuildVoiceStates reports whether the app consumes voice state events.
