@@ -52,17 +52,22 @@ import {
 } from "@/lib/flow/eventTypes";
 import { describeSchedule } from "@/lib/flow/schedule";
 import { useMoveToFolder } from "./ItemFolders";
+import { Checkbox } from "../ui/checkbox";
 
 export default function EventListenerListEntry({
   listener,
   limit,
   noun,
   from,
+  selected = false,
+  onSelectedChange,
 }: {
   listener: EventListener;
   limit?: PlanLimit;
   noun: string;
   from: string;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
 }) {
   const router = useRouter();
 
@@ -208,6 +213,14 @@ export default function EventListenerListEntry({
             Manage
           </Link>
         </Button>
+        {onSelectedChange && (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(checked) => onSelectedChange(checked === true)}
+            aria-label={`Select ${listener.type}`}
+            className="rounded-[35%]"
+          />
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon" variant="ghost">

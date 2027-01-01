@@ -465,6 +465,124 @@ export function useCommandDeleteMutation(appId: string, cmdId: string) {
   });
 }
 
+export function useCommandsBulkUpdateEnabledMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ ids, enabled }: { ids: string[]; enabled: boolean }) =>
+      Promise.all(
+        ids.map((id) =>
+          apiRequest<CommandUpdateEnabledResponse>(
+            `/v1/apps/${appId}/commands/${id}/enabled`,
+            {
+              method: "PUT",
+              body: JSON.stringify({ enabled }),
+              headers: { "Content-Type": "application/json" },
+            }
+          )
+        )
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["apps", appId, "commands"] });
+      client.invalidateQueries({ queryKey: ["apps", appId, "entities"] });
+    },
+  });
+}
+
+export function useCommandsBulkDeleteMutation(appId: string) {
+  const client = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ids: string[]) =>
+      Promise.all(
+        ids.map((id) =>
+          apiRequest<CommandDeleteResponse>(
+            `/v1/apps/${appId}/commands/${id}`,
+            { method: "DELETE" }
+          )
+        )
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["apps", appId, "commands"] });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
+      });
+      client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+    },
+  });
+}
+
+export function useEventListenersBulkUpdateEnabledMutation(appId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, enabled }: { ids: string[]; enabled: boolean }) =>
+      Promise.all(
+        ids.map((id) =>
+          apiRequest<EventListenerUpdateEnabledResponse>(
+            `/v1/apps/${appId}/event-listeners/${id}/enabled`,
+            {
+              method: "PUT",
+              body: JSON.stringify({ enabled }),
+              headers: { "Content-Type": "application/json" },
+            }
+          )
+        )
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "event-listeners"],
+      });
+      client.invalidateQueries({ queryKey: ["apps", appId, "entities"] });
+    },
+  });
+}
+
+export function useEventListenersBulkDeleteMutation(appId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) =>
+      Promise.all(
+        ids.map((id) =>
+          apiRequest<EventListenerDeleteResponse>(
+            `/v1/apps/${appId}/event-listeners/${id}`,
+            { method: "DELETE" }
+          )
+        )
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "event-listeners"],
+      });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
+      });
+      client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+    },
+  });
+}
+
+export function useMessagesBulkDeleteMutation(appId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) =>
+      Promise.all(
+        ids.map((id) =>
+          apiRequest<MessageDeleteResponse>(
+            `/v1/apps/${appId}/messages/${id}`,
+            { method: "DELETE" }
+          )
+        )
+      ),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["apps", appId, "messages"] });
+      client.invalidateQueries({
+        queryKey: ["apps", appId, "bundle-installs"],
+      });
+      client.invalidateQueries({ queryKey: ["apps", appId], exact: true });
+    },
+  });
+}
+
 export function useEventListenerCreateMutation(appId: string) {
   const client = useQueryClient();
 

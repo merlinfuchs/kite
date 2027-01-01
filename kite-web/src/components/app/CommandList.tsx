@@ -19,11 +19,28 @@ import {
 import { useAppId } from "@/lib/hooks/params";
 import { PlanLimitCount, PlanLimitGate, usePlanLimit } from "./PlanLimit";
 import { commandTypeOf } from "@/lib/flow/commandTypes";
+import { useState } from "react";
+import {
+  useCommandsBulkDeleteMutation,
+  useCommandsBulkUpdateEnabledMutation,
+} from "@/lib/api/mutations";
+import { Checkbox } from "../ui/checkbox";
+import ConfirmDialog from "../common/ConfirmDialog";
+import { toast } from "sonner";
+import { BulkFolderActions } from "./ItemFolders";
+import Portal from "../common/Portal";
 
 export default function CommandList() {
   const commands = useCommands();
+  const availableCommands =
+    commands?.filter(
+      (command): command is NonNullable<typeof command> => !!command
+    ) ?? [];
   const appId = useAppId();
   const groupOf = useItemGroupOf();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const bulkDelete = useCommandsBulkDeleteMutation(appId);
+  const bulkEnabled = useCommandsBulkUpdateEnabledMutation(appId);
   const limit = usePlanLimit(
     "max_commands",
     commands?.filter((c) => c?.enabled).length
@@ -60,7 +77,158 @@ export default function CommandList() {
               footer={<AppEmptyTemplatesLink />}
             />
           ) : (
-            <FolderItemsProvider kind="commands" items={commands}>
+            <FolderItemsProvider
+              kind="commands"
+              items={commands}
+              selectedIds={selectedIds}
+              setSelectedIds={setSelectedIds}
+            >
+              {(() => {
+                const selected = availableCommands.filter((command) =>
+                  selectedIds.includes(command.id)
+                );
+                const hasSelection = selected.length > 0;
+                const busy = bulkDelete.isPending || bulkEnabled.isPending;
+
+                function finishBulkAction(
+                  results: {
+                    success: boolean;
+                    error?: { message: string; code: string };
+                  }[],
+                  verb: string
+                ) {
+                  const failed = results.filter((result) => !result.success);
+                  if (failed.length) {
+                    toast.error(
+                      `${failed.length} command${
+                        failed.length === 1 ? "" : "s"
+                      } failed to ${verb}: ${
+                        failed[0].error?.message ?? "Unknown error"
+                      }`
+                    );
+                  } else {
+                    toast.success(
+                      `${results.length} command${
+                        results.length === 1 ? "" : "s"
+                      } ${verb}.`
+                    );
+                    setSelectedIds([]);
+                  }
+                }
+
+                return selected.length > 0 ? (
+                  <Portal>
+                    <div className="bulk-action-bar fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex flex-col gap-3 rounded-md border bg-background/95 p-3 shadow-xl backdrop-blur md:bottom-4 md:flex-row md:items-center">
+                      <div className="flex items-center gap-2 md:mr-auto">
+                        <Checkbox
+                          checked={hasSelection}
+                          className="rounded-[35%]"
+                          onCheckedChange={(checked) =>
+                            setSelectedIds(
+                              checked === true
+                                ? availableCommands.map((command) => command.id)
+                                : []
+                            )
+                          }
+                          aria-label={
+                            hasSelection
+                              ? "Deselect all commands"
+                              : "Select all commands"
+                          }
+                        />
+                        <span className="text-sm text-muted-foreground">
+                          {selected.length} selected
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
+                        <BulkFolderActions
+                          ids={selected.map((command) => command.id)}
+                          className="w-full md:w-auto"
+                        />
+                        <Button
+                          variant="outline"
+                          className="w-full md:w-auto"
+                          disabled={!selected.length || busy}
+                          onClick={() =>
+                            bulkEnabled.mutate(
+                              {
+                                ids: selected.map((command) => command.id),
+                                enabled: false,
+                              },
+                              {
+                                onSuccess: (results) =>
+                                  finishBulkAction(results, "disabled"),
+                                onError: (error) =>
+                                  toast.error(
+                                    `Failed to disable commands: ${error.message}`
+                                  ),
+                              }
+                            )
+                          }
+                        >
+                          Disable
+                        </Button>
+                        <PlanLimitGate
+                          limit={limit}
+                          noun="commands"
+                          from="commands"
+                        >
+                          <Button
+                            variant="outline"
+                            className="w-full md:w-auto"
+                            disabled={!selected.length || busy}
+                            onClick={() =>
+                              bulkEnabled.mutate(
+                                {
+                                  ids: selected.map((command) => command.id),
+                                  enabled: true,
+                                },
+                                {
+                                  onSuccess: (results) =>
+                                    finishBulkAction(results, "enabled"),
+                                  onError: (error) =>
+                                    toast.error(
+                                      `Failed to enable commands: ${error.message}`
+                                    ),
+                                }
+                              )
+                            }
+                          >
+                            Enable
+                          </Button>
+                        </PlanLimitGate>
+                        <ConfirmDialog
+                          title={`Delete ${selected.length} selected command${
+                            selected.length === 1 ? "" : "s"
+                          }?`}
+                          description="This removes the selected commands from your app and cannot be undone."
+                          onConfirm={() =>
+                            bulkDelete.mutate(
+                              selected.map((command) => command.id),
+                              {
+                                onSuccess: (results) =>
+                                  finishBulkAction(results, "deleted"),
+                                onError: (error) =>
+                                  toast.error(
+                                    `Failed to delete commands: ${error.message}`
+                                  ),
+                              }
+                            )
+                          }
+                        >
+                          <Button
+                            variant="destructive"
+                            disabled={!selected.length || busy}
+                            className="w-full md:w-auto"
+                          >
+                            Delete
+                          </Button>
+                        </ConfirmDialog>
+                      </div>
+                    </div>
+                  </Portal>
+                ) : null;
+              })()}
               <SearchableList
                 items={commands}
                 // "mod ban" becomes "/mod /ban", so "/ban" finds the subcommand.
@@ -75,6 +243,14 @@ export default function CommandList() {
                   <CommandListEntry
                     command={command}
                     limit={limit}
+                    selected={selectedIds.includes(command.id)}
+                    onSelectedChange={(checked) =>
+                      setSelectedIds((ids) =>
+                        checked
+                          ? [...new Set([...ids, command.id])]
+                          : ids.filter((id) => id !== command.id)
+                      )
+                    }
                     key={command.id}
                   />
                 )}

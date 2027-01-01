@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --sidebar-width: 16rem;
     --background: 0 0% 100%;
     --foreground: 20 14.3% 4.1%;
     --card: 0 0% 100%;
@@ -87,6 +88,38 @@
   * {
     @apply border-border;
   }
+
+  * {
+    scrollbar-color: hsl(var(--muted-foreground) / 0.55)
+      hsl(var(--muted) / 0.45);
+    scrollbar-width: thin;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: hsl(var(--muted) / 0.45);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: hsl(var(--muted-foreground) / 0.55);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.75);
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -99,4 +132,15 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.bulk-action-bar {
+  left: 1rem;
+  right: 1rem;
+}
+
+@media (min-width: 768px) {
+  .bulk-action-bar {
+    left: calc(var(--sidebar-width) + 1rem);
+  }
 }
